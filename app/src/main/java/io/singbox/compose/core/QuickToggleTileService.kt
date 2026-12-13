@@ -36,8 +36,8 @@ class QuickToggleTileService : TileService() {
                 val manager = context.getSystemService(StatusBarManager::class.java)
                 manager.requestAddTileService(
                     ComponentName(context, QuickToggleTileService::class.java),
-                    "SBC-BOX",
-                    Icon.createWithResource(context, R.drawable.ic_notification),
+                    "连接 SBC",
+                    Icon.createWithResource(context, R.drawable.ic_quick_tile_sbc),
                     context.mainExecutor,
                 ) { result ->
                     val message = when (result) {
@@ -171,34 +171,34 @@ class QuickToggleTileService : TileService() {
         when (state.status) {
             VpnStatus.CONNECTED -> {
                 tile.state = Tile.STATE_ACTIVE
-                tile.label = "SBC-BOX"
+                tile.label = state.nodeName.ifBlank { "SBC 已连接" }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    tile.subtitle = state.nodeName.ifBlank { "已连接" }
+                    tile.subtitle = "SBC · 已连接"
                 }
             }
             VpnStatus.CONNECTING -> {
                 tile.state = Tile.STATE_INACTIVE
-                tile.label = "SBC-BOX"
+                tile.label = "正在连接 SBC"
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    tile.subtitle = "正在连接"
+                    tile.subtitle = state.nodeName.ifBlank { "请稍候" }
                 }
             }
             VpnStatus.ERROR -> {
                 tile.state = Tile.STATE_INACTIVE
-                tile.label = "SBC-BOX"
+                tile.label = "连接 SBC"
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     tile.subtitle = "连接失败"
                 }
             }
             VpnStatus.DISCONNECTED -> {
                 tile.state = Tile.STATE_INACTIVE
-                tile.label = "SBC-BOX"
+                tile.label = "连接 SBC"
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    tile.subtitle = "点击连接"
+                    tile.subtitle = "SBC-BOX"
                 }
             }
         }
-        tile.icon = Icon.createWithResource(this, R.drawable.ic_notification)
+        tile.icon = Icon.createWithResource(this, R.drawable.ic_quick_tile_sbc)
         tile.updateTile()
     }
 

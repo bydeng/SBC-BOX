@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SBC-BOX</string>
-    <string name="quick_tile_label">SBC-BOX</string>
+    <string name="quick_tile_label">连接 SBC</string>
     <string name="vpn_channel_name">VPN 连接</string>
     <string name="vpn_channel_description">显示 SBC-BOX 连接状态与实时网速</string>
     <string name="vpn_notification_title">SBC-BOX 网络已保护</string>

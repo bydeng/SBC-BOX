@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiInfo
@@ -115,7 +116,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val appVersion = BuildConfig.VERSION_NAME
     var showApps by remember { mutableStateOf(false) }
-    var showAppAccessPrompt by remember { mutableStateOf(false) }
+    var appListPermissionDenied by remember { mutableStateOf(false) }
     var showDns by remember { mutableStateOf(false) }
     var showRuntime by remember { mutableStateOf(false) }
     var showTun by remember { mutableStateOf(false) }
@@ -123,6 +124,35 @@ fun SettingsScreen(
     var showKernel by remember { mutableStateOf(false) }
     var showUpdate by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
+    val appListPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted || hasInstalledAppsPermission(context)) {
+            appListPermissionDenied = false
+            onConfirmAppListAccess()
+            showApps = true
+        } else {
+            appListPermissionDenied = true
+            showApps = true
+        }
+    }
+
+    fun requestAppListAccess() {
+        if (!requiresVendorInstalledAppsPermission() ||
+            hasInstalledAppsPermission(context)
+        ) {
+            appListPermissionDenied = false
+            onConfirmAppListAccess()
+            showApps = true
+        } else {
+            runCatching {
+                appListPermissionLauncher.launch(INSTALLED_APPS_PERMISSION)
+            }.onFailure {
+                appListPermissionDenied = true
+                showApps = true
+            }
+        }
+    }
 
     Column(
         modifier = modifier
@@ -189,10 +219,14 @@ fun SettingsScreen(
                     )
                 },
                 onClick = {
-                    if (snapshot.settings.appListAccessConfirmed) {
+                    if (snapshot.settings.appListAccessConfirmed &&
+                        (!requiresVendorInstalledAppsPermission() ||
+                            hasInstalledAppsPermission(context))
+                    ) {
                         showApps = true
                     } else {
-                        showAppAccessPrompt = true
+                        appListPermissionDenied = false
+                        requestAppListAccess()
                     }
                 },
             )
@@ -359,21 +393,12 @@ fun SettingsScreen(
         AppProxyDialog(
             initialMode = snapshot.settings.appProxyMode,
             initialPackages = snapshot.settings.appPackages,
+            permissionDenied = appListPermissionDenied,
+            onOpenAppSettings = { openApplicationSettings(context) },
             onDismiss = { showApps = false },
             onApply = { mode, packages ->
                 onAppProxy(mode, packages)
                 showApps = false
-            },
-        )
-    }
-
-    if (showAppAccessPrompt) {
-        AppListAccessDialog(
-            onDismiss = { showAppAccessPrompt = false },
-            onContinue = {
-                onConfirmAppListAccess()
-                showAppAccessPrompt = false
-                showApps = true
             },
         )
     }
@@ -566,6 +591,8 @@ private fun ThemeSelector(selected: ThemeMode, onSelected: (ThemeMode) -> Unit) 
 private fun AppProxyDialog(
     initialMode: AppProxyMode,
     initialPackages: Set<String>,
+    permissionDenied: Boolean,
+    onOpenAppSettings: () -> Unit,
     onDismiss: () -> Unit,
     onApply: (AppProxyMode, Set<String>) -> Unit,
 ) {
@@ -624,6 +651,24 @@ private fun AppProxyDialog(
             style = MaterialTheme.typography.bodyMedium,
             color = AppSemanticColors.muted,
         )
+        if (permissionDenied) {
+            Surface(
+                modifier = Modifier.padding(bottom = 9.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
+                    Text(
+                        "未获得应用列表权限，暂时无法读取已安装应用。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                    TextButton(onClick = onOpenAppSettings) {
+                        Text("打开 SBC-BOX 应用权限")
+                    }
+                }
+            }
+        }
         OutlinedTextField(
             value = search,
             onValueChange = { search = it },
@@ -733,50 +778,6 @@ private fun AppProxyDialog(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun AppListAccessDialog(
-    onDismiss: () -> Unit,
-    onContinue: () -> Unit,
-) {
-    UnifiedDialog(
-        title = "读取应用列表",
-        onDismissRequest = onDismiss,
-        confirmText = "允许并继续",
-        onConfirm = onContinue,
-    ) {
-        Row(
-            modifier = Modifier.padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(AppSemanticColors.sageSoft),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Rounded.Apps,
-                    contentDescription = null,
-                    tint = AppSemanticColors.sage,
-                )
-            }
-            Text(
-                "应用分流需要读取已安装应用，才能显示应用名称和图标并设置白名单或黑名单。",
-                modifier = Modifier.padding(start = 12.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = AppSemanticColors.muted,
-            )
-        }
-        Text(
-            "SBC-BOX 只在本机读取应用列表，不会上传应用信息。若系统仍不显示应用，可在应用设置中打开“应用列表”权限。",
-            modifier = Modifier.padding(top = 12.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = AppSemanticColors.subtle,
-        )
     }
 }
 
@@ -1098,12 +1099,13 @@ private fun WifiFilterDialog(
     var currentSsid by remember { mutableStateOf<String?>(null) }
     var scanning by remember { mutableStateOf(true) }
     var permissionDenied by remember { mutableStateOf(false) }
+    var locationDisabled by remember { mutableStateOf(false) }
     var pendingNetworks by remember { mutableStateOf<Set<String>?>(null) }
-    val wifiPermission = requiredWifiPermission()
+    val wifiPermissions = requiredWifiPermissions()
     val wifiPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { grants ->
-        val granted = grants[wifiPermission] == true || hasWifiPermission(context)
+        val granted = grants.values.all { it } || hasWifiPermissions(context)
         val pending = pendingNetworks
         pendingNetworks = null
         if (pending != null) {
@@ -1116,6 +1118,7 @@ private fun WifiFilterDialog(
             permissionDenied = false
             scanning = true
             scope.launch {
+                locationDisabled = !isLocationServiceEnabled(context)
                 currentSsid = withContext(Dispatchers.IO) {
                     readCurrentWifiSsid(context)
                 }
@@ -1128,13 +1131,14 @@ private fun WifiFilterDialog(
     }
 
     fun scanCurrentWifiOnce() {
-        if (!hasWifiPermission(context)) {
+        if (!hasWifiPermissions(context)) {
             permissionDenied = false
-            wifiPermissionLauncher.launch(arrayOf(wifiPermission))
+            wifiPermissionLauncher.launch(wifiPermissions)
             return
         }
         scanning = true
         scope.launch {
+            locationDisabled = !isLocationServiceEnabled(context)
             currentSsid = withContext(Dispatchers.IO) {
                 readCurrentWifiSsid(context)
             }
@@ -1146,11 +1150,11 @@ private fun WifiFilterDialog(
         val newSsid = input.trim()
         val merged = if (newSsid.isBlank()) networks else networks + newSsid
         permissionDenied = false
-        if (merged.isEmpty() || hasWifiPermission(context)) {
+        if (merged.isEmpty() || hasWifiPermissions(context)) {
             onApply(merged)
         } else {
             pendingNetworks = merged
-            wifiPermissionLauncher.launch(arrayOf(wifiPermission))
+            wifiPermissionLauncher.launch(wifiPermissions)
         }
     }
 
@@ -1234,11 +1238,20 @@ private fun WifiFilterDialog(
         }
         if (!scanning && currentSsid == null) {
             Text(
-                "请确认系统已允许 SBC-BOX 的“附近的设备”权限；部分手机仍需开启定位服务才能返回 SSID。",
+                if (locationDisabled) {
+                    "定位服务当前关闭。一加/Oppo 等系统需要开启定位服务才能返回 Wi-Fi 名称。"
+                } else {
+                    "系统仍未返回 Wi-Fi 名称，请确认已允许“附近的设备”和精确定位权限。"
+                },
                 modifier = Modifier.padding(top = 7.dp),
                 style = MaterialTheme.typography.labelSmall,
                 color = AppSemanticColors.subtle,
             )
+            if (locationDisabled) {
+                TextButton(onClick = { openLocationSettings(context) }) {
+                    Text("打开定位设置")
+                }
+            }
         }
         Spacer(Modifier.height(11.dp))
         OutlinedTextField(
@@ -1308,18 +1321,42 @@ private fun WifiFilterDialog(
     }
 }
 
-private fun requiredWifiPermission(): String =
+private fun requiredWifiPermissions(): Array<String> =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        Manifest.permission.NEARBY_WIFI_DEVICES
+        arrayOf(
+            Manifest.permission.NEARBY_WIFI_DEVICES,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+        )
     } else {
-        Manifest.permission.ACCESS_FINE_LOCATION
+        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
     }
 
-private fun hasWifiPermission(context: Context): Boolean =
-    ContextCompat.checkSelfPermission(
-        context,
-        requiredWifiPermission(),
-    ) == PackageManager.PERMISSION_GRANTED
+private fun hasWifiPermissions(context: Context): Boolean =
+    requiredWifiPermissions().all {
+        ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+    }
+
+private fun isLocationServiceEnabled(context: Context): Boolean {
+    val manager = context.getSystemService(LocationManager::class.java) ?: return false
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        manager.isLocationEnabled
+    } else {
+        @Suppress("DEPRECATION")
+        manager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+            manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+    }
+}
+
+private fun openLocationSettings(context: Context) {
+    runCatching {
+        context.startActivity(
+            Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }.onFailure {
+        Toast.makeText(context, "无法打开系统定位设置", Toast.LENGTH_SHORT).show()
+    }
+}
 
 @SuppressLint("MissingPermission")
 @Suppress("DEPRECATION")
@@ -1395,6 +1432,45 @@ private fun openApplicationSettings(context: Context) {
     }.onFailure {
         Toast.makeText(context, "无法打开系统应用设置", Toast.LENGTH_SHORT).show()
     }
+}
+
+private const val INSTALLED_APPS_PERMISSION = "com.android.permission.GET_INSTALLED_APPS"
+
+private fun hasInstalledAppsPermission(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(
+        context,
+        INSTALLED_APPS_PERMISSION,
+    ) == PackageManager.PERMISSION_GRANTED
+
+private fun requiresVendorInstalledAppsPermission(): Boolean {
+    val identity = "${Build.MANUFACTURER} ${Build.BRAND}".lowercase()
+    return listOf(
+        "oneplus",
+        "oppo",
+        "oplus",
+        "realme",
+        "vivo",
+        "iqoo",
+        "xiaomi",
+        "redmi",
+        "poco",
+        "honor",
+        "huawei",
+        "meizu",
+        "nubia",
+        "zte",
+        "lenovo",
+        "blackshark",
+        "coolpad",
+        "gionee",
+        "smartisan",
+        "hisense",
+        "tcl",
+        "transsion",
+        "tecno",
+        "infinix",
+        "itel",
+    ).any(identity::contains)
 }
 
 private fun loadInstalledApps(context: Context): List<InstalledApp> {

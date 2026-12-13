@@ -1,7 +1,9 @@
 package io.singbox.compose.data
 
+import android.util.Patterns
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.URI
 
 object ConfigBuilder {
     fun build(
@@ -37,6 +39,8 @@ object ConfigBuilder {
         }
 
         val rules = JSONArray()
+            .put(JSONObject().put("port", 53).put("action", "hijack-dns"))
+            .put(JSONObject().put("protocol", "dns").put("action", "hijack-dns"))
             .put(JSONObject().put("action", "sniff"))
         val ruleSets = JSONArray()
         if (routing.bypassLan) {
@@ -145,44 +149,66 @@ object ConfigBuilder {
             RoutingMode.GLOBAL -> "proxy"
             RoutingMode.DIRECT -> "direct"
         }
+        val (dnsOptions, resolverTag) = buildDnsOptions(appSettings, routing)
         val route = JSONObject()
             .put("rules", rules)
             .put("final", finalOutbound)
             .put("auto_detect_interface", true)
+            .put("default_domain_resolver", resolverTag)
         if (ruleSets.length() > 0) route.put("rule_set", ruleSets)
-        if (routing.mode == RoutingMode.RULES) {
-            route.put("default_domain_resolver", "dns-remote")
-        }
 
-        val tunInbound = JSONObject()
-            .put("type", "tun")
-            .put("tag", "tun-in")
-            .put(
-                "address",
-                JSONArray(listOf("172.19.0.1/30", "fdfe:dcba:9876::1/126")),
-            )
-            .put("mtu", 9000)
-            .put("auto_route", true)
-            .put("strict_route", true)
-            .put("stack", "gvisor")
-        require(
-            appSettings.appProxyMode != AppProxyMode.INCLUDE ||
-                appSettings.appPackages.isNotEmpty(),
-        ) {
-            "白名单模式下请至少选择一个应用"
-        }
-        if (appSettings.appPackages.isNotEmpty()) {
-            when (appSettings.appProxyMode) {
-                AppProxyMode.INCLUDE -> tunInbound.put(
-                    "include_package",
-                    JSONArray(appSettings.appPackages.toList()),
+        val inbounds = JSONArray()
+        if (appSettings.runtimeMode == RuntimeMode.VPN) {
+            val tunInbound = JSONObject()
+                .put("type", "tun")
+                .put("tag", "tun-in")
+                .put(
+                    "address",
+                    JSONArray(listOf("172.19.0.1/30", "fdfe:dcba:9876::1/126")),
                 )
-                AppProxyMode.EXCLUDE -> tunInbound.put(
-                    "exclude_package",
-                    JSONArray(appSettings.appPackages.toList()),
+                .put("mtu", 9000)
+                .put("auto_route", true)
+                .put("strict_route", true)
+                .put(
+                    "stack",
+                    when (appSettings.tunImplementation) {
+                        TunImplementation.GVISOR -> "gvisor"
+                        TunImplementation.SYSTEM -> "system"
+                        TunImplementation.MIXED -> "mixed"
+                    },
                 )
-                AppProxyMode.ALL -> Unit
+                .put(
+                    "route_address",
+                    JSONArray(listOf("198.18.0.0/15", "fc00::/18")),
+                )
+            require(
+                appSettings.appProxyMode != AppProxyMode.INCLUDE ||
+                    appSettings.appPackages.isNotEmpty(),
+            ) {
+                "白名单模式下请至少选择一个应用"
             }
+            if (appSettings.appPackages.isNotEmpty()) {
+                when (appSettings.appProxyMode) {
+                    AppProxyMode.INCLUDE -> tunInbound.put(
+                        "include_package",
+                        JSONArray(appSettings.appPackages.toList()),
+                    )
+                    AppProxyMode.EXCLUDE -> tunInbound.put(
+                        "exclude_package",
+                        JSONArray(appSettings.appPackages.toList()),
+                    )
+                    AppProxyMode.ALL -> Unit
+                }
+            }
+            inbounds.put(tunInbound)
+        } else {
+            inbounds.put(
+                JSONObject()
+                    .put("type", "mixed")
+                    .put("tag", "mixed-in")
+                    .put("listen", "127.0.0.1")
+                    .put("listen_port", 2080),
+            )
         }
 
         val config = JSONObject()
@@ -192,57 +218,8 @@ object ConfigBuilder {
                     .put("level", "warn")
                     .put("timestamp", true),
             )
-            .put(
-                "dns",
-                JSONObject()
-                    .put(
-                        "servers",
-                        JSONArray()
-                            .put(
-                                JSONObject()
-                                    .put("type", "local")
-                                    .put("tag", "dns-local"),
-                            )
-                            .put(
-                                JSONObject()
-                                    .put("type", "https")
-                                    .put("tag", "dns-remote")
-                                    .put("server", "1.1.1.1")
-                                    .put("detour", "proxy")
-                                    .put(
-                                        "tls",
-                                        JSONObject()
-                                            .put("enabled", true)
-                                            .put("server_name", "cloudflare-dns.com"),
-                                    ),
-                            ),
-                    )
-                    .put(
-                        "rules",
-                        JSONArray().put(
-                            JSONObject()
-                                .put(
-                                    "domain_suffix",
-                                    JSONArray(
-                                        listOf(
-                                            "local",
-                                            "lan",
-                                            "home",
-                                            "home.arpa",
-                                            "internal",
-                                            "intranet",
-                                            "localdomain",
-                                            "workgroup",
-                                        ),
-                                    ),
-                                )
-                                .put("server", "dns-local"),
-                        ),
-                    )
-                    .put("final", "dns-remote")
-                    .put("strategy", "prefer_ipv4"),
-            )
-            .put("inbounds", JSONArray().put(tunInbound))
+            .put("dns", dnsOptions)
+            .put("inbounds", inbounds)
             .put("outbounds", outbounds)
             .put("route", route)
             .put(
@@ -269,6 +246,132 @@ object ConfigBuilder {
         .put("initial_path", "rules/$initialFile")
         .put("download_detour", "proxy")
         .put("update_interval", "7d")
+
+    private fun buildDnsOptions(
+        appSettings: AppSettings,
+        routing: RoutingSettings,
+    ): Pair<JSONObject, String> {
+        val localServer = JSONObject()
+            .put("type", "local")
+            .put("tag", "dns-local")
+            .put("detour", "direct")
+        val directServer = buildDnsServer(
+            value = appSettings.directDns,
+            tag = "dns-direct",
+            detour = "direct",
+            bootstrapResolver = "dns-local",
+        )
+        val remoteServer = buildDnsServer(
+            value = appSettings.remoteDns,
+            tag = "dns-remote",
+            detour = "proxy",
+            bootstrapResolver = "dns-direct",
+        )
+        val servers = JSONArray()
+            .put(localServer)
+            .put(directServer)
+            .put(remoteServer)
+        val rules = JSONArray()
+            .put(
+                JSONObject()
+                    .put("domain_suffix", JSONArray(localDomainSuffixes))
+                    .put("server", "dns-local"),
+            )
+        if (routing.mode == RoutingMode.RULES && routing.chinaDomains) {
+            rules.put(
+                JSONObject()
+                    .put("rule_set", "cn-domain")
+                    .put("server", "dns-direct"),
+            )
+        }
+        if (appSettings.runtimeMode == RuntimeMode.VPN) {
+            servers.put(
+                JSONObject()
+                    .put("type", "fakeip")
+                    .put("tag", "dns-fake")
+                    .put("inet4_range", "198.18.0.0/15")
+                    .put("inet6_range", "fc00::/18"),
+            )
+            rules.put(
+                JSONObject()
+                    .put("inbound", JSONArray(listOf("tun-in")))
+                    .put("server", "dns-fake")
+                    .put("disable_cache", true),
+            )
+        }
+        return JSONObject()
+            .put("servers", servers)
+            .put("rules", rules)
+            .put("final", "dns-remote")
+            .put("strategy", "prefer_ipv4") to "dns-remote"
+    }
+
+    private fun buildDnsServer(
+        value: String,
+        tag: String,
+        detour: String,
+        bootstrapResolver: String,
+    ): JSONObject {
+        val normalized = value.trim().ifBlank { "local" }
+        if (normalized.equals("local", ignoreCase = true)) {
+            return JSONObject()
+                .put("type", "local")
+                .put("tag", tag)
+                .put("detour", detour)
+        }
+        val withScheme = if ("://" in normalized) normalized else "udp://$normalized"
+        val uri = runCatching { URI(withScheme) }
+            .getOrElse { throw IllegalArgumentException("DNS 地址格式不正确：$value") }
+        val host = uri.host ?: throw IllegalArgumentException("DNS 地址缺少主机：$value")
+        val server = JSONObject()
+            .put("tag", tag)
+            .put("server", host.removeSurrounding("[", "]"))
+            .put("detour", detour)
+        uri.port.takeIf { it > 0 }?.let { server.put("server_port", it) }
+        when (uri.scheme?.lowercase()) {
+            "https" -> {
+                server.put("type", "https")
+                server.put("path", uri.path.ifBlank { "/dns-query" })
+                val serverName = when (host) {
+                    "1.1.1.1", "1.0.0.1" -> "cloudflare-dns.com"
+                    else -> host
+                }
+                server.put(
+                    "tls",
+                    JSONObject()
+                        .put("enabled", true)
+                        .put("server_name", serverName),
+                )
+            }
+            "tls" -> {
+                server.put("type", "tls")
+                server.put(
+                    "tls",
+                    JSONObject()
+                        .put("enabled", true)
+                        .put("server_name", host),
+                )
+            }
+            "tcp" -> server.put("type", "tcp")
+            "udp" -> server.put("type", "udp")
+            else -> throw IllegalArgumentException("不支持的 DNS 协议：${uri.scheme}")
+        }
+        if (!Patterns.IP_ADDRESS.matcher(host.removeSurrounding("[", "]")).matches()) {
+            server.put("domain_resolver", bootstrapResolver)
+        }
+        return server
+    }
+
+    private val localDomainSuffixes = listOf(
+        "local",
+        "lan",
+        "home",
+        "home.arpa",
+        "internal",
+        "intranet",
+        "localdomain",
+        "workgroup",
+    )
 
     fun profileNodeTag(profileId: String): String = "node-$profileId"
 

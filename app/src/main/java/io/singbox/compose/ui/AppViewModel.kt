@@ -63,6 +63,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setFavorite(id: String, favorite: Boolean) {
+        mutableSnapshot.update { current ->
+            val profiles = current.profiles.map {
+                if (it.id == id) it.copy(favorite = favorite) else it
+            }
+            repository.saveProfiles(profiles)
+            current.copy(profiles = profiles)
+        }
+    }
+
     fun updateTheme(themeMode: io.singbox.compose.data.ThemeMode) {
         updateSettings { it.copy(themeMode = themeMode) }
     }
@@ -89,6 +99,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setBlockedWifi(networks: Set<String>) {
         updateSettings { it.copy(blockedWifiSsids = networks) }
+    }
+
+    fun setDnsSettings(directDns: String, remoteDns: String) {
+        updateSettings {
+            it.copy(
+                directDns = directDns.trim().ifBlank { "local" },
+                remoteDns = remoteDns.trim().ifBlank { "https://1.1.1.1/dns-query" },
+            )
+        }
+    }
+
+    fun setRuntimeMode(mode: io.singbox.compose.data.RuntimeMode) {
+        updateSettings { it.copy(runtimeMode = mode) }
+    }
+
+    fun setTunImplementation(mode: io.singbox.compose.data.TunImplementation) {
+        updateSettings { it.copy(tunImplementation = mode) }
     }
 
     fun setRoutingMode(mode: io.singbox.compose.data.RoutingMode) {

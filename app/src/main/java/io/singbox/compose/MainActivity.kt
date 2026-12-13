@@ -13,11 +13,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.singbox.compose.core.ConnectionStateBus
 import io.singbox.compose.core.ServiceController
 import io.singbox.compose.data.AppProxyMode
+import io.singbox.compose.data.RuntimeMode
 import io.singbox.compose.ui.AppViewModel
 import io.singbox.compose.ui.MorandiTheme
 import io.singbox.compose.ui.SingBoxApp
@@ -25,6 +28,7 @@ import io.singbox.compose.ui.SingBoxApp
 class MainActivity : ComponentActivity() {
     private val viewModel by viewModels<AppViewModel>()
     private var pendingStart: Pair<String, String>? = null
+    private var openNodesRequested by mutableStateOf(false)
 
     private val vpnPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -46,6 +50,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         requestNotificationPermission()
+        openNodesRequested =
+            intent?.getBooleanExtra(ServiceController.EXTRA_OPEN_NODES, false) == true
 
         setContent {
             val snapshot by viewModel.snapshot.collectAsStateWithLifecycle()
@@ -65,9 +71,14 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     },
-                    onSelectProfile = viewModel::selectProfile,
+                    onSelectProfile = { id ->
+                        val changed = viewModel.snapshot.value.selectedProfileId != id
+                        viewModel.selectProfile(id)
+                        if (changed) restartVpnIfActive()
+                    },
                     onDeleteProfile = viewModel::deleteProfile,
                     onLatency = viewModel::updateLatency,
+                    onFavorite = viewModel::setFavorite,
                     onImport = viewModel::addProfiles,
                     onTheme = viewModel::updateTheme,
                     onRoutingMode = {
@@ -118,8 +129,24 @@ class MainActivity : ComponentActivity() {
                         viewModel.setAppProxy(mode, packages)
                         restartVpnIfActive()
                     },
-                    onBlockedWifi = viewModel::setBlockedWifi,
-                    onRequestWifiPermission = ::requestWifiPermissions,
+                    onBlockedWifi = {
+                        viewModel.setBlockedWifi(it)
+                        restartVpnIfActive()
+                    },
+                    onDnsSettings = { direct, remote ->
+                        viewModel.setDnsSettings(direct, remote)
+                        restartVpnIfActive()
+                    },
+                    onRuntimeMode = {
+                        viewModel.setRuntimeMode(it)
+                        restartVpnIfActive()
+                    },
+                    onTunMode = {
+                        viewModel.setTunImplementation(it)
+                        restartVpnIfActive()
+                    },
+                    openNodesRequested = openNodesRequested,
+                    onOpenNodesHandled = { openNodesRequested = false },
                 )
             }
         }
@@ -129,10 +156,27 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.getBooleanExtra(ServiceController.EXTRA_OPEN_NODES, false)) {
+            openNodesRequested = true
+        }
         handleExternalStart(intent)
     }
 
+    override fun onStart() {
+        super.onStart()
+        ServiceController.setTrafficForeground(this, true)
+    }
+
+    override fun onStop() {
+        ServiceController.setTrafficForeground(this, false)
+        super.onStop()
+    }
+
     private fun requestTunnelStart(config: String, nodeName: String) {
+        if (viewModel.snapshot.value.settings.runtimeMode == RuntimeMode.PROXY) {
+            ServiceController.start(this, config, nodeName)
+            return
+        }
         val prepareIntent = VpnService.prepare(this)
         if (prepareIntent == null) {
             ServiceController.start(this, config, nodeName)
@@ -173,14 +217,4 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun requestWifiPermissions() {
-        val permissions = buildList {
-            add(Manifest.permission.ACCESS_COARSE_LOCATION)
-            add(Manifest.permission.ACCESS_FINE_LOCATION)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                add(Manifest.permission.NEARBY_WIFI_DEVICES)
-            }
-        }
-        runtimePermissionLauncher.launch(permissions.toTypedArray())
-    }
 }

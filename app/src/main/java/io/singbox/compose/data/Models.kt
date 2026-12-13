@@ -24,6 +24,7 @@ data class ProxyProfile(
     val outbound: String,
     val sourceUri: String? = null,
     val latencyMs: Int? = null,
+    val favorite: Boolean = false,
     val addedAt: Long = System.currentTimeMillis(),
 ) {
     fun toJson(): JSONObject = JSONObject()
@@ -35,6 +36,7 @@ data class ProxyProfile(
         .put("outbound", outbound)
         .put("sourceUri", sourceUri)
         .put("latencyMs", latencyMs)
+        .put("favorite", favorite)
         .put("addedAt", addedAt)
 
     companion object {
@@ -49,6 +51,7 @@ data class ProxyProfile(
             outbound = value.getString("outbound"),
             sourceUri = value.optString("sourceUri").takeIf { it.isNotBlank() },
             latencyMs = value.optInt("latencyMs", 0).takeIf { it > 0 },
+            favorite = value.optBoolean("favorite", false),
             addedAt = value.optLong("addedAt", System.currentTimeMillis()),
         )
     }
@@ -72,6 +75,17 @@ enum class AppProxyMode {
     EXCLUDE,
 }
 
+enum class RuntimeMode {
+    VPN,
+    PROXY,
+}
+
+enum class TunImplementation {
+    GVISOR,
+    SYSTEM,
+    MIXED,
+}
+
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val notificationsEnabled: Boolean = true,
@@ -79,6 +93,10 @@ data class AppSettings(
     val appProxyMode: AppProxyMode = AppProxyMode.ALL,
     val appPackages: Set<String> = emptySet(),
     val blockedWifiSsids: Set<String> = emptySet(),
+    val directDns: String = "local",
+    val remoteDns: String = "https://1.1.1.1/dns-query",
+    val runtimeMode: RuntimeMode = RuntimeMode.VPN,
+    val tunImplementation: TunImplementation = TunImplementation.GVISOR,
 )
 
 data class RoutingSettings(

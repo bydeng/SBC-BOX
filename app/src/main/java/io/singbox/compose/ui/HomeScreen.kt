@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +29,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Icon
@@ -62,9 +65,11 @@ fun HomeScreen(
     onToggleConnection: () -> Unit,
     onOpenNodes: () -> Unit,
     onOpenRouting: () -> Unit,
+    onSelectProfile: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val selected = snapshot.selectedProfile
+    val favorites = snapshot.profiles.filter { it.favorite }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -133,6 +138,57 @@ fun HomeScreen(
                 modifier = Modifier.weight(1f),
                 onClick = {},
             )
+        }
+        Spacer(Modifier.height(18.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 3.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Rounded.Star,
+                contentDescription = null,
+                tint = AppSemanticColors.sand,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                "收藏节点",
+                modifier = Modifier.padding(start = 7.dp),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                "${favorites.size} 个",
+                style = MaterialTheme.typography.labelSmall,
+                color = AppSemanticColors.subtle,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        if (favorites.isEmpty()) {
+            SectionCard {
+                Text(
+                    "在节点列表点星标收藏常用节点，之后可从这里直接切换。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AppSemanticColors.muted,
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                favorites.forEach { profile ->
+                    FavoriteNodeCard(
+                        profile = profile,
+                        selected = profile.id == selected?.id,
+                        onClick = { onSelectProfile(profile.id) },
+                    )
+                }
+            }
         }
         Spacer(Modifier.height(12.dp))
         SelectedNodeCard(
@@ -463,6 +519,60 @@ private fun SelectedNodeCard(profile: ProxyProfile?, onClick: () -> Unit) {
                 contentDescription = null,
                 tint = if (profile != null) AppSemanticColors.sage else AppSemanticColors.subtle,
             )
+        }
+    }
+}
+
+@Composable
+private fun FavoriteNodeCard(
+    profile: ProxyProfile,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier
+            .width(176.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick),
+        shape = MaterialTheme.shapes.medium,
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        tonalElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    profile.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    maxLines = 1,
+                )
+                Text(
+                    "${profile.type.label} · ${profile.latencyMs?.let { "$it ms" } ?: profile.host}",
+                    modifier = Modifier.padding(top = 2.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AppSemanticColors.muted,
+                    maxLines = 1,
+                )
+            }
+            if (selected) {
+                Text(
+                    "当前",
+                    modifier = Modifier.padding(start = 6.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AppSemanticColors.sage,
+                )
+            }
         }
     }
 }

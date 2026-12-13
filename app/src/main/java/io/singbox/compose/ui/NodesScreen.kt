@@ -33,6 +33,8 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
@@ -60,7 +62,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -80,6 +81,7 @@ fun NodesScreen(
     onSelect: (String) -> Unit,
     onDelete: (String) -> Unit,
     onLatency: (String, Int?) -> Unit,
+    onFavorite: (String, Boolean) -> Unit,
     onImport: (List<ProxyProfile>) -> Unit,
     onRequestLatencyTest: () -> Unit,
     modifier: Modifier = Modifier,
@@ -250,7 +252,7 @@ fun NodesScreen(
             ) {
                 item {
                     Text(
-                        text = "轻触选择 · 右侧菜单可测速或删除",
+                        text = "轻触选择 · 星标收藏 · 右侧菜单可测速或删除",
                         style = MaterialTheme.typography.labelSmall,
                         color = AppSemanticColors.subtle,
                         modifier = Modifier.padding(horizontal = 3.dp, vertical = 5.dp),
@@ -261,6 +263,7 @@ fun NodesScreen(
                         profile = profile,
                         selected = snapshot.selectedProfile?.id == profile.id,
                         onClick = { onSelect(profile.id) },
+                        onFavorite = { onFavorite(profile.id, !profile.favorite) },
                         onMore = { detailProfile = profile },
                     )
                 }
@@ -324,6 +327,7 @@ private fun NodeCard(
     profile: ProxyProfile,
     selected: Boolean,
     onClick: () -> Unit,
+    onFavorite: () -> Unit,
     onMore: () -> Unit,
 ) {
     val semantic = AppSemanticColors
@@ -351,26 +355,9 @@ private fun NodeCard(
             modifier = Modifier.padding(start = 13.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(13.dp))
-                    .background(
-                        if (selected) semantic.sage else MaterialTheme.colorScheme.surfaceVariant,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = profile.name.take(2).uppercase(),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (selected) MaterialTheme.colorScheme.onPrimary else semantic.muted,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 11.dp),
             ) {
                 Text(
                     profile.name,
@@ -415,6 +402,21 @@ private fun NodeCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = latencyColor(profile.latencyMs),
             )
+            IconButton(onClick = onFavorite) {
+                Icon(
+                    imageVector = if (profile.favorite) {
+                        Icons.Rounded.Star
+                    } else {
+                        Icons.Rounded.StarBorder
+                    },
+                    contentDescription = if (profile.favorite) "取消收藏" else "收藏节点",
+                    tint = if (profile.favorite) {
+                        AppSemanticColors.sand
+                    } else {
+                        AppSemanticColors.subtle
+                    },
+                )
+            }
             IconButton(onClick = onMore) {
                 Icon(Icons.Rounded.MoreHoriz, contentDescription = "节点菜单")
             }

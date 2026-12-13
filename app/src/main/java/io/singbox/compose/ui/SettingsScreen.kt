@@ -1,14 +1,13 @@
 package io.singbox.compose.ui
 
-import android.Manifest
-import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
-import android.net.wifi.WifiManager
 import android.os.Build
 import android.app.StatusBarManager
+import android.graphics.Bitmap
+import android.graphics.Canvas as AndroidCanvas
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -49,6 +50,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,17 +64,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import io.nekohasekai.libbox.Libbox
 import io.singbox.compose.core.QuickToggleTileService
 import io.singbox.compose.data.AppProxyMode
 import io.singbox.compose.data.ProxyProfile
+import io.singbox.compose.data.RuntimeMode
 import io.singbox.compose.data.ThemeMode
+import io.singbox.compose.data.TunImplementation
 import io.singbox.compose.data.UiSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -84,12 +88,17 @@ fun SettingsScreen(
     onTheme: (ThemeMode) -> Unit,
     onAppProxy: (AppProxyMode, Set<String>) -> Unit,
     onBlockedWifi: (Set<String>) -> Unit,
+    onDnsSettings: (String, String) -> Unit,
+    onRuntimeMode: (RuntimeMode) -> Unit,
+    onTunMode: (TunImplementation) -> Unit,
     onOpenNodes: () -> Unit,
-    onRequestWifiPermission: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     var showApps by remember { mutableStateOf(false) }
+    var showDns by remember { mutableStateOf(false) }
+    var showRuntime by remember { mutableStateOf(false) }
+    var showTun by remember { mutableStateOf(false) }
     var showWifi by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
 
@@ -117,6 +126,28 @@ fun SettingsScreen(
         Spacer(Modifier.height(8.dp))
         SectionCard {
             SettingsRow(
+                title = "运行模式",
+                subtitle = runtimeModeSummary(snapshot.settings.runtimeMode),
+                leading = {
+                    Icon(
+                        Icons.Rounded.GridView,
+                        contentDescription = null,
+                        tint = AppSemanticColors.blue,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                trailing = {
+                    Icon(
+                        Icons.Rounded.ArrowForwardIos,
+                        contentDescription = null,
+                        tint = AppSemanticColors.subtle,
+                        modifier = Modifier.size(15.dp),
+                    )
+                },
+                onClick = { showRuntime = true },
+            )
+            SettingsDivider()
+            SettingsRow(
                 title = "应用代理",
                 subtitle = appProxySummary(snapshot),
                 leading = {
@@ -136,6 +167,54 @@ fun SettingsScreen(
                     )
                 },
                 onClick = { showApps = true },
+            )
+            SettingsDivider()
+            SettingsRow(
+                title = "DNS 设置",
+                subtitle = dnsSummary(snapshot),
+                leading = {
+                    Icon(
+                        Icons.Rounded.Public,
+                        contentDescription = null,
+                        tint = AppSemanticColors.blue,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                trailing = {
+                    Icon(
+                        Icons.Rounded.ArrowForwardIos,
+                        contentDescription = null,
+                        tint = AppSemanticColors.subtle,
+                        modifier = Modifier.size(15.dp),
+                    )
+                },
+                onClick = { showDns = true },
+            )
+            SettingsDivider()
+            SettingsRow(
+                title = "TUN 实现",
+                subtitle = if (snapshot.settings.runtimeMode == RuntimeMode.VPN) {
+                    tunModeSummary(snapshot.settings.tunImplementation)
+                } else {
+                    "仅 VPN 运行模式生效"
+                },
+                leading = {
+                    Icon(
+                        Icons.Rounded.Memory,
+                        contentDescription = null,
+                        tint = AppSemanticColors.sand,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                trailing = {
+                    Icon(
+                        Icons.Rounded.ArrowForwardIos,
+                        contentDescription = null,
+                        tint = AppSemanticColors.subtle,
+                        modifier = Modifier.size(15.dp),
+                    )
+                },
+                onClick = { showTun = true },
             )
             SettingsDivider()
             SettingsRow(
@@ -234,11 +313,44 @@ fun SettingsScreen(
         )
     }
 
+    if (showDns) {
+        DnsSettingsDialog(
+            initialDirectDns = snapshot.settings.directDns,
+            initialRemoteDns = snapshot.settings.remoteDns,
+            onDismiss = { showDns = false },
+            onApply = { direct, remote ->
+                onDnsSettings(direct, remote)
+                showDns = false
+            },
+        )
+    }
+
+    if (showRuntime) {
+        RuntimeModeDialog(
+            selected = snapshot.settings.runtimeMode,
+            onDismiss = { showRuntime = false },
+            onApply = {
+                onRuntimeMode(it)
+                showRuntime = false
+            },
+        )
+    }
+
+    if (showTun) {
+        TunModeDialog(
+            selected = snapshot.settings.tunImplementation,
+            onDismiss = { showTun = false },
+            onApply = {
+                onTunMode(it)
+                showTun = false
+            },
+        )
+    }
+
     if (showWifi) {
         WifiFilterDialog(
             initialNetworks = snapshot.settings.blockedWifiSsids,
             onDismiss = { showWifi = false },
-            onRequestPermission = onRequestWifiPermission,
             onApply = {
                 onBlockedWifi(it)
                 showWifi = false
@@ -448,19 +560,15 @@ private fun AppProxyDialog(
                         .padding(vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
+                    Image(
+                        bitmap = app.icon,
+                        contentDescription = null,
                         modifier = Modifier
                             .size(34.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            app.label.take(1).uppercase(),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = AppSemanticColors.blue,
-                        )
-                    }
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    )
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -494,14 +602,10 @@ private fun AppProxyDialog(
 private fun WifiFilterDialog(
     initialNetworks: Set<String>,
     onDismiss: () -> Unit,
-    onRequestPermission: () -> Unit,
     onApply: (Set<String>) -> Unit,
 ) {
-    val context = LocalContext.current
     var networks by remember { mutableStateOf(initialNetworks) }
     var input by remember { mutableStateOf("") }
-    var currentSsid by remember { mutableStateOf<String?>(null) }
-    var permissionHint by remember { mutableStateOf(false) }
 
     UnifiedDialog(
         title = "Wi-Fi 自动断开",
@@ -523,44 +627,17 @@ private fun WifiFilterDialog(
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Button(
+            onClick = {
+                val value = input.trim()
+                if (value.isNotBlank()) {
+                    networks = networks + value
+                    input = ""
+                }
+            },
+            enabled = input.isNotBlank(),
         ) {
-            Button(
-                onClick = {
-                    val value = input.trim()
-                    if (value.isNotBlank()) {
-                        networks = networks + value
-                        input = ""
-                    }
-                },
-                enabled = input.isNotBlank(),
-            ) {
-                Text("添加")
-            }
-            TextButton(
-                onClick = {
-                    val ssid = readCurrentSsid(context)
-                    currentSsid = ssid
-                    if (ssid == null) {
-                        permissionHint = true
-                        onRequestPermission()
-                    } else {
-                        networks = networks + ssid
-                    }
-                },
-            ) {
-                Text(if (currentSsid == null) "使用当前 Wi-Fi" else "添加 $currentSsid")
-            }
-        }
-        if (permissionHint) {
-            Text(
-                "读取 Wi-Fi 名称需要附近设备/位置权限。授权后再次点击“使用当前 Wi-Fi”。",
-                style = MaterialTheme.typography.labelSmall,
-                color = AppSemanticColors.sand,
-            )
+            Text("添加")
         }
         Spacer(Modifier.height(9.dp))
         if (networks.isEmpty()) {
@@ -632,7 +709,11 @@ private fun SettingsDivider() {
     )
 }
 
-private data class InstalledApp(val packageName: String, val label: String)
+private data class InstalledApp(
+    val packageName: String,
+    val label: String,
+    val icon: androidx.compose.ui.graphics.ImageBitmap,
+)
 
 private fun loadInstalledApps(context: Context): List<InstalledApp> {
     return context.packageManager
@@ -644,10 +725,20 @@ private fun loadInstalledApps(context: Context): List<InstalledApp> {
             InstalledApp(
                 it.packageName,
                 it.loadLabel(context.packageManager).toString(),
+                drawableToImageBitmap(it.loadIcon(context.packageManager)),
             )
         }
         .sortedBy { it.label.lowercase() }
         .toList()
+}
+
+private fun drawableToImageBitmap(drawable: android.graphics.drawable.Drawable): androidx.compose.ui.graphics.ImageBitmap {
+    val size = 72
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = AndroidCanvas(bitmap)
+    drawable.setBounds(0, 0, size, size)
+    drawable.draw(canvas)
+    return bitmap.asImageBitmap()
 }
 
 private fun appProxySummary(snapshot: UiSnapshot): String {
@@ -660,17 +751,179 @@ private fun appProxySummary(snapshot: UiSnapshot): String {
     return if (snapshot.settings.appProxyMode == AppProxyMode.ALL) mode else "$mode · $count 个应用"
 }
 
-@SuppressLint("MissingPermission")
-private fun readCurrentSsid(context: Context): String? {
-    val granted = ContextCompat.checkSelfPermission(
-        context,
-        Manifest.permission.ACCESS_FINE_LOCATION,
-    ) == PackageManager.PERMISSION_GRANTED
-    if (!granted) return null
-    val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-        ?: return null
-    val raw = runCatching { wifi.connectionInfo.ssid }.getOrNull() ?: return null
-    return raw.trim('"').takeIf { it.isNotBlank() && it != "<unknown ssid>" }
+@Composable
+private fun DnsSettingsDialog(
+    initialDirectDns: String,
+    initialRemoteDns: String,
+    onDismiss: () -> Unit,
+    onApply: (String, String) -> Unit,
+) {
+    var directDns by remember { mutableStateOf(initialDirectDns) }
+    var remoteDns by remember { mutableStateOf(initialRemoteDns) }
+    UnifiedDialog(
+        title = "DNS 设置",
+        onDismissRequest = onDismiss,
+        confirmEnabled = remoteDns.isNotBlank(),
+        onConfirm = { onApply(directDns, remoteDns) },
+    ) {
+        Text(
+            "采用 NekoBox 默认逻辑：远程 DNS 作为默认解析，直连域名和绕过内核的流量使用直连 DNS，并启用 FakeDNS。",
+            style = MaterialTheme.typography.bodyMedium,
+            color = AppSemanticColors.muted,
+        )
+        Spacer(Modifier.height(11.dp))
+        OutlinedTextField(
+            value = directDns,
+            onValueChange = { directDns = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("直连 DNS") },
+            placeholder = { Text("local 或 https://…/dns-query") },
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+        )
+        Spacer(Modifier.height(9.dp))
+        OutlinedTextField(
+            value = remoteDns,
+            onValueChange = { remoteDns = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("远程 DNS") },
+            placeholder = { Text("https://1.1.1.1/dns-query") },
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+        )
+        Text(
+            "直连 DNS 默认 local；远程 DNS 默认使用 Cloudflare DoH。",
+            modifier = Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = AppSemanticColors.subtle,
+        )
+    }
+}
+
+@Composable
+private fun RuntimeModeDialog(
+    selected: RuntimeMode,
+    onDismiss: () -> Unit,
+    onApply: (RuntimeMode) -> Unit,
+) {
+    ChoiceDialog(
+        title = "运行模式",
+        selected = selected,
+        options = listOf(
+            Choice(
+                RuntimeMode.VPN,
+                "VPN",
+                "通过系统 VPN 接管流量，可使用应用代理、分流规则和 TUN。",
+            ),
+            Choice(
+                RuntimeMode.PROXY,
+                "仅代理",
+                "不使用系统 VPN；启动本地 Mixed 代理 127.0.0.1:2080，由应用手动连接。",
+            ),
+        ),
+        onDismiss = onDismiss,
+        onApply = onApply,
+    )
+}
+
+@Composable
+private fun TunModeDialog(
+    selected: TunImplementation,
+    onDismiss: () -> Unit,
+    onApply: (TunImplementation) -> Unit,
+) {
+    ChoiceDialog(
+        title = "TUN 实现",
+        selected = selected,
+        options = listOf(
+            Choice(
+                TunImplementation.GVISOR,
+                "gVisor",
+                "用户态网络栈，兼容性和默认体验最好。",
+            ),
+            Choice(
+                TunImplementation.SYSTEM,
+                "System",
+                "使用系统网络栈，资源占用更低，部分设备兼容性不同。",
+            ),
+            Choice(
+                TunImplementation.MIXED,
+                "Mixed",
+                "混合系统与用户态处理，在性能和兼容性之间折中。",
+            ),
+        ),
+        onDismiss = onDismiss,
+        onApply = onApply,
+    )
+}
+
+private data class Choice<T>(
+    val value: T,
+    val title: String,
+    val description: String,
+)
+
+@Composable
+private fun <T> ChoiceDialog(
+    title: String,
+    selected: T,
+    options: List<Choice<T>>,
+    onDismiss: () -> Unit,
+    onApply: (T) -> Unit,
+) {
+    var value by remember(selected) { mutableStateOf(selected) }
+    UnifiedDialog(
+        title = title,
+        onDismissRequest = onDismiss,
+        onConfirm = { onApply(value) },
+    ) {
+        options.forEach { option ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { value = option.value }
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(
+                    selected = value == option.value,
+                    onClick = { value = option.value },
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 5.dp),
+                ) {
+                    Text(option.title, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        option.description,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = AppSemanticColors.muted,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun dnsSummary(snapshot: UiSnapshot): String {
+    val remote = if (snapshot.settings.remoteDns.contains("1.1.1.1")) {
+        "Cloudflare DoH"
+    } else {
+        snapshot.settings.remoteDns
+    }
+    return "直连 ${snapshot.settings.directDns} · 远程 $remote"
+}
+
+private fun runtimeModeSummary(mode: RuntimeMode): String = when (mode) {
+    RuntimeMode.VPN -> "VPN · 接管系统流量"
+    RuntimeMode.PROXY -> "仅代理 · 127.0.0.1:2080"
+}
+
+private fun tunModeSummary(mode: TunImplementation): String = when (mode) {
+    TunImplementation.GVISOR -> "gVisor · 用户态网络栈"
+    TunImplementation.SYSTEM -> "System · 系统网络栈"
+    TunImplementation.MIXED -> "Mixed · 混合网络栈"
 }
 
 private fun requestQuickTile(context: Context) {

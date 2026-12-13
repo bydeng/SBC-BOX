@@ -31,6 +31,22 @@ class AppRepository(private val context: Context) {
             ),
             appPackages = readStringSet(KEY_APP_PACKAGES),
             blockedWifiSsids = readStringSet(KEY_BLOCKED_WIFI),
+            directDns = preferences.getString(KEY_DIRECT_DNS, "local").orEmpty(),
+            remoteDns = preferences.getString(
+                KEY_REMOTE_DNS,
+                "https://1.1.1.1/dns-query",
+            ).orEmpty(),
+            runtimeMode = enumValue(
+                preferences.getString(KEY_RUNTIME_MODE, RuntimeMode.VPN.name),
+                RuntimeMode.VPN,
+            ),
+            tunImplementation = enumValue(
+                preferences.getString(
+                    KEY_TUN_IMPLEMENTATION,
+                    TunImplementation.GVISOR.name,
+                ),
+                TunImplementation.GVISOR,
+            ),
         )
         val routing = RoutingSettings(
             mode = enumValue(
@@ -81,6 +97,10 @@ class AppRepository(private val context: Context) {
             .putString(KEY_APP_PROXY_MODE, settings.appProxyMode.name)
             .putString(KEY_APP_PACKAGES, JSONArray(settings.appPackages.toList()).toString())
             .putString(KEY_BLOCKED_WIFI, JSONArray(settings.blockedWifiSsids.toList()).toString())
+            .putString(KEY_DIRECT_DNS, settings.directDns)
+            .putString(KEY_REMOTE_DNS, settings.remoteDns)
+            .putString(KEY_RUNTIME_MODE, settings.runtimeMode.name)
+            .putString(KEY_TUN_IMPLEMENTATION, settings.tunImplementation.name)
             .apply()
     }
 
@@ -101,6 +121,8 @@ class AppRepository(private val context: Context) {
         rules.forEach { array.put(it.toJson()) }
         preferences.edit().putString(KEY_CUSTOM_RULES, array.toString()).apply()
     }
+
+    fun loadBlockedWifiSsids(): Set<String> = readStringSet(KEY_BLOCKED_WIFI)
 
     private fun seedBuiltInRules(stored: List<CustomRouteRule>): List<CustomRouteRule> {
         val builtIns = createBuiltInRules()
@@ -179,6 +201,10 @@ class AppRepository(private val context: Context) {
         const val KEY_APP_PROXY_MODE = "app_proxy_mode"
         const val KEY_APP_PACKAGES = "app_packages"
         const val KEY_BLOCKED_WIFI = "blocked_wifi"
+        const val KEY_DIRECT_DNS = "direct_dns"
+        const val KEY_REMOTE_DNS = "remote_dns"
+        const val KEY_RUNTIME_MODE = "runtime_mode"
+        const val KEY_TUN_IMPLEMENTATION = "tun_implementation"
         const val KEY_ROUTING_MODE = "routing_mode"
         const val KEY_BYPASS_LAN = "bypass_lan"
         const val KEY_BLOCK_QUIC = "block_quic"

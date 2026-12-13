@@ -12,6 +12,7 @@ import io.singbox.compose.MainActivity
 import io.singbox.compose.R
 import io.singbox.compose.data.AppRepository
 import io.singbox.compose.data.ConfigBuilder
+import io.singbox.compose.data.RuntimeMode
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,7 +65,9 @@ class QuickToggleTileService : TileService() {
             snapshot.profiles,
             snapshot.customRules,
         )
-        if (VpnService.prepare(this) == null) {
+        if (snapshot.settings.runtimeMode == RuntimeMode.PROXY ||
+            VpnService.prepare(this) == null
+        ) {
             ServiceController.start(this, config, profile.name)
         } else {
             val intent = Intent(this, MainActivity::class.java)

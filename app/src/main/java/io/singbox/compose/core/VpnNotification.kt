@@ -5,12 +5,9 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
-import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import io.singbox.compose.MainActivity
 import io.singbox.compose.R
-import io.singbox.compose.data.TrafficSnapshot
-import java.util.Locale
 
 object VpnNotification {
     const val CHANNEL_ID = "singbox_vpn"
@@ -31,19 +28,8 @@ object VpnNotification {
         manager.createNotificationChannel(channel)
     }
 
-    fun build(
-        context: Context,
-        nodeName: String,
-        traffic: TrafficSnapshot,
-        connected: Boolean,
-    ): Notification {
+    fun build(context: Context): Notification {
         createChannel(context)
-        val openIntent = PendingIntent.getActivity(
-            context,
-            1,
-            ServiceController.openAppIntent(context),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
         val stopIntent = PendingIntent.getService(
             context,
             2,
@@ -51,51 +37,36 @@ object VpnNotification {
                 .setAction(ServiceController.ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-
-        val title = if (connected) {
-            context.getString(R.string.vpn_notification_title)
-        } else {
-            context.getString(R.string.vpn_notification_stopped)
-        }
-        val trafficText = if (connected) {
-            "↑ ${formatRate(traffic.uplink)}   ↓ ${formatRate(traffic.downlink)}"
-        } else {
-            "正在整理连接"
-        }
-        val remoteViews = RemoteViews(context.packageName, R.layout.notification_surface).apply {
-            setTextViewText(R.id.notification_title, title)
-            setTextViewText(R.id.notification_node, nodeName.ifBlank { "未选择节点" })
-            setTextViewText(R.id.notification_traffic, trafficText)
-        }
+        val nodesIntent = PendingIntent.getActivity(
+            context,
+            3,
+            android.content.Intent(context, MainActivity::class.java)
+                .addFlags(
+                    android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                        android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP,
+                )
+                .putExtra(ServiceController.EXTRA_OPEN_NODES, true),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
 
         return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(0xFF8FA99A.toInt())
-            .setContentTitle(title)
-            .setContentText(nodeName.ifBlank { trafficText })
-            .setCustomContentView(remoteViews)
-            .setCustomBigContentView(remoteViews)
-            .setContentIntent(openIntent)
+            .setContentIntent(nodesIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_LOW)
-            .addAction(0, "断开", stopIntent)
+            .addAction(0, "停止", stopIntent)
+            .addAction(0, "切换节点", nodesIntent)
             .build()
     }
 
-    fun update(context: Context, nodeName: String, traffic: TrafficSnapshot, connected: Boolean) {
+    fun update(context: Context) {
         context.getSystemService(NotificationManager::class.java).notify(
             NOTIFICATION_ID,
-            build(context, nodeName, traffic, connected),
+            build(context),
         )
-    }
-
-    private fun formatRate(value: Long): String {
-        if (value < 1024) return "$value B/s"
-        val kb = value / 1024.0
-        if (kb < 1024) return String.format(Locale.getDefault(), "%.1f KB/s", kb)
-        return String.format(Locale.getDefault(), "%.1f MB/s", kb / 1024.0)
     }
 }

@@ -30,6 +30,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,8 +51,10 @@ import io.singbox.compose.data.AppProxyMode
 import io.singbox.compose.data.CustomRouteRule
 import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.RoutingMode
+import io.singbox.compose.data.RuntimeMode
 import io.singbox.compose.data.ThemeMode
 import io.singbox.compose.data.UiSnapshot
+import io.singbox.compose.data.TunImplementation
 import kotlinx.coroutines.launch
 
 private enum class AppTab(
@@ -72,6 +75,7 @@ fun SingBoxApp(
     onSelectProfile: (String) -> Unit,
     onDeleteProfile: (String) -> Unit,
     onLatency: (String, Int?) -> Unit,
+    onFavorite: (String, Boolean) -> Unit,
     onImport: (List<ProxyProfile>) -> Unit,
     onTheme: (ThemeMode) -> Unit,
     onRoutingMode: (RoutingMode) -> Unit,
@@ -87,13 +91,23 @@ fun SingBoxApp(
     onToggleCustomRule: (String, Boolean) -> Unit,
     onAppProxy: (AppProxyMode, Set<String>) -> Unit,
     onBlockedWifi: (Set<String>) -> Unit,
-    onRequestWifiPermission: () -> Unit,
+    onDnsSettings: (String, String) -> Unit,
+    onRuntimeMode: (RuntimeMode) -> Unit,
+    onTunMode: (TunImplementation) -> Unit,
+    openNodesRequested: Boolean,
+    onOpenNodesHandled: () -> Unit,
 ) {
     var tab by remember { mutableStateOf(AppTab.HOME) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val semantic = AppSemanticColors
     val context = LocalContext.current
+    LaunchedEffect(openNodesRequested) {
+        if (openNodesRequested) {
+            tab = AppTab.NODES
+            onOpenNodesHandled()
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -146,12 +160,14 @@ fun SingBoxApp(
                         },
                         onOpenNodes = { tab = AppTab.NODES },
                         onOpenRouting = { tab = AppTab.ROUTING },
+                        onSelectProfile = onSelectProfile,
                     )
                     AppTab.NODES -> NodesScreen(
                         snapshot = snapshot,
                         onSelect = onSelectProfile,
                         onDelete = onDeleteProfile,
                         onLatency = onLatency,
+                        onFavorite = onFavorite,
                         onImport = onImport,
                         onRequestLatencyTest = {
                             if (connection.status == VpnStatus.CONNECTED) {
@@ -185,8 +201,10 @@ fun SingBoxApp(
                         onTheme = onTheme,
                         onAppProxy = onAppProxy,
                         onBlockedWifi = onBlockedWifi,
+                        onDnsSettings = onDnsSettings,
+                        onRuntimeMode = onRuntimeMode,
+                        onTunMode = onTunMode,
                         onOpenNodes = { tab = AppTab.NODES },
-                        onRequestWifiPermission = onRequestWifiPermission,
                     )
                 }
             }

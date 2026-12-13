@@ -9,9 +9,11 @@ object ServiceController {
     const val ACTION_START = "io.singbox.compose.action.START"
     const val ACTION_RESTART = "io.singbox.compose.action.RESTART"
     const val ACTION_TEST_LATENCY = "io.singbox.compose.action.TEST_LATENCY"
+    const val ACTION_TRAFFIC_FOREGROUND = "io.singbox.compose.action.TRAFFIC_FOREGROUND"
     const val ACTION_STOP = "io.singbox.compose.action.STOP"
     const val EXTRA_CONFIG = "config"
     const val EXTRA_NODE_NAME = "node_name"
+    const val EXTRA_OPEN_NODES = "open_nodes"
 
     fun start(context: Context, config: String, nodeName: String) {
         val intent = Intent(context, SingBoxVpnService::class.java)
@@ -40,6 +42,19 @@ object ServiceController {
             Intent(context, SingBoxVpnService::class.java)
                 .setAction(ACTION_TEST_LATENCY),
         )
+    }
+
+    fun setTrafficForeground(context: Context, foreground: Boolean) {
+        AppForegroundState.isForeground = foreground
+        if (ConnectionStateBus.state.value.status == VpnStatus.CONNECTED ||
+            ConnectionStateBus.state.value.status == VpnStatus.CONNECTING
+        ) {
+            context.startService(
+                Intent(context, SingBoxVpnService::class.java)
+                    .setAction(ACTION_TRAFFIC_FOREGROUND)
+                    .putExtra("foreground", foreground),
+            )
+        }
     }
 
     fun openAppIntent(context: Context): Intent =

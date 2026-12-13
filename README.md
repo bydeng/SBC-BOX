@@ -1,0 +1,72 @@
+# SingBox Compose
+
+独立 Android VPN 客户端，使用 Jetpack Compose、Material 3 和 Sagernet 官方 `libbox` 内核。
+
+## 当前功能
+
+- 莫兰迪浅色、深色和跟随系统三种主题
+- 首页连接与实时流量、节点管理、分流规则、统一设置页
+- 导入单条分享链接、Base64 订阅和 HTTP(S) 订阅
+- 应用代理：全部应用、白名单、黑名单
+- Wi-Fi 过滤：连接指定 SSID 时自动停止 VPN
+- NekoBox 中文默认分流规则，首次启动使用随包规则集，之后支持远程更新
+- 前台通知、实时网速和快捷设置磁贴
+
+## 内核
+
+- sing-box `1.14.7`
+- 官方提交 `36c518d82febfc36a2ce65ab5557ab14948e9afa`
+- AAR SHA-256：`9d836080cec948a94151e1ddae0be147d97afa874d02be717005f6cdbd12890f`
+- 构建时使用官方要求的 `badlinkname,tfogo_checklinkname0` 链接标记
+
+重新构建官方内核：
+
+```bash
+SING_BOX_DIR=/path/to/sing-box scripts/build-official-libbox.sh
+```
+
+更新随包规则集：
+
+```bash
+scripts/update-rule-sets.sh
+```
+
+## 构建
+
+环境要求：JDK 17、Android SDK 35、Android arm64-v8a。
+
+```bash
+./gradlew assembleDebug
+./gradlew assembleRelease
+```
+
+发布 APK 位于：
+
+```text
+app/build/outputs/apk/release/app-release.apk
+```
+
+当前发布构建使用本机测试签名，便于直接侧载；正式分发前应改用单独的长期发布密钥。
+
+## 已验证
+
+- Android 15 Pixel 6 arm64 模拟器冷启动
+- 节点链接导入与列表持久化
+- 系统 VPN 授权
+- 官方内核动态加载、规则集初始化和 `tun0` 建立
+- 正常断开，进程不退出，服务与 TUN 清理完成
+- 深色模式及状态栏可读性
+- 当前 Wi-Fi 读取和命中规则后自动断开
+- Android Lint 通过；R8 压缩发布 APK 可正常连接
+
+## 目录
+
+```text
+app/src/main/java/io/singbox/compose/core      VPN 服务与官方内核平台桥
+app/src/main/java/io/singbox/compose/data      节点、配置和持久化
+app/src/main/java/io/singbox/compose/ui        Compose 页面与主题
+app/src/main/assets/rules                     离线默认规则集
+app/libs/libbox.aar                            官方 arm64 内核
+```
+
+官方内核采用 GPLv3，许可证见 `THIRD_PARTY_NOTICES/sing-box-LICENSE.txt`。

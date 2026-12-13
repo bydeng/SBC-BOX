@@ -10,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import io.singbox.compose.MainActivity
 import io.singbox.compose.R
 import io.singbox.compose.data.TrafficSnapshot
+import java.util.Locale
 
 object VpnNotification {
     const val CHANNEL_ID = "singbox_vpn"
@@ -94,7 +95,7 @@ object VpnNotification {
     private fun formatRate(value: Long): String {
         if (value < 1024) return "$value B/s"
         val kb = value / 1024.0
-        if (kb < 1024) return String.format("%.1f KB/s", kb)
-        return String.format("%.1f MB/s", kb / 1024.0)
+        if (kb < 1024) return String.format(Locale.getDefault(), "%.1f KB/s", kb)
+        return String.format(Locale.getDefault(), "%.1f MB/s", kb / 1024.0)
     }
 }

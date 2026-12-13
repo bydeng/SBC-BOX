@@ -9,8 +9,7 @@ import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.net.wifi.WifiManager
 import android.os.Build
-import android.provider.Settings
-import android.service.quicksettings.TileService
+import android.app.StatusBarManager
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -112,11 +111,11 @@ fun SettingsScreen(
             onClick = onOpenNodes,
         )
         Spacer(Modifier.height(15.dp))
-        Text("莫兰迪主题", style = MaterialTheme.typography.titleMedium)
+        SectionHeading("莫兰迪主题", AppSemanticColors.sage)
         Spacer(Modifier.height(8.dp))
         ThemeSelector(snapshot.settings.themeMode, onTheme)
         Spacer(Modifier.height(15.dp))
-        Text("连接与隐私", style = MaterialTheme.typography.titleMedium)
+        SectionHeading("连接与隐私", AppSemanticColors.blue)
         Spacer(Modifier.height(8.dp))
         SectionCard {
             SettingsRow(
@@ -190,12 +189,12 @@ fun SettingsScreen(
             )
         }
         Spacer(Modifier.height(15.dp))
-        Text("内核", style = MaterialTheme.typography.titleMedium)
+        SectionHeading("内核", AppSemanticColors.sand)
         Spacer(Modifier.height(8.dp))
         SectionCard {
             SettingsRow(
                 title = "官方 sing-box 内核",
-                subtitle = "libbox ${runCatching { Libbox.version() }.getOrDefault("1.14.7")} · arm64",
+                subtitle = "libbox ${coreVersion()} · arm64",
                 leading = {
                     Icon(
                         Icons.Rounded.Memory,
@@ -257,7 +256,7 @@ fun SettingsScreen(
             onConfirm = { showAbout = false },
         ) {
             InfoLine("应用版本", "0.1.0")
-            InfoLine("内核版本", runCatching { Libbox.version() }.getOrDefault("1.14.7"))
+            InfoLine("内核版本", coreVersion())
             InfoLine("内核架构", "arm64-v8a")
             InfoLine("内核提交", "36c518d82feb")
             Text(
@@ -673,24 +672,31 @@ private fun readCurrentSsid(context: Context): String? {
     val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
         ?: return null
     val raw = runCatching { wifi.connectionInfo.ssid }.getOrNull() ?: return null
-    return raw.trim('"').takeIf { it.isNotBlank() && it != WifiManager.UNKNOWN_SSID }
+    return raw.trim('"').takeIf { it.isNotBlank() && it != "<unknown ssid>" }
 }
 
 private fun requestQuickTile(context: Context) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        TileService.requestAddTileService(
+        val manager = context.getSystemService(StatusBarManager::class.java)
+        manager.requestAddTileService(
             ComponentName(context, QuickToggleTileService::class.java),
             "SingBox",
             Icon.createWithResource(context, io.singbox.compose.R.drawable.ic_notification),
             context.mainExecutor,
-        ) { _ ->
-            Toast.makeText(context, "已请求添加快捷磁贴", Toast.LENGTH_SHORT).show()
+        ) { result ->
+            val message = when (result) {
+                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "已添加快捷磁贴"
+                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "快捷磁贴已存在"
+                else -> "未添加快捷磁贴"
+            }
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
     } else {
-        runCatching {
-            context.startActivity(Intent(Settings.ACTION_QUICK_SETTINGS))
-        }.onFailure {
-            Toast.makeText(context, "请从系统控制中心编辑快捷开关", Toast.LENGTH_LONG).show()
-        }
+        Toast.makeText(context, "请从系统控制中心编辑快捷开关", Toast.LENGTH_LONG).show()
     }
 }
+
+private fun coreVersion(): String = runCatching { Libbox.version() }
+    .getOrNull()
+    ?.takeUnless { it.isBlank() || it.equals("unknown", ignoreCase = true) }
+    ?: "1.14.7"

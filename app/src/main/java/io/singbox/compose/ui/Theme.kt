@@ -64,6 +64,8 @@ val LocalSemanticColors = staticCompositionLocalOf {
     )
 }
 
+val LocalIsDarkTheme = staticCompositionLocalOf { false }
+
 val AppSemanticColors: SemanticColors
     @Composable get() = LocalSemanticColors.current
 
@@ -189,7 +191,10 @@ fun MorandiTheme(themeMode: ThemeMode, content: @Composable () -> Unit) {
         LocalSemanticColors.current
     }
 
-    CompositionLocalProvider(LocalSemanticColors provides semantic) {
+    CompositionLocalProvider(
+        LocalSemanticColors provides semantic,
+        LocalIsDarkTheme provides dark,
+    ) {
         MaterialTheme(
             colorScheme = if (dark) DarkColors else LightColors,
             typography = AppTypography,

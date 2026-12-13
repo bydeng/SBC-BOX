@@ -69,10 +69,7 @@ class MainActivity : ComponentActivity() {
                     onGooglePlay = viewModel::setGooglePlay,
                     onChinaDomains = viewModel::setChinaDomains,
                     onChinaIp = viewModel::setChinaIp,
-                    onAppProxy = { mode, packages ->
-                        viewModel.setAppProxyMode(mode)
-                        viewModel.setAppPackages(packages)
-                    },
+                    onAppProxy = viewModel::setAppProxy,
                     onBlockedWifi = viewModel::setBlockedWifi,
                     onRequestWifiPermission = ::requestWifiPermissions,
                 )

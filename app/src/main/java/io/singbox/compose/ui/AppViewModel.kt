@@ -81,6 +81,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         updateSettings { it.copy(appPackages = packages) }
     }
 
+    fun setAppProxy(mode: io.singbox.compose.data.AppProxyMode, packages: Set<String>) {
+        updateSettings { it.copy(appProxyMode = mode, appPackages = packages) }
+    }
+
     fun setBlockedWifi(networks: Set<String>) {
         updateSettings { it.copy(blockedWifiSsids = networks) }
     }

@@ -1,6 +1,7 @@
 package io.singbox.compose.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.singbox.compose.core.ServiceController
 import io.singbox.compose.core.VpnConnectionState
@@ -85,6 +87,7 @@ fun SingBoxApp(
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val semantic = AppSemanticColors
+    val context = LocalContext.current
 
     Box(
         modifier = Modifier
@@ -125,7 +128,7 @@ fun SingBoxApp(
                             if (connection.status == VpnStatus.CONNECTED ||
                                 connection.status == VpnStatus.CONNECTING
                             ) {
-                                ServiceController.stop(androidx.compose.ui.platform.LocalContext.current)
+                                ServiceController.stop(context)
                             } else if (snapshot.selectedProfile == null) {
                                 scope.launch {
                                     snackbar.showSnackbar("请先导入并选择一个节点")
@@ -173,61 +176,74 @@ private fun BottomBar(
     selected: AppTab,
     onSelect: (AppTab) -> Unit,
 ) {
-    Surface(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .navigationBarsPadding(),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        shadowElevation = 12.dp,
+            .navigationBarsPadding()
+            .padding(horizontal = 18.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
+            shape = RoundedCornerShape(28.dp),
+            shadowElevation = 14.dp,
+            tonalElevation = 0.dp,
+            border = BorderStroke(
+                1.dp,
+                AppSemanticColors.line.copy(
+                    alpha = if (LocalIsDarkTheme.current) 0.75f else 0.45f,
+                ),
+            ),
         ) {
-            AppTab.entries.forEach { tab ->
-                val active = tab == selected
-                val container by animateColorAsState(
-                    if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                    label = "bottom nav selection",
-                )
-                Column(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { onSelect(tab) }
-                        .padding(horizontal = 16.dp, vertical = 7.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceAround,
+            ) {
+                AppTab.entries.forEach { tab ->
+                    val active = tab == selected
+                    val container by animateColorAsState(
+                        if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                        label = "bottom nav selection",
+                    )
+                    Column(
                         modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(container),
-                        contentAlignment = Alignment.Center,
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable { onSelect(tab) }
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Icon(
-                            tab.icon,
-                            contentDescription = tab.label,
-                            tint = if (active) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(container),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                tab.icon,
+                                contentDescription = tab.label,
+                                tint = if (active) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    AppSemanticColors.subtle
+                                },
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        Spacer(Modifier.size(2.dp))
+                        Text(
+                            tab.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (active) {
                                 MaterialTheme.colorScheme.primary
                             } else {
                                 AppSemanticColors.subtle
                             },
-                            modifier = Modifier.size(20.dp),
                         )
                     }
-                    Spacer(Modifier.size(2.dp))
-                    Text(
-                        tab.label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (active) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            AppSemanticColors.subtle
-                        },
-                    )
                 }
             }
         }

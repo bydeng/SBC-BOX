@@ -1,5 +1,6 @@
 package io.singbox.compose.core
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
 import android.graphics.drawable.Icon
@@ -48,6 +49,7 @@ class QuickToggleTileService : TileService() {
         }
     }
 
+    @SuppressLint("StartActivityAndCollapseDeprecated")
     private fun startFromSavedProfile() {
         val snapshot = AppRepository(this).load()
         val profile = snapshot.selectedProfile
@@ -79,6 +81,7 @@ class QuickToggleTileService : TileService() {
         }
     }
 
+    @SuppressLint("StartActivityAndCollapseDeprecated")
     private fun openApp() {
         val intent = ServiceController.openAppIntent(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {

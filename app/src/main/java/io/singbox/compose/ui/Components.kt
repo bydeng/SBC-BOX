@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import java.util.Locale
 
 @Composable
 fun BrandHeader(
@@ -72,9 +74,15 @@ fun BrandHeader(
                 .weight(1f)
                 .padding(start = 11.dp),
         ) {
+            val dark = LocalIsDarkTheme.current
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = if (dark) 22.sp else 21.sp,
+                    lineHeight = 27.sp,
+                    fontWeight = if (dark) FontWeight.Medium else FontWeight.SemiBold,
+                    letterSpacing = if (dark) 0.35.sp else (-0.15).sp,
+                ),
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Text(
@@ -255,6 +263,40 @@ fun StatusPill(
 }
 
 @Composable
+fun SectionHeading(
+    text: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    val textColor = if (LocalIsDarkTheme.current) {
+        accent
+    } else {
+        lerp(accent, MaterialTheme.colorScheme.onBackground, 0.3f)
+    }
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 3.dp, height = 15.dp)
+                .clip(RoundedCornerShape(50))
+                .background(accent),
+        )
+        Spacer(Modifier.size(8.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 13.sp,
+                letterSpacing = 0.35.sp,
+            ),
+            color = textColor,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+@Composable
 fun UnifiedDialog(
     title: String,
     onDismissRequest: () -> Unit,
@@ -332,15 +374,15 @@ fun HeroBackground(modifier: Modifier = Modifier) {
 fun formatRate(value: Long): String {
     if (value < 1024) return "$value B/s"
     val kb = value / 1024.0
-    if (kb < 1024) return String.format("%.1f KB/s", kb)
-    return String.format("%.1f MB/s", kb / 1024.0)
+    if (kb < 1024) return String.format(Locale.getDefault(), "%.1f KB/s", kb)
+    return String.format(Locale.getDefault(), "%.1f MB/s", kb / 1024.0)
 }
 
 fun formatTraffic(value: Long): String {
     if (value < 1024) return "$value B"
     val kb = value / 1024.0
-    if (kb < 1024) return String.format("%.1f KB", kb)
+    if (kb < 1024) return String.format(Locale.getDefault(), "%.1f KB", kb)
     val mb = kb / 1024.0
-    if (mb < 1024) return String.format("%.1f MB", mb)
-    return String.format("%.2f GB", mb / 1024.0)
+    if (mb < 1024) return String.format(Locale.getDefault(), "%.1f MB", mb)
+    return String.format(Locale.getDefault(), "%.2f GB", mb / 1024.0)
 }

@@ -6,6 +6,7 @@ import android.content.pm.ServiceInfo
 import android.net.VpnService
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import android.net.wifi.WifiManager
 import io.nekohasekai.libbox.CommandClient
 import io.nekohasekai.libbox.CommandClientHandler
@@ -44,8 +45,8 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
     private var activeConfig = ""
     private var traffic = TrafficSnapshot()
     private var coreStarted = false
-    private var pendingFinalState: VpnConnectionState? = null
     private var wifiGuardJob: kotlinx.coroutines.Job? = null
+    private var lastNotificationUpdate = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -114,6 +115,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
             client.connect()
             ConnectionStateBus.setConnected(nodeName)
             VpnNotification.update(this, nodeName, traffic, true)
+            lastNotificationUpdate = SystemClock.elapsedRealtime()
             startWifiGuard()
         } catch (error: Throwable) {
             failAndStop(error.message ?: error.javaClass.simpleName)
@@ -124,6 +126,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         val base = File(filesDir, "singbox").apply { mkdirs() }
         val working = File(base, "working").apply { mkdirs() }
         val temp = File(cacheDir, "singbox").apply { mkdirs() }
+        copyBundledRules(working)
         Libbox.setup(
             SetupOptions().apply {
                 basePath = base.absolutePath
@@ -145,6 +148,21 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         )
     }
 
+    private fun copyBundledRules(working: File) {
+        val rules = File(working, "rules").apply { mkdirs() }
+        listOf(
+            "geosite-category-ads-all.srs",
+            "geosite-cn.srs",
+            "geoip-cn.srs",
+        ).forEach { name ->
+            val target = File(rules, name)
+            if (target.exists() && target.length() > 0) return@forEach
+            assets.open("rules/$name").use { input ->
+                target.outputStream().use(input::copyTo)
+            }
+        }
+    }
+
     private fun startInForeground() {
         val notification = VpnNotification.build(this, activeNode, traffic, false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -164,36 +182,20 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
 
     private fun stopCore(message: String?) {
         if (stopping.getAndSet(true)) return
-        pendingFinalState = VpnConnectionState(
-            status = VpnStatus.DISCONNECTED,
-            message = message.orEmpty(),
-        )
+        ConnectionStateBus.setDisconnected(message.orEmpty())
         scope.launch {
             shutdownCore()
-            pendingFinalState?.let { state ->
-                ConnectionStateBus.update { state }
-                pendingFinalState = null
-            }
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
     }
 
     private fun failAndStop(message: String) {
-        pendingFinalState = VpnConnectionState(
-            status = VpnStatus.ERROR,
-            nodeName = activeNode,
-            message = message,
-        )
-        ConnectionStateBus.update { pendingFinalState!! }
+        ConnectionStateBus.setError(message)
         runCatching { VpnNotification.update(this, activeNode, traffic, false) }
         if (!stopping.getAndSet(true)) {
             scope.launch {
                 shutdownCore()
-                pendingFinalState?.let {
-                    ConnectionStateBus.update { state -> it }
-                    pendingFinalState = null
-                }
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
@@ -240,7 +242,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
             ?: return null
         val raw = runCatching { manager.connectionInfo.ssid }.getOrNull() ?: return null
         return raw.trim('"').takeIf {
-            it.isNotBlank() && it != WifiManager.UNKNOWN_SSID
+            it.isNotBlank() && it != "<unknown ssid>"
         }
     }
 
@@ -273,6 +275,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         }
 
         override fun writeStatus(message: StatusMessage) {
+            if (stopping.get() || !coreStarted) return
             traffic = TrafficSnapshot(
                 uplink = message.uplink,
                 downlink = message.downlink,
@@ -288,7 +291,11 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
                     traffic = traffic,
                 )
             }
-            VpnNotification.update(this@SingBoxVpnService, activeNode, traffic, true)
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastNotificationUpdate >= 3_000) {
+                lastNotificationUpdate = now
+                VpnNotification.update(this@SingBoxVpnService, activeNode, traffic, true)
+            }
         }
 
         override fun initializeClashMode(modeList: StringIterator, currentMode: String) = Unit

@@ -16,6 +16,7 @@ object ConfigBuilder {
             .put(JSONObject().put("type", "block").put("tag", "block"))
 
         val rules = JSONArray()
+            .put(JSONObject().put("action", "sniff"))
         val ruleSets = JSONArray()
         if (routing.mode == RoutingMode.RULES) {
             if (routing.blockQuic) {
@@ -31,6 +32,7 @@ object ConfigBuilder {
                     remoteRuleSet(
                         tag = "ads",
                         url = "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-category-ads-all.srs",
+                        initialFile = "geosite-category-ads-all.srs",
                     ),
                 )
             }
@@ -47,6 +49,7 @@ object ConfigBuilder {
                     remoteRuleSet(
                         tag = "cn-domain",
                         url = "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-cn.srs",
+                        initialFile = "geosite-cn.srs",
                     ),
                 )
             }
@@ -56,6 +59,7 @@ object ConfigBuilder {
                     remoteRuleSet(
                         tag = "cn-ip",
                         url = "https://raw.githubusercontent.com/SagerNet/sing-geoip/rule-set/geoip-cn.srs",
+                        initialFile = "geoip-cn.srs",
                     ),
                 )
             }
@@ -86,7 +90,6 @@ object ConfigBuilder {
             .put("auto_route", true)
             .put("strict_route", true)
             .put("stack", "gvisor")
-            .put("sniff", true)
         if (appSettings.appPackages.isNotEmpty()) {
             when (appSettings.appProxyMode) {
                 AppProxyMode.INCLUDE -> tunInbound.put(
@@ -141,11 +144,12 @@ object ConfigBuilder {
         .put("rule_set", tag)
         .put("outbound", outbound)
 
-    private fun remoteRuleSet(tag: String, url: String): JSONObject = JSONObject()
+    private fun remoteRuleSet(tag: String, url: String, initialFile: String): JSONObject = JSONObject()
         .put("type", "remote")
         .put("tag", tag)
         .put("format", "binary")
         .put("url", url)
+        .put("initial_path", "rules/$initialFile")
         .put("download_detour", "proxy")
         .put("update_interval", "7d")
 }

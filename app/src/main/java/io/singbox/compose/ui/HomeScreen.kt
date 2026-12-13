@@ -233,7 +233,10 @@ private fun ConnectionHero(
                 color = semantic.muted,
                 maxLines = 1,
             )
-            if (connection.status == VpnStatus.ERROR && connection.message.isNotBlank()) {
+            if ((connection.status == VpnStatus.ERROR ||
+                    connection.status == VpnStatus.DISCONNECTED) &&
+                connection.message.isNotBlank()
+            ) {
                 Text(
                     text = connection.message,
                     modifier = Modifier
@@ -241,7 +244,11 @@ private fun ConnectionHero(
                         .padding(top = 8.dp),
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = semantic.rose,
+                    color = if (connection.status == VpnStatus.ERROR) {
+                        semantic.rose
+                    } else {
+                        semantic.sand
+                    },
                     maxLines = 3,
                 )
             }

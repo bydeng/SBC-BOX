@@ -15,6 +15,7 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.net.VpnService
 import android.net.wifi.WifiManager
+import androidx.annotation.RequiresApi
 import io.nekohasekai.libbox.BridgeOptions
 import io.nekohasekai.libbox.BridgeSession
 import io.nekohasekai.libbox.ConnectionOwner
@@ -56,7 +57,7 @@ class AndroidPlatform(
 
     override fun openTun(options: TunOptions): Int {
         closeTun()
-        val builder = VpnService.Builder()
+        val builder = service.Builder()
             .setSession("SingBox")
             .setMtu(options.mtu.coerceIn(1280, 9000))
             .setBlocking(false)
@@ -105,6 +106,7 @@ class AndroidPlatform(
             included.forEach { packageName ->
                 runCatching { builder.addAllowedApplication(packageName) }
             }
+            runCatching { builder.addDisallowedApplication(service.packageName) }
         } else {
             (excluded + service.packageName).distinct().forEach { packageName ->
                 runCatching { builder.addDisallowedApplication(packageName) }
@@ -137,7 +139,26 @@ class AndroidPlatform(
         destinationAddress: String,
         destinationPort: Int,
     ): ConnectionOwner {
-        require(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) { "系统版本不支持连接归属查询" }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            throw UnsupportedOperationException("系统版本不支持连接归属查询")
+        }
+        return findConnectionOwnerQ(
+            ipProtocol,
+            sourceAddress,
+            sourcePort,
+            destinationAddress,
+            destinationPort,
+        )
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun findConnectionOwnerQ(
+        ipProtocol: Int,
+        sourceAddress: String,
+        sourcePort: Int,
+        destinationAddress: String,
+        destinationPort: Int,
+    ): ConnectionOwner {
         val uid = connectivity.getConnectionOwnerUid(
             ipProtocol,
             InetSocketAddress(sourceAddress, sourcePort),
@@ -201,10 +222,9 @@ class AndroidPlatform(
         val linkProperties = connectivity.getLinkProperties(network) ?: return
         val interfaceName = interfaceName(linkProperties) ?: return
         val expensive = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == false
-        val constrained = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_CONGESTED) == false
         handler.post {
             runCatching {
-                listener.updateDefaultInterface(interfaceName, networkIndex(interfaceName), expensive, constrained)
+                listener.updateDefaultInterface(interfaceName, networkIndex(interfaceName), expensive, false)
             }
         }
     }
@@ -213,12 +233,18 @@ class AndroidPlatform(
         val interfaces = buildList {
             val enumeration = NetworkInterface.getNetworkInterfaces() ?: return@buildList
             for (networkInterface in enumeration) {
-                if (!networkInterface.isUp || networkInterface.isLoopback) continue
+                if (!networkInterface.isUp ||
+                    networkInterface.isLoopback ||
+                    networkInterface.name.startsWith("dummy")
+                ) {
+                    continue
+                }
                 val addresses = networkInterface.interfaceAddresses.mapNotNull { interfaceAddress ->
                     interfaceAddress.address?.hostAddress?.let {
                         "$it/${interfaceAddress.networkPrefixLength}"
                     }
-                }
+                }.filterNot { it.contains('%') }
+                if (addresses.isEmpty()) continue
                 val properties = findLinkProperties(networkInterface.name)
                 val dns = properties?.dnsServers?.mapNotNull { it.hostAddress }.orEmpty()
                 val gateways = properties?.routes?.mapNotNull { it.gateway?.hostAddress }
@@ -380,7 +406,7 @@ class AndroidPlatform(
         return buildList {
             while (iterator.hasNext()) {
                 val item = iterator.next()
-                add(Prefix(item.address, item.prefix))
+                add(Prefix(item.address(), item.prefix()))
             }
         }
     }
@@ -398,6 +424,7 @@ class AndroidPlatform(
     ) : StringIterator {
         private var index = 0
         override fun hasNext(): Boolean = index < values.size
+        override fun len(): Int = values.size - index
         override fun next(): String = values[index++]
     }
 }

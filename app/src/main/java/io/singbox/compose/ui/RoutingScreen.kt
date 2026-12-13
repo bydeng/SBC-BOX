@@ -73,10 +73,7 @@ fun RoutingScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                "NekoBox 默认规则",
-                style = MaterialTheme.typography.titleMedium,
-            )
+            SectionHeading("NekoBox 默认规则", AppSemanticColors.blue)
             StatusPill("默认全开", AppSemanticColors.sage)
         }
         Spacer(Modifier.height(9.dp))

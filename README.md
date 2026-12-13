@@ -27,9 +27,9 @@
 
 ## 内核
 
-- sing-box `1.14.7`
-- 官方提交 `36c518d82febfc36a2ce65ab5557ab14948e9afa`
-- AAR SHA-256：`9d836080cec948a94151e1ddae0be147d97afa874d02be717005f6cdbd12890f`
+- sing-box `1.14.9`
+- 官方提交 `45705f2fd5aaece9b64ee55802b5ec04e658c6a0`
+- AAR SHA-256：`d0e33811ace97b2f36e89ace2c48887dfed3cdbf0ef6d72de54568079f2eb62e`
 - 构建时使用官方要求的 `badlinkname,tfogo_checklinkname0` 链接标记
 
 重新构建官方内核：

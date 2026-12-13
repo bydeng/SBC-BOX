@@ -134,6 +134,8 @@ jobs:
           git commit \
             -m "更新内容：官方 sing-box 内核升级至 ${{ steps.detect.outputs.upstream_version }}" \
             -m "从 Sagernet 官方源码自动构建 arm64 libbox，并更新内核版本、提交和 SHA-256 信息。"
+          git fetch origin main
+          git rebase origin/main
           git push
 
       - name: Trigger app build

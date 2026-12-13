@@ -1,9 +1,13 @@
 package io.singbox.compose.ui
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.net.Uri
 import android.graphics.Bitmap
@@ -1210,7 +1214,7 @@ private fun WifiFilterDialog(
                         when {
                             scanning -> "正在读取…"
                             currentSsid != null -> currentSsid.orEmpty()
-                            else -> "未连接 Wi-Fi 或无法读取"
+                            else -> "系统未返回当前 Wi-Fi"
                         },
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
@@ -1227,6 +1231,14 @@ private fun WifiFilterDialog(
                     }
                 }
             }
+        }
+        if (!scanning && currentSsid == null) {
+            Text(
+                "请确认系统已允许 SBC-BOX 的“附近的设备”权限；部分手机仍需开启定位服务才能返回 SSID。",
+                modifier = Modifier.padding(top = 7.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = AppSemanticColors.subtle,
+            )
         }
         Spacer(Modifier.height(11.dp))
         OutlinedTextField(
@@ -1309,14 +1321,38 @@ private fun hasWifiPermission(context: Context): Boolean =
         requiredWifiPermission(),
     ) == PackageManager.PERMISSION_GRANTED
 
+@SuppressLint("MissingPermission")
 @Suppress("DEPRECATION")
 private fun readCurrentWifiSsid(context: Context): String? {
-    val manager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-        ?: return null
-    return runCatching { manager.connectionInfo.ssid }
-        .getOrNull()
+    val candidates = buildList {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val connectivity = context.applicationContext
+                .getSystemService(ConnectivityManager::class.java)
+            connectivity?.allNetworks?.forEach { network ->
+                val capabilities = connectivity.getNetworkCapabilities(network)
+                if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) {
+                    add((capabilities.transportInfo as? WifiInfo)?.ssid)
+                }
+            }
+        }
+        val manager = context.applicationContext
+            .getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        add(runCatching { manager?.connectionInfo?.ssid }.getOrNull())
+    }
+    return candidates.firstNotNullOfOrNull(::normalizeWifiSsid)
+}
+
+private fun normalizeWifiSsid(raw: String?): String? {
+    val candidate = raw
+        ?.trim()
         ?.trim('"')
-        ?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
+        ?.takeIf { it.isNotBlank() }
+        ?: return null
+    return candidate.takeUnless {
+        it.equals("<unknown ssid>", ignoreCase = true) ||
+            it.equals("unknown ssid", ignoreCase = true) ||
+            it == "0x"
+    }
 }
 
 @Composable

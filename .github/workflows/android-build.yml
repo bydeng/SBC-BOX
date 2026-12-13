@@ -70,12 +70,18 @@ jobs:
           RELEASE_TAG: v${{ env.SBC_VERSION_NAME }}
         shell: bash
         run: |
+          COMMIT_MESSAGE="$(git log -1 --pretty=%B)"
+          RELEASE_NOTES="$(printf '## 更新内容\n\n%s\n\n## 构建信息\n\n- 版本：%s\n- 提交：`%s`\n' "$COMMIT_MESSAGE" "$SBC_VERSION_NAME" "${GITHUB_SHA::7}")"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" \
+              --title "SBC-BOX $SBC_VERSION_NAME" \
+              --notes "$RELEASE_NOTES" \
+              --latest
             gh release upload "$RELEASE_TAG" dist/*.apk --clobber
           else
             gh release create "$RELEASE_TAG" dist/*.apk \
               --target "$GITHUB_SHA" \
               --title "SBC-BOX $SBC_VERSION_NAME" \
-              --notes "SBC-BOX $SBC_VERSION_NAME 自动构建，提交 ${GITHUB_SHA::7}。" \
+              --notes "$RELEASE_NOTES" \
               --latest
           fi

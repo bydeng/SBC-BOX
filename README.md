@@ -66,6 +66,8 @@ GitHub Actions 使用长期发布证书签名。仓库需要配置以下 Actions
 
 所有正式 APK 必须使用同一证书签名，才能连续覆盖升级。
 
+GitHub Release 的“更新内容”会自动读取当前提交的标题和正文。提交代码时应写清楚本次修改，Release 页面会同步展示。
+
 ## 已验证
 
 - Android 15 Pixel 6 arm64 模拟器冷启动

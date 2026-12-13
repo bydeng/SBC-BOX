@@ -1,6 +1,5 @@
 package io.singbox.compose.data
 
-import android.util.Patterns
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
@@ -356,7 +355,7 @@ object ConfigBuilder {
             "udp" -> server.put("type", "udp")
             else -> throw IllegalArgumentException("不支持的 DNS 协议：${uri.scheme}")
         }
-        if (!Patterns.IP_ADDRESS.matcher(host.removeSurrounding("[", "]")).matches()) {
+        if (!isIpAddress(host.removeSurrounding("[", "]"))) {
             server.put("domain_resolver", bootstrapResolver)
         }
         return server
@@ -376,4 +375,14 @@ object ConfigBuilder {
     fun profileNodeTag(profileId: String): String = "node-$profileId"
 
     const val LATENCY_TEST_TAG = "latency-test"
+
+    private fun isIpAddress(value: String): Boolean {
+        if (value.contains(':')) {
+            return value.matches(Regex("""[0-9a-fA-F:]+"""))
+        }
+        val parts = value.split('.')
+        return parts.size == 4 && parts.all { part ->
+            part.toIntOrNull()?.let { it in 0..255 } == true
+        }
+    }
 }

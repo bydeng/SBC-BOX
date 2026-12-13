@@ -194,6 +194,7 @@ data class UiSnapshot(
     val customRules: List<CustomRouteRule> = emptyList(),
     val subscriptionName: String = "",
     val subscriptions: List<SubscriptionGroup> = emptyList(),
+    val restartRequired: Boolean = false,
 ) {
     val selectedProfile: ProxyProfile?
         get() = profiles.firstOrNull { it.id == selectedProfileId } ?: profiles.firstOrNull()

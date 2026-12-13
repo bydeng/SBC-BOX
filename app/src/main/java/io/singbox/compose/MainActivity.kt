@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
         pendingStart = null
         if (result.resultCode == Activity.RESULT_OK && request != null) {
             ServiceController.start(this, request.first, request.second)
+            viewModel.clearConnectionRestart()
         } else {
             ConnectionStateBus.setError("需要允许 VPN 权限才能开始连接")
         }
@@ -86,9 +87,12 @@ class MainActivity : ComponentActivity() {
                     onSelectProfile = { id ->
                         val changed = viewModel.snapshot.value.selectedProfileId != id
                         viewModel.selectProfile(id)
-                        if (changed) restartVpnIfActive()
+                        if (changed) markRestartRequiredIfActive()
                     },
-                    onDeleteProfile = viewModel::deleteProfile,
+                    onDeleteProfile = {
+                        viewModel.deleteProfile(it)
+                        markRestartRequiredIfActive()
+                    },
                     onLatencies = viewModel::updateLatencies,
                     onFavorite = viewModel::setFavorite,
                     onImport = viewModel::importProfiles,
@@ -96,83 +100,84 @@ class MainActivity : ComponentActivity() {
                     onTheme = viewModel::updateTheme,
                     onRoutingMode = {
                         viewModel.setRoutingMode(it)
-                        restartVpnIfActive()
+                        markRestartRequiredIfActive()
                     },
                     onBypassLan = {
                         viewModel.setBypassLan(it)
-                        restartVpnIfActive()
+                        markRestartRequiredIfActive()
                     },
                     onBlockQuic = {
                         viewModel.setBlockQuic(it)
-                        restartVpnIfActive()
+                        markRestartRequiredIfActive()
                     },
                     onBlockAds = {
                         viewModel.setBlockAds(it)
-                        restartVpnIfActive()
+                        markRestartRequiredIfActive()
                     },
                     onGooglePlay = {
                         viewModel.setGooglePlay(it)
-                        restartVpnIfActive()
+                        markRestartRequiredIfActive()
                     },
                     onChinaDomains = {
                         viewModel.setChinaDomains(it)
-                        restartVpnIfActive()
+                        markRestartRequiredIfActive()
                     },
                     onChinaIp = {
                         viewModel.setChinaIp(it)
-                        restartVpnIfActive()
+                        markRestartRequiredIfActive()
                     },
                     onAddCustomRule = {
                         viewModel.addCustomRule(it)
-                        restartVpnIfActive()
+                        markRestartRequiredIfActive()
                     },
                     onUpdateCustomRules = {
                         viewModel.replaceCustomRules(it)
-                        restartVpnIfActive()
+                        markRestartRequiredIfActive()
                     },
                     onDeleteCustomRule = {
                         viewModel.deleteCustomRule(it)
-                        restartVpnIfActive()
+                        markRestartRequiredIfActive()
                     },
                     onToggleCustomRule = { id, enabled ->
                         viewModel.setCustomRuleEnabled(id, enabled)
-                        restartVpnIfActive()
+                        markRestartRequiredIfActive()
                     },
                     onAppProxy = { mode, packages ->
                         viewModel.setAppProxy(mode, packages)
                         ensureVpnForAppProxy()
-                        restartVpnIfActive()
+                        markRestartRequiredIfActive()
                     },
                     onConfirmAppListAccess = viewModel::confirmAppListAccess,
                     onBlockedWifi = {
                         viewModel.setBlockedWifi(it)
-                        restartVpnIfActive()
+                        markRestartRequiredIfActive()
                     },
                     onDnsSettings = { direct, remote ->
                         viewModel.setDnsSettings(direct, remote)
-                        restartVpnIfActive()
+                        markRestartRequiredIfActive()
                     },
                     onRuntimeMode = {
                         viewModel.setRuntimeMode(it)
-                        restartVpnIfActive()
+                        markRestartRequiredIfActive()
                     },
                     onTunMode = {
                         viewModel.setTunImplementation(it)
-                        restartVpnIfActive()
+                        markRestartRequiredIfActive()
                     },
                     onIpv6 = {
                         viewModel.setIpv6Enabled(it)
-                        restartVpnIfActive()
+                        markRestartRequiredIfActive()
                     },
                     onAllowLan = {
                         viewModel.setAllowLan(it)
-                        restartVpnIfActive()
+                        markRestartRequiredIfActive()
                     },
                     onProxyPort = {
                         viewModel.setProxyPort(it)
-                        restartVpnIfActive()
+                        markRestartRequiredIfActive()
                     },
                     onClearCache = ::clearCache,
+                    onRestartConnection = ::restartVpnNow,
                     openNodesRequested = openNodesRequested,
                     onOpenNodesHandled = { openNodesRequested = false },
                 )
@@ -204,26 +209,37 @@ class MainActivity : ComponentActivity() {
     private fun requestTunnelStart(config: String, nodeName: String) {
         if (viewModel.snapshot.value.settings.runtimeMode == RuntimeMode.PROXY) {
             ServiceController.start(this, config, nodeName)
+            viewModel.clearConnectionRestart()
             return
         }
         val prepareIntent = VpnService.prepare(this)
         if (prepareIntent == null) {
             ServiceController.start(this, config, nodeName)
+            viewModel.clearConnectionRestart()
         } else {
             pendingStart = config to nodeName
             vpnPermissionLauncher.launch(prepareIntent)
         }
     }
 
-    private fun restartVpnIfActive() {
+    private fun markRestartRequiredIfActive() {
         val status = ConnectionStateBus.state.value.status
-        if (status != io.singbox.compose.core.VpnStatus.CONNECTED &&
-            status != io.singbox.compose.core.VpnStatus.CONNECTING
+        if (status == io.singbox.compose.core.VpnStatus.CONNECTED ||
+            status == io.singbox.compose.core.VpnStatus.CONNECTING
         ) {
-            return
+            viewModel.requireConnectionRestart()
         }
+    }
+
+    private fun restartVpnNow() {
+        val status = ConnectionStateBus.state.value.status
         viewModel.buildConfig()?.let { (config, nodeName) ->
-            ServiceController.restart(this, config, nodeName)
+            if (status == io.singbox.compose.core.VpnStatus.CONNECTED ||
+                status == io.singbox.compose.core.VpnStatus.CONNECTING
+            ) {
+                ServiceController.restart(this, config, nodeName)
+            }
+            viewModel.clearConnectionRestart()
         }
     }
 
@@ -262,7 +278,7 @@ class MainActivity : ComponentActivity() {
                     profiles,
                     SubscriptionDraft(subscription.name, subscription.url),
                 )
-                restartVpnIfActive()
+                markRestartRequiredIfActive()
                 Toast.makeText(
                     this@MainActivity,
                     "订阅已更新：${profiles.size} 个节点",

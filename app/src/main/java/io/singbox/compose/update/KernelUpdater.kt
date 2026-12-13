@@ -9,7 +9,6 @@ import org.json.JSONObject
 
 data class KernelRelease(
     val version: String,
-    val releaseUrl: String,
     val publishedAt: String,
     val releaseNotes: String,
     val updateAvailable: Boolean,
@@ -33,7 +32,6 @@ class KernelUpdater {
             val version = release.optString("tag_name").removePrefix("v").trim()
             KernelRelease(
                 version = version,
-                releaseUrl = release.optString("html_url"),
                 publishedAt = release.optString("published_at"),
                 releaseNotes = release.opt("body")
                     ?.takeUnless { it == JSONObject.NULL }

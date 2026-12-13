@@ -118,8 +118,7 @@ class AppUpdater(private val context: Context) {
     }
 
     fun canInstallPackages(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
-            context.packageManager.canRequestPackageInstalls()
+        context.packageManager.canRequestPackageInstalls()
 
     fun installPermissionIntent(): Intent {
         val packageUri = Uri.parse("package:${context.packageName}")

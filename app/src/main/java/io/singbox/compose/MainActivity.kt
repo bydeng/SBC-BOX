@@ -161,6 +161,10 @@ class MainActivity : ComponentActivity() {
                         viewModel.setIpv6Enabled(it)
                         restartVpnIfActive()
                     },
+                    onAllowLan = {
+                        viewModel.setAllowLan(it)
+                        restartVpnIfActive()
+                    },
                     openNodesRequested = openNodesRequested,
                     onOpenNodesHandled = { openNodesRequested = false },
                 )

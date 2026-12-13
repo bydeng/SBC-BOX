@@ -220,7 +220,14 @@ object ConfigBuilder {
             JSONObject()
                 .put("type", "mixed")
                 .put("tag", "mixed-in")
-                .put("listen", AppNetworking.MIXED_PROXY_HOST)
+                .put(
+                    "listen",
+                    if (appSettings.allowLan) {
+                        AppNetworking.MIXED_PROXY_LAN_HOST
+                    } else {
+                        AppNetworking.MIXED_PROXY_HOST
+                    },
+                )
                 .put("listen_port", AppNetworking.MIXED_PROXY_PORT),
         )
 

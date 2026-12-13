@@ -34,6 +34,7 @@ object WifiSsidReader {
     }
 
     fun fromCapabilities(capabilities: NetworkCapabilities?): CurrentWifi? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
         if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) != true) {
             return null
         }

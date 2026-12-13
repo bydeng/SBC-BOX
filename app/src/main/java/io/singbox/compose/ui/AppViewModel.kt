@@ -104,24 +104,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         updateSettings { it.copy(themeMode = themeMode) }
     }
 
-    fun setNotificationsEnabled(enabled: Boolean) {
-        updateSettings { it.copy(notificationsEnabled = enabled) }
-    }
-
     fun markQuickTileRequested() {
         updateSettings { it.copy(quickTileRequested = true) }
-    }
-
-    fun setLanBypass(enabled: Boolean) {
-        updateSettings { it.copy(lanBypass = enabled) }
-    }
-
-    fun setAppProxyMode(mode: io.singbox.compose.data.AppProxyMode) {
-        updateSettings { it.copy(appProxyMode = mode) }
-    }
-
-    fun setAppPackages(packages: Set<String>) {
-        updateSettings { it.copy(appPackages = packages) }
     }
 
     fun setAppProxy(mode: io.singbox.compose.data.AppProxyMode, packages: Set<String>) {
@@ -155,6 +139,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setIpv6Enabled(enabled: Boolean) {
         updateSettings { it.copy(ipv6Enabled = enabled) }
+    }
+
+    fun setAllowLan(enabled: Boolean) {
+        updateSettings { it.copy(allowLan = enabled) }
     }
 
     fun setRoutingMode(mode: io.singbox.compose.data.RoutingMode) {

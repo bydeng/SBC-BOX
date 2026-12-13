@@ -70,8 +70,7 @@ class AndroidPlatform(
             builder.addAddress(it.address, it.prefix)
         }
 
-        val routeCountBefore = 0
-        var routeCount = routeCountBefore
+        var routeCount = 0
         readRoutePrefixes(options.getInet4RouteAddress()).forEach {
             builder.addRoute(it.address, it.prefix)
             routeCount++
@@ -102,11 +101,9 @@ class AndroidPlatform(
                 }
             }
         }
-        if (routeCount == 0 || options.autoRoute) {
-            if (routeCount == 0) {
-                builder.addRoute("0.0.0.0", 0)
-                builder.addRoute("::", 0)
-            }
+        if (routeCount == 0) {
+            builder.addRoute("0.0.0.0", 0)
+            builder.addRoute("::", 0)
         }
 
         readStrings(options.getDNSServerAddress()).forEach {

@@ -24,9 +24,8 @@ class AppRepository(private val context: Context) {
                 preferences.getString(KEY_THEME, ThemeMode.SYSTEM.name),
                 ThemeMode.SYSTEM,
             ),
-            notificationsEnabled = preferences.getBoolean(KEY_NOTIFICATIONS, true),
             quickTileRequested = preferences.getBoolean(KEY_QUICK_TILE_REQUESTED, false),
-            lanBypass = preferences.getBoolean(KEY_LAN_BYPASS, false),
+            allowLan = preferences.getBoolean(KEY_ALLOW_LAN, false),
             appProxyMode = enumValue(
                 preferences.getString(KEY_APP_PROXY_MODE, AppProxyMode.ALL.name),
                 AppProxyMode.ALL,
@@ -127,9 +126,8 @@ class AppRepository(private val context: Context) {
     fun saveSettings(settings: AppSettings) {
         preferences.edit()
             .putString(KEY_THEME, settings.themeMode.name)
-            .putBoolean(KEY_NOTIFICATIONS, settings.notificationsEnabled)
             .putBoolean(KEY_QUICK_TILE_REQUESTED, settings.quickTileRequested)
-            .putBoolean(KEY_LAN_BYPASS, settings.lanBypass)
+            .putBoolean(KEY_ALLOW_LAN, settings.allowLan)
             .putString(KEY_APP_PROXY_MODE, settings.appProxyMode.name)
             .putString(KEY_APP_PACKAGES, JSONArray(settings.appPackages.toList()).toString())
             .putBoolean(KEY_APP_LIST_ACCESS_CONFIRMED, settings.appListAccessConfirmed)
@@ -273,9 +271,8 @@ class AppRepository(private val context: Context) {
         const val KEY_SUBSCRIPTION_NAME = "subscription_name"
         const val KEY_SUBSCRIPTIONS = "subscriptions"
         const val KEY_THEME = "theme"
-        const val KEY_NOTIFICATIONS = "notifications"
         const val KEY_QUICK_TILE_REQUESTED = "quick_tile_requested"
-        const val KEY_LAN_BYPASS = "lan_bypass"
+        const val KEY_ALLOW_LAN = "allow_lan"
         const val KEY_APP_PROXY_MODE = "app_proxy_mode"
         const val KEY_APP_PACKAGES = "app_packages"
         const val KEY_APP_LIST_ACCESS_CONFIRMED = "app_list_access_confirmed"

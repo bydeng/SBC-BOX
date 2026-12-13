@@ -15,6 +15,7 @@ import java.net.URL
  */
 object AppNetworking {
     const val MIXED_PROXY_HOST = "127.0.0.1"
+    const val MIXED_PROXY_LAN_HOST = "0.0.0.0"
     const val MIXED_PROXY_PORT = 2080
 
     fun openConnection(url: URL): HttpURLConnection {

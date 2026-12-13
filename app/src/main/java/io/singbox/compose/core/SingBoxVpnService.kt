@@ -60,9 +60,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
     private var commandClient: CommandClient? = null
     private var statusHandler: StatusHandler? = null
     private var activeStatusInterval = 5_000L
-    private var activeNode = ""
     private var activeConfig = ""
-    private var traffic = TrafficSnapshot()
     private var coreStarted = false
     @Volatile
     private var blockedWifiSsids: Set<String> = emptySet()
@@ -147,7 +145,6 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
     private fun queueStart(config: String, nodeName: String, restart: Boolean) {
         desiredRunning.set(true)
         stopping.set(false)
-        activeNode = nodeName
         repository.saveActiveService(config, nodeName)
         ConnectionStateBus.setConnecting(nodeName)
         startInForeground()
@@ -517,13 +514,9 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
 
         override fun writeStatus(message: StatusMessage) {
             if (statusHandler !== this || stopping.get() || !coreStarted) return
-            traffic = TrafficSnapshot(
+            val traffic = TrafficSnapshot(
                 uplink = message.uplink,
                 downlink = message.downlink,
-                uplinkTotal = message.uplinkTotal,
-                downlinkTotal = message.downlinkTotal,
-                connectionsIn = message.connectionsIn,
-                connectionsOut = message.connectionsOut,
             )
             ConnectionStateBus.updateTraffic(traffic)
         }

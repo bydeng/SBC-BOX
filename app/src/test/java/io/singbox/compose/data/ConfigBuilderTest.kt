@@ -83,4 +83,28 @@ class ConfigBuilderTest {
         assertTrue(inbound.getJSONArray("route_address").toString().contains("2000::/3"))
         assertEquals("prefer_ipv4", config.getJSONObject("dns").getString("strategy"))
     }
+
+    @Test
+    fun enablesLanAccessOnlyWhenRequested() {
+        val profile = ProxyProfile(
+            id = "node-1",
+            name = "Test",
+            type = ProxyType.SOCKS,
+            host = "example.com",
+            port = 1080,
+            outbound = "{\"type\":\"socks\",\"server\":\"example.com\",\"server_port\":1080}",
+        )
+
+        val config = JSONObject(
+            ConfigBuilder.build(
+                profile,
+                RoutingSettings(),
+                AppSettings(allowLan = true),
+            ),
+        )
+        val mixedInbound = config.getJSONArray("inbounds").getJSONObject(1)
+
+        assertEquals("0.0.0.0", mixedInbound.getString("listen"))
+        assertEquals(2080, mixedInbound.getInt("listen_port"))
+    }
 }

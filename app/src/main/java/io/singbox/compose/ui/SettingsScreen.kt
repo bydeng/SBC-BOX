@@ -83,7 +83,6 @@ import io.nekohasekai.libbox.Libbox
 import io.singbox.compose.BuildConfig
 import io.singbox.compose.core.WifiSsidReader
 import io.singbox.compose.data.AppProxyMode
-import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.RuntimeMode
 import io.singbox.compose.data.ThemeMode
 import io.singbox.compose.data.TunImplementation
@@ -108,7 +107,7 @@ fun SettingsScreen(
     onRuntimeMode: (RuntimeMode) -> Unit,
     onTunMode: (TunImplementation) -> Unit,
     onIpv6: (Boolean) -> Unit,
-    onOpenNodes: () -> Unit,
+    onAllowLan: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -164,12 +163,6 @@ fun SettingsScreen(
             eyebrow = "PREFERENCES",
         )
         Spacer(Modifier.height(18.dp))
-        ProfileSummary(
-            profile = snapshot.selectedProfile,
-            onClick = onOpenNodes,
-        )
-        Spacer(Modifier.height(15.dp))
-        Spacer(Modifier.height(8.dp))
         ThemeSelector(snapshot.settings.themeMode, onTheme)
         Spacer(Modifier.height(15.dp))
         SectionHeading("连接与隐私", AppSemanticColors.blue)
@@ -296,6 +289,29 @@ fun SettingsScreen(
                     MorandiSwitch(
                         checked = snapshot.settings.ipv6Enabled,
                         onCheckedChange = onIpv6,
+                    )
+                },
+            )
+            SettingsDivider()
+            SettingsRow(
+                title = "允许局域网访问",
+                subtitle = if (snapshot.settings.allowLan) {
+                    "其他设备可通过 0.0.0.0:2080 使用代理"
+                } else {
+                    "仅本机 127.0.0.1:2080 可访问"
+                },
+                leading = {
+                    Icon(
+                        Icons.Rounded.Wifi,
+                        contentDescription = null,
+                        tint = AppSemanticColors.sage,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                trailing = {
+                    MorandiSwitch(
+                        checked = snapshot.settings.allowLan,
+                        onCheckedChange = onAllowLan,
                     )
                 },
             )
@@ -504,57 +520,6 @@ fun SettingsScreen(
                 modifier = Modifier.padding(top = 12.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = AppSemanticColors.muted,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ProfileSummary(profile: ProxyProfile?, onClick: () -> Unit) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
-            .clickable(onClick = onClick),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(AppSemanticColors.sageSoft),
-                contentAlignment = Alignment.Center,
-            ) {
-                SingBoxPackageMark(Modifier.size(29.dp), AppSemanticColors.sage)
-            }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp),
-            ) {
-                Text(
-                    profile?.name ?: "本地配置",
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    profile?.let { "${it.type.label} · ${it.host}" } ?: "尚未导入节点",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = AppSemanticColors.muted,
-                    maxLines = 1,
-                )
-            }
-            Icon(
-                Icons.Rounded.ArrowForwardIos,
-                contentDescription = null,
-                tint = AppSemanticColors.subtle,
-                modifier = Modifier.size(15.dp),
             )
         }
     }

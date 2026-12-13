@@ -121,9 +121,8 @@ enum class TunImplementation {
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val notificationsEnabled: Boolean = true,
     val quickTileRequested: Boolean = false,
-    val lanBypass: Boolean = false,
+    val allowLan: Boolean = false,
     val appProxyMode: AppProxyMode = AppProxyMode.ALL,
     val appPackages: Set<String> = emptySet(),
     val appListAccessConfirmed: Boolean = false,
@@ -202,8 +201,4 @@ data class UiSnapshot(
 data class TrafficSnapshot(
     val uplink: Long = 0,
     val downlink: Long = 0,
-    val uplinkTotal: Long = 0,
-    val downlinkTotal: Long = 0,
-    val connectionsIn: Int = 0,
-    val connectionsOut: Int = 0,
 )

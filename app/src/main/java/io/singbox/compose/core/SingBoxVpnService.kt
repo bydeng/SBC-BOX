@@ -28,17 +28,25 @@ import io.singbox.compose.BuildConfig
 import io.singbox.compose.data.AppRepository
 import io.singbox.compose.data.TrafficSnapshot
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.json.JSONObject
 
 class SingBoxVpnService : VpnService(), CommandServerHandler {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -57,7 +65,9 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
     private var coreStarted = false
     private var wifiGuardJob: kotlinx.coroutines.Job? = null
     private var wifiNetworkCallback: ConnectivityManager.NetworkCallback? = null
-    private var latencyTimeoutJob: kotlinx.coroutines.Job? = null
+    private var latencyTestJob: kotlinx.coroutines.Job? = null
+    private var clashApiPort = 0
+    private var clashApiSecret = ""
 
     override fun onCreate() {
         super.onCreate()
@@ -80,20 +90,11 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
                 queueStart(config, nodeName, restart = true)
             }
             ServiceController.ACTION_TEST_LATENCY -> {
-                if (!coreStarted || commandClient == null) {
+                if (!coreStarted || clashApiPort == 0) {
                     LatencyTestBus.fail("请先连接一个节点再测试真实延迟")
                     return START_STICKY
                 }
-                runCatching {
-                    commandClient?.urlTest(io.singbox.compose.data.ConfigBuilder.LATENCY_TEST_TAG)
-                }.onFailure {
-                    LatencyTestBus.fail(it.message ?: "测速启动失败")
-                }
-                latencyTimeoutJob?.cancel()
-                latencyTimeoutJob = scope.launch {
-                    delay(20_000)
-                    LatencyTestBus.finish()
-                }
+                startLatencyTest()
             }
             ServiceController.ACTION_TRAFFIC_FOREGROUND -> {
                 val interval = if (intent.getBooleanExtra("foreground", false)) 1_000L else 5_000L
@@ -158,6 +159,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         try {
             ensureSetup()
             Libbox.checkConfig(config)
+            readClashApiConfig(config)
             val androidPlatform = AndroidPlatform(this)
             platform = androidPlatform
             val server = Libbox.newCommandServer(this, androidPlatform)
@@ -218,7 +220,6 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         val options = CommandClientOptions().apply {
             statusInterval = interval * 1_000_000L
             addCommand(Libbox.CommandStatus)
-            addCommand(Libbox.CommandOutbounds)
         }
         val client = Libbox.newCommandClient(handler, options)
         commandClient = client
@@ -300,8 +301,10 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
 
     private fun shutdownCore() {
         stopWifiGuard()
-        latencyTimeoutJob?.cancel()
-        latencyTimeoutJob = null
+        latencyTestJob?.cancel()
+        latencyTestJob = null
+        clashApiPort = 0
+        clashApiSecret = ""
         coreStarted = false
         runCatching { commandClient?.disconnect() }
         commandClient = null
@@ -374,6 +377,85 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         return WifiSsidReader.currentSsid(this)
     }
 
+    private fun readClashApiConfig(config: String) {
+        val clashApi = JSONObject(config)
+            .getJSONObject("experimental")
+            .getJSONObject("clash_api")
+        clashApiPort = clashApi
+            .getString("external_controller")
+            .substringAfterLast(':')
+            .toIntOrNull()
+            ?: 0
+        clashApiSecret = clashApi.optString("secret")
+    }
+
+    private fun startLatencyTest() {
+        val profileIds = LatencyTestBus.state.value.expectedProfileIds.toList()
+        if (profileIds.isEmpty()) {
+            LatencyTestBus.fail("没有可测速的节点")
+            return
+        }
+        latencyTestJob?.cancel()
+        latencyTestJob = scope.launch {
+            val queue = ConcurrentLinkedQueue(profileIds)
+            val workers = List(minOf(LATENCY_TEST_CONCURRENCY, profileIds.size)) {
+                launch {
+                    while (isActive) {
+                        val profileId = queue.poll() ?: break
+                        testProfileLatency(profileId)
+                    }
+                }
+            }
+            workers.joinAll()
+            if (LatencyTestBus.state.value.running) {
+                LatencyTestBus.finish()
+            }
+        }
+    }
+
+    private suspend fun testProfileLatency(profileId: String) {
+        val tag = io.singbox.compose.data.ConfigBuilder.profileNodeTag(profileId)
+        val encodedTag = URLEncoder.encode(tag, StandardCharsets.UTF_8.name())
+            .replace("+", "%20")
+        val encodedUrl = URLEncoder.encode(LATENCY_TEST_URL, StandardCharsets.UTF_8.name())
+        val endpoint = URL(
+            "http://127.0.0.1:$clashApiPort/proxies/$encodedTag/delay" +
+                "?url=$encodedUrl&timeout=5000",
+        )
+        val connection = endpoint.openConnection() as HttpURLConnection
+        connection.connectTimeout = 6_000
+        connection.readTimeout = 7_000
+        connection.setRequestProperty("Authorization", "Bearer $clashApiSecret")
+        connection.setRequestProperty("Accept", "application/json")
+        try {
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code in 200..299) {
+                val delay = runCatching { JSONObject(body).optInt("delay") }.getOrDefault(0)
+                if (delay > 0) {
+                    LatencyTestBus.update(profileId, delay)
+                } else {
+                    LatencyTestBus.failNode(profileId, "未返回延迟")
+                }
+            } else {
+                val message = runCatching {
+                    JSONObject(body).optString("message")
+                }.getOrNull().orEmpty().ifBlank { "HTTP $code" }
+                LatencyTestBus.failNode(profileId, message)
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            LatencyTestBus.failNode(
+                profileId,
+                error.message ?: error.javaClass.simpleName,
+            )
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     override fun serviceStop() {
         stopCore()
     }
@@ -436,19 +518,13 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
 
         override fun writeGroups(message: OutboundGroupIterator) = Unit
 
-        override fun writeOutbounds(message: OutboundGroupItemIterator) {
-            while (message.hasNext()) {
-                val item = message.next()
-                val profileId = item.tag
-                    .takeIf { it.startsWith("node-") }
-                    ?.removePrefix("node-")
-                    ?: continue
-                if (item.urlTestDelay > 0) {
-                    LatencyTestBus.update(profileId, item.urlTestDelay)
-                }
-            }
-        }
+        override fun writeOutbounds(message: OutboundGroupItemIterator) = Unit
 
         override fun writeConnectionEvents(events: io.nekohasekai.libbox.ConnectionEvents) = Unit
+    }
+
+    private companion object {
+        const val LATENCY_TEST_CONCURRENCY = 8
+        const val LATENCY_TEST_URL = "https://www.gstatic.com/generate_204"
     }
 }

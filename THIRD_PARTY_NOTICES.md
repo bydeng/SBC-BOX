@@ -18,7 +18,7 @@ The bundled binary rule sets are generated from:
 - `https://github.com/SagerNet/sing-geosite`
 - `https://github.com/SagerNet/sing-geoip`
 
-They are used for the NekoBox-compatible default routing profile:
+They are used for the default routing profile:
 
 - advertisement and tracker blocking
 - China domain direct routing

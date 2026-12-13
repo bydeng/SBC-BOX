@@ -2,7 +2,10 @@ package io.singbox.compose.data
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.InetAddress
 import java.net.URI
+import java.net.ServerSocket
+import java.util.UUID
 
 object ConfigBuilder {
     fun build(
@@ -17,24 +20,11 @@ object ConfigBuilder {
             .put(proxy)
             .put(JSONObject().put("type", "direct").put("tag", "direct"))
             .put(JSONObject().put("type", "block").put("tag", "block"))
-        val nodeTags = JSONArray()
         val profileTags = mutableMapOf<String, String>()
         profiles.distinctBy { it.id }.forEach { node ->
             val tag = profileNodeTag(node.id)
             profileTags[node.id] = tag
-            nodeTags.put(tag)
             outbounds.put(JSONObject(node.outbound).put("tag", tag))
-        }
-        if (nodeTags.length() > 0) {
-            outbounds.put(
-                JSONObject()
-                    .put("type", "urltest")
-                    .put("tag", LATENCY_TEST_TAG)
-                    .put("outbounds", nodeTags)
-                    .put("url", "https://www.gstatic.com/generate_204")
-                    .put("interval", "30m")
-                    .put("tolerance", 50),
-            )
         }
 
         val rules = JSONArray()
@@ -223,12 +213,22 @@ object ConfigBuilder {
             .put("route", route)
             .put(
                 "experimental",
-                JSONObject().put(
-                    "cache_file",
-                    JSONObject()
-                        .put("enabled", true)
-                        .put("path", "cache.db"),
-                ),
+                JSONObject()
+                    .put(
+                        "cache_file",
+                        JSONObject()
+                            .put("enabled", true)
+                            .put("path", "cache.db"),
+                    )
+                    .put(
+                        "clash_api",
+                        JSONObject()
+                            .put(
+                                "external_controller",
+                                "127.0.0.1:${findAvailablePort()}",
+                            )
+                            .put("secret", UUID.randomUUID().toString()),
+                    ),
             )
         return config.toString()
     }
@@ -374,8 +374,6 @@ object ConfigBuilder {
 
     fun profileNodeTag(profileId: String): String = "node-$profileId"
 
-    const val LATENCY_TEST_TAG = "latency-test"
-
     private fun isIpAddress(value: String): Boolean {
         if (value.contains(':')) {
             return value.matches(Regex("""[0-9a-fA-F:]+"""))
@@ -385,4 +383,7 @@ object ConfigBuilder {
             part.toIntOrNull()?.let { it in 0..255 } == true
         }
     }
+
+    private fun findAvailablePort(): Int =
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
 }

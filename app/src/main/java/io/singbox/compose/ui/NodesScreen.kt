@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -64,6 +65,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.singbox.compose.core.LatencyTestBus
@@ -211,9 +213,10 @@ fun NodesScreen(
                     if (latencyState.error.isNotBlank()) {
                         latencyState.error
                     } else if (latencyState.running) {
-                        "真实链路测速 ${latencyState.results.size}/${latencyState.expectedProfileIds.size}"
-                    } else if (latencyState.results.isNotEmpty()) {
-                        "已测速 ${latencyState.results.size} 个节点"
+                        val completed = latencyState.results.size + latencyState.errors.size
+                        "真实链路测速 $completed/${latencyState.expectedProfileIds.size}"
+                    } else if (latencyState.results.isNotEmpty() || latencyState.errors.isNotEmpty()) {
+                        "完成 ${latencyState.results.size} 个，失败 ${latencyState.errors.size} 个"
                     } else {
                         "通过节点访问 generate_204 测试真实延迟"
                     },
@@ -309,6 +312,7 @@ fun NodesScreen(
                         onClick = { onSelect(profile.id) },
                         onFavorite = { onFavorite(profile.id, !profile.favorite) },
                         onMore = { detailProfile = profile },
+                        latencyError = latencyState.errors[profile.id],
                     )
                 }
             }
@@ -413,6 +417,7 @@ internal fun NodeCard(
     onClick: () -> Unit,
     onFavorite: () -> Unit,
     onMore: () -> Unit,
+    latencyError: String? = null,
 ) {
     val semantic = AppSemanticColors
     Surface(
@@ -481,11 +486,35 @@ internal fun NodeCard(
                     )
                 }
             }
-            Text(
-                text = profile.latencyMs?.let { "$it ms" } ?: "—",
-                style = MaterialTheme.typography.labelSmall,
-                color = latencyColor(profile.latencyMs),
-            )
+            Column(
+                modifier = Modifier.widthIn(max = 94.dp),
+                horizontalAlignment = Alignment.End,
+            ) {
+                Text(
+                    text = when {
+                        latencyError != null -> "失败"
+                        profile.latencyMs != null -> "${profile.latencyMs} ms"
+                        else -> "—"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (latencyError != null) {
+                        AppSemanticColors.rose
+                    } else {
+                        latencyColor(profile.latencyMs)
+                    },
+                    textAlign = TextAlign.End,
+                )
+                if (latencyError != null) {
+                    Text(
+                        text = latencyError,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AppSemanticColors.rose,
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
             IconButton(
                 onClick = onFavorite,
                 modifier = Modifier.size(34.dp),

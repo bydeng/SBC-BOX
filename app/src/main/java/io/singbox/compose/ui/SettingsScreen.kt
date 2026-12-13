@@ -1487,7 +1487,7 @@ private fun DnsSettingsDialog(
         onConfirm = { onApply(directDns, remoteDns) },
     ) {
         Text(
-            "采用 NekoBox 默认逻辑：远程 DNS 作为默认解析，直连域名和绕过内核的流量使用直连 DNS，并启用 FakeDNS。",
+            "采用默认智能 DNS 逻辑：远程 DNS 作为默认解析，直连域名和绕过内核的流量使用直连 DNS，并启用 FakeDNS。",
             style = MaterialTheme.typography.bodyMedium,
             color = AppSemanticColors.muted,
         )

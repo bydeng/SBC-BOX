@@ -17,7 +17,7 @@
 - 紧凑节点列表，单屏可显示更多节点
 - Wi-Fi 过滤：连接指定 SSID 时自动停止 VPN
 - 自定义路由规则：下载 `.srs`/JSON 规则源，可指定节点、自动匹配地区并一键更新
-- NekoBox 默认 DNS：可编辑直连/远程 DNS、DNS 路由与 FakeDNS
+- 默认智能 DNS：可编辑直连/远程 DNS、DNS 路由与 FakeDNS
 - 运行模式：VPN、仅代理；TUN 支持 gVisor、System、Mixed
 - 前台 1 秒流量刷新，后台自动降频；系统原生双按钮通知
 - 首次启动自动请求添加系统快捷设置磁贴

@@ -29,5 +29,11 @@ class ConfigBuilderTest {
         assertEquals("tun", inbound.getString("type"))
         assertTrue(route.getJSONArray("rules").toString().contains("\"ip_is_private\":true"))
         assertTrue(config.getJSONObject("dns").has("servers"))
+        assertTrue(
+            config.getJSONObject("experimental")
+                .getJSONObject("clash_api")
+                .getString("external_controller")
+                .startsWith("127.0.0.1:"),
+        )
     }
 }

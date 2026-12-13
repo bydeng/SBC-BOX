@@ -10,6 +10,18 @@ val ciVersionCode = providers.environmentVariable("SBC_VERSION_CODE")
 val ciVersionName = providers.environmentVariable("SBC_VERSION_NAME").orNull
 val releaseKeystorePath = providers.environmentVariable("SBC_SIGNING_KEYSTORE").orNull
 val releaseSigningPassword = providers.environmentVariable("SBC_SIGNING_PASSWORD").orNull
+val kernelCommit = file("libs/kernel-commit.txt")
+    .takeIf { it.isFile }
+    ?.readText()
+    ?.trim()
+    .orEmpty()
+    .ifBlank { "unknown" }
+val kernelSha256 = file("libs/kernel-sha256.txt")
+    .takeIf { it.isFile }
+    ?.readText()
+    ?.trim()
+    .orEmpty()
+    .ifBlank { "unknown" }
 
 android {
     namespace = "io.singbox.compose"
@@ -21,6 +33,8 @@ android {
         targetSdk = 35
         versionCode = ciVersionCode ?: 1
         versionName = ciVersionName ?: "0.1.0"
+        buildConfigField("String", "CORE_COMMIT", "\"$kernelCommit\"")
+        buildConfigField("String", "CORE_SHA256", "\"$kernelSha256\"")
 
         ndk {
             abiFilters += "arm64-v8a"

@@ -88,6 +88,8 @@ import io.singbox.compose.data.TunImplementation
 import io.singbox.compose.data.UiSnapshot
 import io.singbox.compose.update.AppUpdate
 import io.singbox.compose.update.AppUpdater
+import io.singbox.compose.update.KernelRelease
+import io.singbox.compose.update.KernelUpdater
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -114,6 +116,7 @@ fun SettingsScreen(
     var showRuntime by remember { mutableStateOf(false) }
     var showTun by remember { mutableStateOf(false) }
     var showWifi by remember { mutableStateOf(false) }
+    var showKernel by remember { mutableStateOf(false) }
     var showUpdate by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
 
@@ -281,10 +284,32 @@ fun SettingsScreen(
                 },
                 trailing = {
                     Icon(
-                        Icons.Rounded.Info,
+                        Icons.Rounded.ArrowForwardIos,
                         contentDescription = null,
                         tint = AppSemanticColors.subtle,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(15.dp),
+                    )
+                },
+                onClick = { showKernel = true },
+            )
+            SettingsDivider()
+            SettingsRow(
+                title = "关于 SBC-BOX",
+                subtitle = "应用版本 $appVersion",
+                leading = {
+                    Icon(
+                        Icons.Rounded.Info,
+                        contentDescription = null,
+                        tint = AppSemanticColors.sage,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                trailing = {
+                    Icon(
+                        Icons.Rounded.ArrowForwardIos,
+                        contentDescription = null,
+                        tint = AppSemanticColors.subtle,
+                        modifier = Modifier.size(15.dp),
                     )
                 },
                 onClick = { showAbout = true },
@@ -401,6 +426,17 @@ fun SettingsScreen(
         )
     }
 
+    if (showKernel) {
+        KernelDialog(
+            currentVersion = coreVersion(),
+            onOpenAppUpdate = {
+                showKernel = false
+                showUpdate = true
+            },
+            onDismiss = { showKernel = false },
+        )
+    }
+
     if (showAbout) {
         UnifiedDialog(
             title = "关于 SBC-BOX",
@@ -411,7 +447,8 @@ fun SettingsScreen(
             InfoLine("应用版本", appVersion)
             InfoLine("内核版本", coreVersion())
             InfoLine("内核架构", "arm64-v8a")
-            InfoLine("内核提交", "36c518d82feb")
+            InfoLine("内核提交", BuildConfig.CORE_COMMIT.take(12))
+            InfoLine("内核 SHA-256", BuildConfig.CORE_SHA256.take(16) + "…")
             Text(
                 "本应用直接绑定 Sagernet 官方 libbox，并使用独立的应用包名与数据目录。",
                 modifier = Modifier.padding(top = 12.dp),
@@ -736,6 +773,129 @@ private fun AppListAccessDialog(
             style = MaterialTheme.typography.labelSmall,
             color = AppSemanticColors.subtle,
         )
+    }
+}
+
+@Composable
+private fun KernelDialog(
+    currentVersion: String,
+    onOpenAppUpdate: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val updater = remember { KernelUpdater() }
+    var checkRequest by remember { mutableStateOf(0) }
+    var checking by remember { mutableStateOf(true) }
+    var release by remember { mutableStateOf<KernelRelease?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(checkRequest) {
+        checking = true
+        error = null
+        release = null
+        runCatching { updater.check(currentVersion) }
+            .onSuccess { release = it }
+            .onFailure { error = it.message ?: "检查官方内核失败" }
+        checking = false
+    }
+
+    val confirmText = when {
+        checking -> "检测中"
+        release?.updateAvailable == true -> "检查应用更新"
+        else -> "重新检测"
+    }
+    UnifiedDialog(
+        title = "官方 sing-box 内核",
+        onDismissRequest = onDismiss,
+        confirmText = confirmText,
+        confirmEnabled = !checking,
+        onConfirm = {
+            if (release?.updateAvailable == true) {
+                onOpenAppUpdate()
+            } else {
+                checkRequest += 1
+            }
+        },
+    ) {
+        Text(
+            "当前内核 $currentVersion",
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Text(
+            "arm64-v8a · ${BuildConfig.CORE_COMMIT.take(12)}",
+            modifier = Modifier.padding(top = 4.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = AppSemanticColors.subtle,
+        )
+        Spacer(Modifier.height(14.dp))
+        when {
+            checking -> {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(9.dp))
+                Text(
+                    "正在检查 Sagernet 官方最新稳定版…",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AppSemanticColors.muted,
+                )
+            }
+            release != null -> {
+                val latest = release!!
+                Text(
+                    if (latest.updateAvailable) {
+                        "发现官方新内核 ${latest.version}"
+                    } else {
+                        "官方最新稳定版 ${latest.version}"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (latest.updateAvailable) {
+                        AppSemanticColors.blue
+                    } else {
+                        AppSemanticColors.sage
+                    },
+                )
+                if (latest.publishedAt.isNotBlank()) {
+                    Text(
+                        "发布时间 ${latest.publishedAt.take(10)}",
+                        modifier = Modifier.padding(top = 4.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AppSemanticColors.subtle,
+                    )
+                }
+                Text(
+                    if (latest.updateAvailable) {
+                        "GitHub 会自动从官方源码编译新内核并生成新版 APK。通常几分钟后即可在应用更新中安装。"
+                    } else {
+                        "当前 APP 已包含官方最新稳定内核。"
+                    },
+                    modifier = Modifier.padding(top = 10.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AppSemanticColors.muted,
+                )
+                if (latest.releaseNotes.isNotBlank()) {
+                    Text(
+                        latest.releaseNotes,
+                        modifier = Modifier.padding(top = 10.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AppSemanticColors.subtle,
+                        maxLines = 5,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        if (error != null) {
+            Surface(
+                modifier = Modifier.padding(top = 12.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Text(
+                    error.orEmpty(),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+        }
     }
 }
 

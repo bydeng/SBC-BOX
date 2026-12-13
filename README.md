@@ -44,6 +44,10 @@ SING_BOX_DIR=/path/to/sing-box scripts/build-official-libbox.sh
 scripts/update-rule-sets.sh
 ```
 
+更新官方内核：
+
+GitHub Actions 每天检查 `SagerNet/sing-box` 的最新稳定版本。发现新版本后会自动拉取官方源码，构建 arm64 `libbox`，更新内核版本、提交与 SHA-256 元数据，并触发 APP APK 构建。
+
 ## 构建
 
 环境要求：JDK 17、Android SDK 35、Android arm64-v8a。

@@ -1,4 +1,4 @@
-# SingBox Compose
+# SBC-BOX
 
 独立 Android VPN 客户端，使用 Jetpack Compose、Material 3 和 Sagernet 官方 `libbox` 内核。
 

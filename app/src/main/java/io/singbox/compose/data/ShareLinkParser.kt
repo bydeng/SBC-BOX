@@ -12,7 +12,7 @@ object ShareLinkParser {
     fun parseMany(content: String): List<ProxyProfile> {
         val trimmed = content.trim()
         if (trimmed.startsWith("{")) {
-            return listOf(parseJson(trimmed))
+            return parseJsonMany(trimmed)
         }
 
         val directLines = trimmed.lineSequence()
@@ -297,22 +297,34 @@ object ShareLinkParser {
         )
     }
 
-    private fun parseJson(content: String): ProxyProfile {
+    private fun parseJsonMany(content: String): List<ProxyProfile> {
         val root = JSONObject(content)
-        val outbound = when {
-            root.has("outbounds") -> {
-                val array = root.getJSONArray("outbounds")
-                (0 until array.length())
-                    .map { array.getJSONObject(it) }
-                    .firstOrNull {
-                        val type = it.optString("type")
-                        type != "direct" && type != "block" && type != "dns"
-                    }
-                    ?: throw IllegalArgumentException("配置中没有可用的出站节点")
+        val outbounds = if (root.has("outbounds")) {
+            val array = root.getJSONArray("outbounds")
+            buildList {
+                for (index in 0 until array.length()) {
+                    val outbound = array.optJSONObject(index) ?: continue
+                    if (outbound.isUsableNode()) add(outbound)
+                }
             }
-            root.has("server") -> root
-            else -> throw IllegalArgumentException("无法识别这份 sing-box 配置")
+        } else if (root.has("server")) {
+            listOf(root)
+        } else {
+            emptyList()
         }
+        require(outbounds.isNotEmpty()) { "配置中没有可用的出站节点" }
+        return outbounds.map(::jsonOutboundProfile)
+    }
+
+    private fun JSONObject.isUsableNode(): Boolean {
+        val type = optString("type")
+        return type.isNotBlank() &&
+            type !in setOf("direct", "block", "dns", "selector", "urltest", "loadbalance") &&
+            optString("server").isNotBlank() &&
+            optInt("server_port") in 1..65535
+    }
+
+    private fun jsonOutboundProfile(outbound: JSONObject): ProxyProfile {
         val server = outbound.optString("server")
         val port = outbound.optInt("server_port")
         val typeName = outbound.optString("type")

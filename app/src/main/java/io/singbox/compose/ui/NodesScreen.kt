@@ -484,7 +484,7 @@ private suspend fun fetchSubscription(url: String): String = withContext(Dispatc
         connectTimeout = 12_000
         readTimeout = 18_000
         instanceFollowRedirects = true
-        setRequestProperty("User-Agent", "SingBox-Compose/0.1")
+        setRequestProperty("User-Agent", "SBC-BOX/0.1")
         setRequestProperty("Accept", "*/*")
     }
     try {

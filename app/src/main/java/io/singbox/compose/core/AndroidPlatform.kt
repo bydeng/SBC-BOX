@@ -58,7 +58,7 @@ class AndroidPlatform(
     override fun openTun(options: TunOptions): Int {
         closeTun()
         val builder = service.Builder()
-            .setSession("SingBox")
+            .setSession("SBC-BOX")
             .setMtu(options.mtu.coerceIn(1280, 9000))
             .setBlocking(false)
 

@@ -20,9 +20,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun addProfiles(profiles: List<ProxyProfile>) {
         if (profiles.isEmpty()) return
         mutableSnapshot.update { current ->
-            val existingSources = current.profiles.mapNotNull { it.sourceUri }.toSet()
+            val existing = current.profiles.mapTo(mutableSetOf()) { it.identityKey() }
             val additions = profiles.filter {
-                it.sourceUri == null || it.sourceUri !in existingSources
+                existing.add(it.identityKey())
             }
             val combined = current.profiles + additions
             val selected = current.selectedProfileId
@@ -124,4 +124,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             current.copy(routing = routing)
         }
     }
+
+    private fun ProxyProfile.identityKey(): String =
+        sourceUri ?: "$name|$type|$host|$port|$outbound"
 }

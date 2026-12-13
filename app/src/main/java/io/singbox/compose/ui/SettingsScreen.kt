@@ -111,7 +111,6 @@ fun SettingsScreen(
             onClick = onOpenNodes,
         )
         Spacer(Modifier.height(15.dp))
-        SectionHeading("莫兰迪主题", AppSemanticColors.sage)
         Spacer(Modifier.height(8.dp))
         ThemeSelector(snapshot.settings.themeMode, onTheme)
         Spacer(Modifier.height(15.dp))
@@ -216,7 +215,7 @@ fun SettingsScreen(
         }
         Spacer(Modifier.height(18.dp))
         Text(
-            "SingBox Compose · 0.1.0\n独立客户端，不影响原 NekoBox 安装",
+            "SBC-BOX · 0.1.0",
             modifier = Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.labelSmall,
             color = AppSemanticColors.subtle,
@@ -250,7 +249,7 @@ fun SettingsScreen(
 
     if (showAbout) {
         UnifiedDialog(
-            title = "关于 SingBox",
+            title = "关于 SBC-BOX",
             onDismissRequest = { showAbout = false },
             confirmText = "知道了",
             onConfirm = { showAbout = false },
@@ -680,7 +679,7 @@ private fun requestQuickTile(context: Context) {
         val manager = context.getSystemService(StatusBarManager::class.java)
         manager.requestAddTileService(
             ComponentName(context, QuickToggleTileService::class.java),
-            "SingBox",
+            "SBC-BOX",
             Icon.createWithResource(context, io.singbox.compose.R.drawable.ic_notification),
             context.mainExecutor,
         ) { result ->

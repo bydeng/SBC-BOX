@@ -1,0 +1,516 @@
+package io.singbox.compose.ui
+
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.singbox.compose.data.ProxyProfile
+import io.singbox.compose.data.ShareLinkParser
+import io.singbox.compose.data.UiSnapshot
+import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@Composable
+fun NodesScreen(
+    snapshot: UiSnapshot,
+    onSelect: (String) -> Unit,
+    onDelete: (String) -> Unit,
+    onLatency: (String, Int?) -> Unit,
+    onImport: (List<ProxyProfile>) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var search by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf("全部") }
+    var showImport by remember { mutableStateOf(false) }
+    var detailProfile by remember { mutableStateOf<ProxyProfile?>(null) }
+    val scope = rememberCoroutineScope()
+
+    val filtered = remember(snapshot.profiles, search, filter) {
+        snapshot.profiles.filter { profile ->
+            val matchesSearch = search.isBlank() || listOf(
+                profile.name,
+                profile.host,
+                profile.type.label,
+            ).any { it.contains(search, ignoreCase = true) }
+            val matchesFilter = filter == "全部" || profile.type.label == filter
+            matchesSearch && matchesFilter
+        }
+    }
+    val filters = remember(snapshot.profiles) {
+        listOf("全部") + snapshot.profiles.map { it.type.label }.distinct()
+    }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        Column(modifier = Modifier.padding(horizontal = 18.dp)) {
+            Spacer(Modifier.height(14.dp))
+            BrandHeader(
+                title = "节点",
+                eyebrow = "NODE LIBRARY",
+                onMore = { showImport = true },
+            )
+            Spacer(Modifier.height(14.dp))
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("搜索节点、地区或协议") },
+                leadingIcon = {
+                    Icon(Icons.Rounded.Search, contentDescription = null)
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(18.dp),
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                filters.forEach { item ->
+                    FilterChip(
+                        selected = filter == item,
+                        onClick = { filter = item },
+                        label = {
+                            Text(if (item == "全部") "全部 ${snapshot.profiles.size}" else item)
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = AppSemanticColors.sageSoft,
+                            selectedLabelColor = AppSemanticColors.sage,
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = filter == item,
+                            borderColor = AppSemanticColors.line,
+                            selectedBorderColor = AppSemanticColors.sage.copy(alpha = 0.5f),
+                        ),
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+
+        if (filtered.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(28.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        modifier = Modifier
+                            .size(72.dp)
+                            .clip(CircleShape)
+                            .background(AppSemanticColors.sageSoft),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SingBoxPackageMark(Modifier.size(38.dp), AppSemanticColors.sage)
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        if (snapshot.profiles.isEmpty()) "还没有节点" else "没有匹配的节点",
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    Text(
+                        "支持 VLESS、VMess、Trojan、Shadowsocks、Hysteria2、TUIC、Socks 和 JSON 配置",
+                        modifier = Modifier.padding(top = 7.dp, bottom = 16.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = AppSemanticColors.muted,
+                    )
+                    Button(
+                        onClick = { showImport = true },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                        ),
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text(" 导入节点")
+                    }
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                item {
+                    Text(
+                        text = "轻触选择 · 右侧菜单可测速或删除",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AppSemanticColors.subtle,
+                        modifier = Modifier.padding(horizontal = 3.dp, vertical = 5.dp),
+                    )
+                }
+                items(filtered, key = { it.id }) { profile ->
+                    NodeCard(
+                        profile = profile,
+                        selected = snapshot.selectedProfile?.id == profile.id,
+                        onClick = { onSelect(profile.id) },
+                        onMore = { detailProfile = profile },
+                    )
+                }
+            }
+        }
+    }
+
+    if (showImport) {
+        ImportNodesDialog(
+            onDismiss = { showImport = false },
+            onImport = { nodes ->
+                onImport(nodes)
+                filter = "全部"
+                showImport = false
+            },
+        )
+    }
+
+    detailProfile?.let { profile ->
+        UnifiedDialog(
+            title = profile.name,
+            onDismissRequest = { detailProfile = null },
+            confirmText = "选择",
+            onConfirm = {
+                onSelect(profile.id)
+                detailProfile = null
+            },
+        ) {
+            Text(
+                "${profile.type.label} · ${profile.host}:${profile.port}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppSemanticColors.muted,
+            )
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AssistChip(
+                    onClick = {
+                        scope.launch {
+                            val latency = measureLatency(profile.host, profile.port)
+                            onLatency(profile.id, latency)
+                            detailProfile = profile.copy(latencyMs = latency)
+                        }
+                    },
+                    label = { Text(profile.latencyMs?.let { "$it ms" } ?: "测试延迟") },
+                    leadingIcon = {
+                        Icon(Icons.Rounded.Speed, contentDescription = null, modifier = Modifier.size(17.dp))
+                    },
+                )
+                AssistChip(
+                    onClick = {
+                        onDelete(profile.id)
+                        detailProfile = null
+                    },
+                    label = { Text("删除") },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Rounded.DeleteOutline,
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp),
+                        )
+                    },
+                    colors = AssistChipDefaults.assistChipColors(
+                        labelColor = AppSemanticColors.rose,
+                        leadingIconContentColor = AppSemanticColors.rose,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NodeCard(
+    profile: ProxyProfile,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onMore: () -> Unit,
+) {
+    val semantic = AppSemanticColors
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .then(
+                if (selected) {
+                    Modifier.border(
+                        1.dp,
+                        semantic.sage.copy(alpha = 0.55f),
+                        MaterialTheme.shapes.medium,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .clickable(onClick = onClick),
+        shape = MaterialTheme.shapes.medium,
+        color = if (selected) semantic.sageSoft.copy(alpha = 0.65f) else MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 13.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(
+                        if (selected) semantic.sage else MaterialTheme.colorScheme.surfaceVariant,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = profile.name.take(2).uppercase(),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (selected) MaterialTheme.colorScheme.onPrimary else semantic.muted,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 11.dp),
+            ) {
+                Text(
+                    profile.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(
+                    modifier = Modifier.padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        profile.type.label,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = semantic.blue,
+                    )
+                    Text(
+                        profile.host,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = semantic.muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Text(
+                text = profile.latencyMs?.let { "$it ms" } ?: "—",
+                style = MaterialTheme.typography.labelSmall,
+                color = latencyColor(profile.latencyMs),
+            )
+            IconButton(onClick = onMore) {
+                Icon(Icons.Rounded.MoreHoriz, contentDescription = "节点菜单")
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImportNodesDialog(
+    onDismiss: () -> Unit,
+    onImport: (List<ProxyProfile>) -> Unit,
+) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var content by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    UnifiedDialog(
+        title = "导入节点",
+        onDismissRequest = onDismiss,
+        confirmText = if (loading) "导入中" else "开始导入",
+        confirmEnabled = content.isNotBlank() && !loading,
+        onConfirm = {
+            scope.launch {
+                loading = true
+                error = null
+                runCatching {
+                    val actualContent = if (content.trim().startsWith("http://") ||
+                        content.trim().startsWith("https://")
+                    ) {
+                        fetchSubscription(content.trim())
+                    } else {
+                        content
+                    }
+                    val nodes = withContext(Dispatchers.Default) {
+                        ShareLinkParser.parseMany(actualContent)
+                    }
+                    onImport(nodes)
+                }.onFailure {
+                    error = it.message ?: "导入失败"
+                }
+                loading = false
+            }
+        },
+    ) {
+        Text(
+            "粘贴单个节点、Base64 订阅，或直接输入订阅地址。",
+            style = MaterialTheme.typography.bodyMedium,
+            color = AppSemanticColors.muted,
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = content,
+            onValueChange = {
+                content = it
+                error = null
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 154.dp),
+            placeholder = { Text("vless://… 或 https://…/subscription") },
+            minLines = 5,
+            maxLines = 8,
+            shape = RoundedCornerShape(18.dp),
+            keyboardActions = KeyboardActions.Default,
+        )
+        error?.let {
+            Text(
+                it,
+                modifier = Modifier.padding(top = 9.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppSemanticColors.rose,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(
+                onClick = {
+                    clipboard.getText()?.text?.let { content = it }
+                    error = null
+                },
+            ) {
+                Icon(Icons.Rounded.ContentPaste, contentDescription = null, modifier = Modifier.size(17.dp))
+                Text(" 粘贴")
+            }
+            if (loading) {
+                CircularProgressIndicator(modifier = Modifier.size(21.dp), strokeWidth = 2.dp)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Rounded.Download,
+                        contentDescription = null,
+                        tint = AppSemanticColors.subtle,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        " 订阅会自动转换",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AppSemanticColors.subtle,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private suspend fun fetchSubscription(url: String): String = withContext(Dispatchers.IO) {
+    val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+        connectTimeout = 12_000
+        readTimeout = 18_000
+        instanceFollowRedirects = true
+        setRequestProperty("User-Agent", "SingBox-Compose/0.1")
+        setRequestProperty("Accept", "*/*")
+    }
+    try {
+        val code = connection.responseCode
+        require(code in 200..299) { "订阅返回 HTTP $code" }
+        connection.inputStream.bufferedReader().use { it.readText() }
+    } finally {
+        connection.disconnect()
+    }
+}
+
+private suspend fun measureLatency(host: String, port: Int): Int? = withContext(Dispatchers.IO) {
+    if (host.isBlank() || port !in 1..65535) return@withContext null
+    runCatching {
+        val started = System.nanoTime()
+        Socket().use { socket ->
+            socket.connect(InetSocketAddress(host, port), 3500)
+        }
+        ((System.nanoTime() - started) / 1_000_000).toInt()
+    }.getOrNull()
+}
+
+@Composable
+private fun latencyColor(latency: Int?): androidx.compose.ui.graphics.Color = when {
+    latency == null -> AppSemanticColors.subtle
+    latency < 120 -> AppSemanticColors.sage
+    latency < 260 -> AppSemanticColors.sand
+    else -> AppSemanticColors.rose
+}

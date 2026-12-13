@@ -1,0 +1,123 @@
+package io.singbox.compose.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import io.singbox.compose.data.AppRepository
+import io.singbox.compose.data.AppSettings
+import io.singbox.compose.data.ConfigBuilder
+import io.singbox.compose.data.ProxyProfile
+import io.singbox.compose.data.RoutingSettings
+import io.singbox.compose.data.UiSnapshot
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+class AppViewModel(application: Application) : AndroidViewModel(application) {
+    private val repository = AppRepository(application)
+    private val mutableSnapshot = MutableStateFlow(repository.load())
+    val snapshot = mutableSnapshot.asStateFlow()
+
+    fun addProfiles(profiles: List<ProxyProfile>) {
+        if (profiles.isEmpty()) return
+        mutableSnapshot.update { current ->
+            val existingSources = current.profiles.mapNotNull { it.sourceUri }.toSet()
+            val additions = profiles.filter {
+                it.sourceUri == null || it.sourceUri !in existingSources
+            }
+            val combined = current.profiles + additions
+            val selected = current.selectedProfileId
+                ?: additions.firstOrNull()?.id
+                ?: combined.firstOrNull()?.id
+            repository.saveProfiles(combined)
+            repository.saveSelected(selected)
+            current.copy(profiles = combined, selectedProfileId = selected)
+        }
+    }
+
+    fun selectProfile(id: String) {
+        repository.saveSelected(id)
+        mutableSnapshot.update { it.copy(selectedProfileId = id) }
+    }
+
+    fun deleteProfile(id: String) {
+        mutableSnapshot.update { current ->
+            val profiles = current.profiles.filterNot { it.id == id }
+            val selected = current.selectedProfileId
+                ?.takeIf { selectedId -> profiles.any { it.id == selectedId } }
+                ?: profiles.firstOrNull()?.id
+            repository.saveProfiles(profiles)
+            repository.saveSelected(selected)
+            current.copy(profiles = profiles, selectedProfileId = selected)
+        }
+    }
+
+    fun updateLatency(id: String, latencyMs: Int?) {
+        mutableSnapshot.update { current ->
+            val profiles = current.profiles.map {
+                if (it.id == id) it.copy(latencyMs = latencyMs) else it
+            }
+            repository.saveProfiles(profiles)
+            current.copy(profiles = profiles)
+        }
+    }
+
+    fun updateTheme(themeMode: io.singbox.compose.data.ThemeMode) {
+        updateSettings { it.copy(themeMode = themeMode) }
+    }
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        updateSettings { it.copy(notificationsEnabled = enabled) }
+    }
+
+    fun setLanBypass(enabled: Boolean) {
+        updateSettings { it.copy(lanBypass = enabled) }
+    }
+
+    fun setAppProxyMode(mode: io.singbox.compose.data.AppProxyMode) {
+        updateSettings { it.copy(appProxyMode = mode) }
+    }
+
+    fun setAppPackages(packages: Set<String>) {
+        updateSettings { it.copy(appPackages = packages) }
+    }
+
+    fun setBlockedWifi(networks: Set<String>) {
+        updateSettings { it.copy(blockedWifiSsids = networks) }
+    }
+
+    fun setRoutingMode(mode: io.singbox.compose.data.RoutingMode) {
+        updateRouting { it.copy(mode = mode) }
+    }
+
+    fun setBlockQuic(enabled: Boolean) = updateRouting { it.copy(blockQuic = enabled) }
+
+    fun setBlockAds(enabled: Boolean) = updateRouting { it.copy(blockAds = enabled) }
+
+    fun setGooglePlay(enabled: Boolean) = updateRouting { it.copy(googlePlay = enabled) }
+
+    fun setChinaDomains(enabled: Boolean) = updateRouting { it.copy(chinaDomains = enabled) }
+
+    fun setChinaIp(enabled: Boolean) = updateRouting { it.copy(chinaIp = enabled) }
+
+    fun buildConfig(): Pair<String, String>? {
+        val snapshot = mutableSnapshot.value
+        val profile = snapshot.selectedProfile ?: return null
+        return ConfigBuilder.build(profile, snapshot.routing, snapshot.settings) to profile.name
+    }
+
+    private fun updateSettings(transform: (AppSettings) -> AppSettings) {
+        mutableSnapshot.update { current ->
+            val settings = transform(current.settings)
+            repository.saveSettings(settings)
+            current.copy(settings = settings)
+        }
+    }
+
+    private fun updateRouting(transform: (RoutingSettings) -> RoutingSettings) {
+        mutableSnapshot.update { current ->
+            val routing = transform(current.routing)
+            repository.saveRouting(routing)
+            current.copy(routing = routing)
+        }
+    }
+}

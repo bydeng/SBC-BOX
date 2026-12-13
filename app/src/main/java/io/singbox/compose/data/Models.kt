@@ -1,0 +1,110 @@
+package io.singbox.compose.data
+
+import org.json.JSONObject
+
+enum class ProxyType(val label: String) {
+    VLESS("VLESS"),
+    VMESS("VMess"),
+    TROJAN("Trojan"),
+    SHADOWSOCKS("Shadowsocks"),
+    SOCKS("SOCKS"),
+    HTTP("HTTP"),
+    HYSTERIA2("Hysteria2"),
+    TUIC("TUIC"),
+    WIREGUARD("WireGuard"),
+    CUSTOM("自定义"),
+}
+
+data class ProxyProfile(
+    val id: String,
+    val name: String,
+    val type: ProxyType,
+    val host: String,
+    val port: Int,
+    val outbound: String,
+    val sourceUri: String? = null,
+    val latencyMs: Int? = null,
+    val addedAt: Long = System.currentTimeMillis(),
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id)
+        .put("name", name)
+        .put("type", type.name)
+        .put("host", host)
+        .put("port", port)
+        .put("outbound", outbound)
+        .put("sourceUri", sourceUri)
+        .put("latencyMs", latencyMs)
+        .put("addedAt", addedAt)
+
+    companion object {
+        fun fromJson(value: JSONObject): ProxyProfile = ProxyProfile(
+            id = value.getString("id"),
+            name = value.optString("name", "未命名节点"),
+            type = runCatching {
+                ProxyType.valueOf(value.optString("type", ProxyType.CUSTOM.name))
+            }.getOrDefault(ProxyType.CUSTOM),
+            host = value.optString("host"),
+            port = value.optInt("port"),
+            outbound = value.getString("outbound"),
+            sourceUri = value.optString("sourceUri").takeIf { it.isNotBlank() },
+            latencyMs = value.optInt("latencyMs", 0).takeIf { it > 0 },
+            addedAt = value.optLong("addedAt", System.currentTimeMillis()),
+        )
+    }
+}
+
+enum class ThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK,
+}
+
+enum class RoutingMode {
+    RULES,
+    GLOBAL,
+    DIRECT,
+}
+
+enum class AppProxyMode {
+    ALL,
+    INCLUDE,
+    EXCLUDE,
+}
+
+data class AppSettings(
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val notificationsEnabled: Boolean = true,
+    val lanBypass: Boolean = false,
+    val appProxyMode: AppProxyMode = AppProxyMode.ALL,
+    val appPackages: Set<String> = emptySet(),
+    val blockedWifiSsids: Set<String> = emptySet(),
+)
+
+data class RoutingSettings(
+    val mode: RoutingMode = RoutingMode.RULES,
+    val blockQuic: Boolean = true,
+    val blockAds: Boolean = true,
+    val googlePlay: Boolean = true,
+    val chinaDomains: Boolean = true,
+    val chinaIp: Boolean = true,
+)
+
+data class UiSnapshot(
+    val profiles: List<ProxyProfile> = emptyList(),
+    val selectedProfileId: String? = null,
+    val settings: AppSettings = AppSettings(),
+    val routing: RoutingSettings = RoutingSettings(),
+) {
+    val selectedProfile: ProxyProfile?
+        get() = profiles.firstOrNull { it.id == selectedProfileId } ?: profiles.firstOrNull()
+}
+
+data class TrafficSnapshot(
+    val uplink: Long = 0,
+    val downlink: Long = 0,
+    val uplinkTotal: Long = 0,
+    val downlinkTotal: Long = 0,
+    val connectionsIn: Int = 0,
+    val connectionsOut: Int = 0,
+)

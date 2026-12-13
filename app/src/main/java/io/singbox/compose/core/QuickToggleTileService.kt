@@ -1,0 +1,134 @@
+package io.singbox.compose.core
+
+import android.app.PendingIntent
+import android.content.Intent
+import android.graphics.drawable.Icon
+import android.net.VpnService
+import android.os.Build
+import android.service.quicksettings.Tile
+import android.service.quicksettings.TileService
+import io.singbox.compose.MainActivity
+import io.singbox.compose.R
+import io.singbox.compose.data.AppRepository
+import io.singbox.compose.data.ConfigBuilder
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+class QuickToggleTileService : TileService() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var observeJob: Job? = null
+
+    override fun onStartListening() {
+        super.onStartListening()
+        observeJob?.cancel()
+        observeJob = scope.launch {
+            ConnectionStateBus.state.collectLatest { updateTile(it) }
+        }
+    }
+
+    override fun onStopListening() {
+        observeJob?.cancel()
+        super.onStopListening()
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    override fun onClick() {
+        when (ConnectionStateBus.state.value.status) {
+            VpnStatus.CONNECTED, VpnStatus.CONNECTING -> ServiceController.stop(this)
+            else -> startFromSavedProfile()
+        }
+    }
+
+    private fun startFromSavedProfile() {
+        val snapshot = AppRepository(this).load()
+        val profile = snapshot.selectedProfile
+        if (profile == null) {
+            openApp()
+            return
+        }
+        val config = ConfigBuilder.build(profile, snapshot.routing, snapshot.settings)
+        if (VpnService.prepare(this) == null) {
+            ServiceController.start(this, config, profile.name)
+        } else {
+            val intent = Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra(ServiceController.EXTRA_CONFIG, config)
+                .putExtra(ServiceController.EXTRA_NODE_NAME, profile.name)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startActivityAndCollapse(
+                    PendingIntent.getActivity(
+                        this,
+                        31,
+                        intent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    ),
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                startActivityAndCollapse(intent)
+            }
+        }
+    }
+
+    private fun openApp() {
+        val intent = ServiceController.openAppIntent(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startActivityAndCollapse(
+                PendingIntent.getActivity(
+                    this,
+                    32,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            startActivityAndCollapse(intent)
+        }
+    }
+
+    private fun updateTile(state: VpnConnectionState) {
+        val tile = qsTile ?: return
+        when (state.status) {
+            VpnStatus.CONNECTED -> {
+                tile.state = Tile.STATE_ACTIVE
+                tile.label = "SingBox"
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    tile.subtitle = state.nodeName.ifBlank { "已连接" }
+                }
+            }
+            VpnStatus.CONNECTING -> {
+                tile.state = Tile.STATE_INACTIVE
+                tile.label = "SingBox"
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    tile.subtitle = "正在连接"
+                }
+            }
+            VpnStatus.ERROR -> {
+                tile.state = Tile.STATE_INACTIVE
+                tile.label = "SingBox"
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    tile.subtitle = "连接失败"
+                }
+            }
+            VpnStatus.DISCONNECTED -> {
+                tile.state = Tile.STATE_INACTIVE
+                tile.label = "SingBox"
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    tile.subtitle = "点击连接"
+                }
+            }
+        }
+        tile.icon = Icon.createWithResource(this, R.drawable.ic_notification)
+        tile.updateTile()
+    }
+}

@@ -1,0 +1,235 @@
+package io.singbox.compose.ui
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountTree
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import io.singbox.compose.core.ServiceController
+import io.singbox.compose.core.VpnConnectionState
+import io.singbox.compose.core.VpnStatus
+import io.singbox.compose.data.AppProxyMode
+import io.singbox.compose.data.ProxyProfile
+import io.singbox.compose.data.RoutingMode
+import io.singbox.compose.data.ThemeMode
+import io.singbox.compose.data.UiSnapshot
+import kotlinx.coroutines.launch
+
+private enum class AppTab(
+    val label: String,
+    val icon: ImageVector,
+) {
+    HOME("首页", Icons.Rounded.Home),
+    NODES("节点", Icons.Rounded.Hub),
+    ROUTING("分流", Icons.Rounded.AccountTree),
+    SETTINGS("设置", Icons.Rounded.Tune),
+}
+
+@Composable
+fun SingBoxApp(
+    snapshot: UiSnapshot,
+    connection: VpnConnectionState,
+    onToggleConnection: () -> Unit,
+    onSelectProfile: (String) -> Unit,
+    onDeleteProfile: (String) -> Unit,
+    onLatency: (String, Int?) -> Unit,
+    onImport: (List<ProxyProfile>) -> Unit,
+    onTheme: (ThemeMode) -> Unit,
+    onRoutingMode: (RoutingMode) -> Unit,
+    onBlockQuic: (Boolean) -> Unit,
+    onBlockAds: (Boolean) -> Unit,
+    onGooglePlay: (Boolean) -> Unit,
+    onChinaDomains: (Boolean) -> Unit,
+    onChinaIp: (Boolean) -> Unit,
+    onAppProxy: (AppProxyMode, Set<String>) -> Unit,
+    onBlockedWifi: (Set<String>) -> Unit,
+    onRequestWifiPermission: () -> Unit,
+) {
+    var tab by remember { mutableStateOf(AppTab.HOME) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val semantic = AppSemanticColors
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(
+                        semantic.sage.copy(alpha = 0.10f),
+                        Color.Transparent,
+                    ),
+                    radius = 1100f,
+                ),
+            )
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            snackbarHost = { SnackbarHost(snackbar) },
+            bottomBar = {
+                BottomBar(
+                    selected = tab,
+                    onSelect = { tab = it },
+                )
+            },
+        ) { padding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = padding.calculateBottomPadding())
+                    .statusBarsPadding(),
+            ) {
+                when (tab) {
+                    AppTab.HOME -> HomeScreen(
+                        snapshot = snapshot,
+                        connection = connection,
+                        onToggleConnection = {
+                            if (connection.status == VpnStatus.CONNECTED ||
+                                connection.status == VpnStatus.CONNECTING
+                            ) {
+                                ServiceController.stop(androidx.compose.ui.platform.LocalContext.current)
+                            } else if (snapshot.selectedProfile == null) {
+                                scope.launch {
+                                    snackbar.showSnackbar("请先导入并选择一个节点")
+                                }
+                                tab = AppTab.NODES
+                            } else {
+                                onToggleConnection()
+                            }
+                        },
+                        onOpenNodes = { tab = AppTab.NODES },
+                        onOpenRouting = { tab = AppTab.ROUTING },
+                    )
+                    AppTab.NODES -> NodesScreen(
+                        snapshot = snapshot,
+                        onSelect = onSelectProfile,
+                        onDelete = onDeleteProfile,
+                        onLatency = onLatency,
+                        onImport = onImport,
+                    )
+                    AppTab.ROUTING -> RoutingScreen(
+                        snapshot = snapshot,
+                        onMode = onRoutingMode,
+                        onBlockQuic = onBlockQuic,
+                        onBlockAds = onBlockAds,
+                        onGooglePlay = onGooglePlay,
+                        onChinaDomains = onChinaDomains,
+                        onChinaIp = onChinaIp,
+                    )
+                    AppTab.SETTINGS -> SettingsScreen(
+                        snapshot = snapshot,
+                        onTheme = onTheme,
+                        onAppProxy = onAppProxy,
+                        onBlockedWifi = onBlockedWifi,
+                        onOpenNodes = { tab = AppTab.NODES },
+                        onRequestWifiPermission = onRequestWifiPermission,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomBar(
+    selected: AppTab,
+    onSelect: (AppTab) -> Unit,
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding(),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shadowElevation = 12.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+        ) {
+            AppTab.entries.forEach { tab ->
+                val active = tab == selected
+                val container by animateColorAsState(
+                    if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                    label = "bottom nav selection",
+                )
+                Column(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onSelect(tab) }
+                        .padding(horizontal = 16.dp, vertical = 7.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(container),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            tab.icon,
+                            contentDescription = tab.label,
+                            tint = if (active) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                AppSemanticColors.subtle
+                            },
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Spacer(Modifier.size(2.dp))
+                    Text(
+                        tab.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (active) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            AppSemanticColors.subtle
+                        },
+                    )
+                }
+            }
+        }
+    }
+}

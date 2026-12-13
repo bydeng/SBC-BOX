@@ -1,0 +1,31 @@
+package io.singbox.compose.core
+
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.ContextCompat
+import io.singbox.compose.MainActivity
+
+object ServiceController {
+    const val ACTION_START = "io.singbox.compose.action.START"
+    const val ACTION_STOP = "io.singbox.compose.action.STOP"
+    const val EXTRA_CONFIG = "config"
+    const val EXTRA_NODE_NAME = "node_name"
+
+    fun start(context: Context, config: String, nodeName: String) {
+        val intent = Intent(context, SingBoxVpnService::class.java)
+            .setAction(ACTION_START)
+            .putExtra(EXTRA_CONFIG, config)
+            .putExtra(EXTRA_NODE_NAME, nodeName)
+        ContextCompat.startForegroundService(context, intent)
+    }
+
+    fun stop(context: Context) {
+        val intent = Intent(context, SingBoxVpnService::class.java)
+            .setAction(ACTION_STOP)
+        context.startService(intent)
+    }
+
+    fun openAppIntent(context: Context): Intent =
+        Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+}

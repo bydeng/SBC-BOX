@@ -1,0 +1,115 @@
+package io.singbox.compose.data
+
+import android.content.Context
+import org.json.JSONArray
+
+class AppRepository(context: Context) {
+    private val preferences =
+        context.getSharedPreferences("singbox_compose", Context.MODE_PRIVATE)
+
+    fun load(): UiSnapshot {
+        val profiles = runCatching {
+            val array = JSONArray(preferences.getString(KEY_PROFILES, "[]"))
+            buildList {
+                for (index in 0 until array.length()) {
+                    add(ProxyProfile.fromJson(array.getJSONObject(index)))
+                }
+            }
+        }.getOrDefault(emptyList())
+
+        val settings = AppSettings(
+            themeMode = enumValue(
+                preferences.getString(KEY_THEME, ThemeMode.SYSTEM.name),
+                ThemeMode.SYSTEM,
+            ),
+            notificationsEnabled = preferences.getBoolean(KEY_NOTIFICATIONS, true),
+            lanBypass = preferences.getBoolean(KEY_LAN_BYPASS, false),
+            appProxyMode = enumValue(
+                preferences.getString(KEY_APP_PROXY_MODE, AppProxyMode.ALL.name),
+                AppProxyMode.ALL,
+            ),
+            appPackages = readStringSet(KEY_APP_PACKAGES),
+            blockedWifiSsids = readStringSet(KEY_BLOCKED_WIFI),
+        )
+        val routing = RoutingSettings(
+            mode = enumValue(
+                preferences.getString(KEY_ROUTING_MODE, RoutingMode.RULES.name),
+                RoutingMode.RULES,
+            ),
+            blockQuic = preferences.getBoolean(KEY_BLOCK_QUIC, true),
+            blockAds = preferences.getBoolean(KEY_BLOCK_ADS, true),
+            googlePlay = preferences.getBoolean(KEY_GOOGLE_PLAY, true),
+            chinaDomains = preferences.getBoolean(KEY_CHINA_DOMAINS, true),
+            chinaIp = preferences.getBoolean(KEY_CHINA_IP, true),
+        )
+        val savedSelection = preferences.getString(KEY_SELECTED_PROFILE, null)
+        val selection = savedSelection?.takeIf { id -> profiles.any { it.id == id } }
+            ?: profiles.firstOrNull()?.id
+
+        if (savedSelection != selection) {
+            preferences.edit().putString(KEY_SELECTED_PROFILE, selection).apply()
+        }
+        return UiSnapshot(profiles, selection, settings, routing)
+    }
+
+    fun saveProfiles(profiles: List<ProxyProfile>) {
+        val array = JSONArray()
+        profiles.forEach { array.put(it.toJson()) }
+        preferences.edit().putString(KEY_PROFILES, array.toString()).apply()
+    }
+
+    fun saveSelected(id: String?) {
+        preferences.edit().putString(KEY_SELECTED_PROFILE, id).apply()
+    }
+
+    fun saveSettings(settings: AppSettings) {
+        preferences.edit()
+            .putString(KEY_THEME, settings.themeMode.name)
+            .putBoolean(KEY_NOTIFICATIONS, settings.notificationsEnabled)
+            .putBoolean(KEY_LAN_BYPASS, settings.lanBypass)
+            .putString(KEY_APP_PROXY_MODE, settings.appProxyMode.name)
+            .putString(KEY_APP_PACKAGES, JSONArray(settings.appPackages.toList()).toString())
+            .putString(KEY_BLOCKED_WIFI, JSONArray(settings.blockedWifiSsids.toList()).toString())
+            .apply()
+    }
+
+    fun saveRouting(routing: RoutingSettings) {
+        preferences.edit()
+            .putString(KEY_ROUTING_MODE, routing.mode.name)
+            .putBoolean(KEY_BLOCK_QUIC, routing.blockQuic)
+            .putBoolean(KEY_BLOCK_ADS, routing.blockAds)
+            .putBoolean(KEY_GOOGLE_PLAY, routing.googlePlay)
+            .putBoolean(KEY_CHINA_DOMAINS, routing.chinaDomains)
+            .putBoolean(KEY_CHINA_IP, routing.chinaIp)
+            .apply()
+    }
+
+    private inline fun <reified T : Enum<T>> enumValue(name: String?, fallback: T): T =
+        runCatching { enumValueOf<T>(name ?: "") }.getOrDefault(fallback)
+
+    private fun readStringSet(key: String): Set<String> = runCatching {
+        val array = JSONArray(preferences.getString(key, "[]"))
+        buildSet {
+            for (index in 0 until array.length()) {
+                add(array.getString(index))
+            }
+        }
+    }.getOrDefault(emptySet())
+
+    private companion object {
+        const val KEY_PROFILES = "profiles"
+        const val KEY_SELECTED_PROFILE = "selected_profile"
+        const val KEY_THEME = "theme"
+        const val KEY_NOTIFICATIONS = "notifications"
+        const val KEY_LAN_BYPASS = "lan_bypass"
+        const val KEY_APP_PROXY_MODE = "app_proxy_mode"
+        const val KEY_APP_PACKAGES = "app_packages"
+        const val KEY_BLOCKED_WIFI = "blocked_wifi"
+        const val KEY_ROUTING_MODE = "routing_mode"
+        const val KEY_BLOCK_QUIC = "block_quic"
+        const val KEY_BLOCK_ADS = "block_ads"
+        const val KEY_GOOGLE_PLAY = "google_play"
+        const val KEY_CHINA_DOMAINS = "china_domains"
+        const val KEY_CHINA_IP = "china_ip"
+    }
+}

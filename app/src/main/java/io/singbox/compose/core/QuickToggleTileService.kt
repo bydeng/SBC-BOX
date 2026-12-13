@@ -57,7 +57,13 @@ class QuickToggleTileService : TileService() {
             openApp()
             return
         }
-        val config = ConfigBuilder.build(profile, snapshot.routing, snapshot.settings)
+        val config = ConfigBuilder.build(
+            profile,
+            snapshot.routing,
+            snapshot.settings,
+            snapshot.profiles,
+            snapshot.customRules,
+        )
         if (VpnService.prepare(this) == null) {
             ServiceController.start(this, config, profile.name)
         } else {

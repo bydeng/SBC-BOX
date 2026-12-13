@@ -1,0 +1,86 @@
+package io.singbox.compose.data
+
+import android.content.Context
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URI
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+object RuleDownloader {
+    private const val MAX_RULE_SIZE = 32 * 1024 * 1024
+
+    suspend fun download(
+        context: Context,
+        name: String,
+        sourceUrl: String,
+        targetProfileId: String?,
+    ): CustomRouteRule = withContext(Dispatchers.IO) {
+        val uri = URI(sourceUrl.trim())
+        require(uri.scheme == "http" || uri.scheme == "https") {
+            "规则 URL 必须以 http:// 或 https:// 开头"
+        }
+        val bytes = fetch(uri.toURL().openConnection() as HttpURLConnection)
+        val format = detectFormat(bytes)
+        val id = UUID.randomUUID().toString()
+        val folder = File(context.filesDir, "rules/custom").apply { mkdirs() }
+        val extension = if (format == RuleSetFormat.BINARY) "srs" else "json"
+        val file = File(folder, "$id.$extension")
+        runCatching { file.writeBytes(bytes) }
+            .onFailure {
+                file.delete()
+                throw it
+            }
+        CustomRouteRule(
+            id = id,
+            name = name.trim().ifBlank { "自定义规则" },
+            sourceUrl = sourceUrl.trim(),
+            localPath = file.absolutePath,
+            format = format,
+            targetProfileId = targetProfileId,
+        )
+    }
+
+    private fun fetch(connection: HttpURLConnection): ByteArray {
+        connection.connectTimeout = 12_000
+        connection.readTimeout = 25_000
+        connection.instanceFollowRedirects = true
+        connection.setRequestProperty("User-Agent", "SBC-BOX/0.1")
+        connection.setRequestProperty("Accept", "*/*")
+        try {
+            val code = connection.responseCode
+            require(code in 200..299) { "规则下载失败：HTTP $code" }
+            require(connection.contentLengthLong <= MAX_RULE_SIZE) { "规则文件超过 32 MB" }
+            return connection.inputStream.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                    require(output.size() <= MAX_RULE_SIZE) { "规则文件超过 32 MB" }
+                }
+                output.toByteArray()
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun detectFormat(bytes: ByteArray): RuleSetFormat {
+        require(bytes.size >= 3) { "规则文件为空或格式无效" }
+        if (bytes[0] == 'S'.code.toByte() &&
+            bytes[1] == 'R'.code.toByte() &&
+            bytes[2] == 'S'.code.toByte()
+        ) {
+            return RuleSetFormat.BINARY
+        }
+        val text = bytes.toString(Charsets.UTF_8).trimStart()
+        require(text.startsWith("{")) { "仅支持 sing-box .srs 或 source JSON 规则集" }
+        val root = JSONObject(text)
+        require(root.has("rules")) { "JSON 规则集中缺少 rules 字段" }
+        return RuleSetFormat.SOURCE
+    }
+}

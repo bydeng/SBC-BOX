@@ -8,6 +8,8 @@ object ConfigBuilder {
         profile: ProxyProfile,
         routing: RoutingSettings,
         appSettings: AppSettings = AppSettings(),
+        profiles: List<ProxyProfile> = listOf(profile),
+        customRules: List<CustomRouteRule> = emptyList(),
     ): String {
         val proxy = JSONObject(profile.outbound).put("tag", "proxy")
         val outbounds = JSONArray()
@@ -49,6 +51,35 @@ object ConfigBuilder {
             )
         }
         if (routing.mode == RoutingMode.RULES) {
+            val customOutboundTags = mutableMapOf<String, String>()
+            customRules.filter { it.enabled }.forEach { customRule ->
+                val target = RouteTargetResolver.resolve(customRule, profiles, profile) ?: profile
+                val outboundTag = if (target.id == profile.id) {
+                    "proxy"
+                } else {
+                    customOutboundTags.getOrPut(target.id) {
+                        val tag = "node-${target.id.replace("-", "")}"
+                        outbounds.put(JSONObject(target.outbound).put("tag", tag))
+                        tag
+                    }
+                }
+                val ruleSetTag = "custom-${customRule.id.replace("-", "")}"
+                rules.put(
+                    JSONObject()
+                        .put("rule_set", ruleSetTag)
+                        .put("outbound", outboundTag),
+                )
+                ruleSets.put(
+                    JSONObject()
+                        .put("type", "local")
+                        .put("tag", ruleSetTag)
+                        .put(
+                            "format",
+                            if (customRule.format == RuleSetFormat.BINARY) "binary" else "source",
+                        )
+                        .put("path", customRule.localPath),
+                )
+            }
             if (routing.blockQuic) {
                 rules.put(
                     JSONObject()

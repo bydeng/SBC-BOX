@@ -5,12 +5,14 @@ import androidx.lifecycle.AndroidViewModel
 import io.singbox.compose.data.AppRepository
 import io.singbox.compose.data.AppSettings
 import io.singbox.compose.data.ConfigBuilder
+import io.singbox.compose.data.CustomRouteRule
 import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.RoutingSettings
 import io.singbox.compose.data.UiSnapshot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.io.File
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = AppRepository(application)
@@ -105,10 +107,44 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setChinaIp(enabled: Boolean) = updateRouting { it.copy(chinaIp = enabled) }
 
+    fun addCustomRule(rule: CustomRouteRule) {
+        mutableSnapshot.update { current ->
+            val rules = current.customRules + rule
+            repository.saveCustomRules(rules)
+            current.copy(customRules = rules)
+        }
+    }
+
+    fun deleteCustomRule(id: String) {
+        mutableSnapshot.update { current ->
+            val removed = current.customRules.firstOrNull { it.id == id }
+            val rules = current.customRules.filterNot { it.id == id }
+            removed?.localPath?.let { runCatching { File(it).delete() } }
+            repository.saveCustomRules(rules)
+            current.copy(customRules = rules)
+        }
+    }
+
+    fun setCustomRuleEnabled(id: String, enabled: Boolean) {
+        mutableSnapshot.update { current ->
+            val rules = current.customRules.map {
+                if (it.id == id) it.copy(enabled = enabled) else it
+            }
+            repository.saveCustomRules(rules)
+            current.copy(customRules = rules)
+        }
+    }
+
     fun buildConfig(): Pair<String, String>? {
         val snapshot = mutableSnapshot.value
         val profile = snapshot.selectedProfile ?: return null
-        return ConfigBuilder.build(profile, snapshot.routing, snapshot.settings) to profile.name
+        return ConfigBuilder.build(
+            profile,
+            snapshot.routing,
+            snapshot.settings,
+            snapshot.profiles,
+            snapshot.customRules,
+        ) to profile.name
     }
 
     private fun updateSettings(transform: (AppSettings) -> AppSettings) {

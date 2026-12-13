@@ -43,6 +43,14 @@ class AppRepository(context: Context) {
             chinaDomains = preferences.getBoolean(KEY_CHINA_DOMAINS, true),
             chinaIp = preferences.getBoolean(KEY_CHINA_IP, true),
         )
+        val customRules = runCatching {
+            val array = JSONArray(preferences.getString(KEY_CUSTOM_RULES, "[]"))
+            buildList {
+                for (index in 0 until array.length()) {
+                    add(CustomRouteRule.fromJson(array.getJSONObject(index)))
+                }
+            }
+        }.getOrDefault(emptyList())
         val savedSelection = preferences.getString(KEY_SELECTED_PROFILE, null)
         val selection = savedSelection?.takeIf { id -> profiles.any { it.id == id } }
             ?: profiles.firstOrNull()?.id
@@ -50,7 +58,7 @@ class AppRepository(context: Context) {
         if (savedSelection != selection) {
             preferences.edit().putString(KEY_SELECTED_PROFILE, selection).apply()
         }
-        return UiSnapshot(profiles, selection, settings, routing)
+        return UiSnapshot(profiles, selection, settings, routing, customRules)
     }
 
     fun saveProfiles(profiles: List<ProxyProfile>) {
@@ -86,6 +94,12 @@ class AppRepository(context: Context) {
             .apply()
     }
 
+    fun saveCustomRules(rules: List<CustomRouteRule>) {
+        val array = JSONArray()
+        rules.forEach { array.put(it.toJson()) }
+        preferences.edit().putString(KEY_CUSTOM_RULES, array.toString()).apply()
+    }
+
     private inline fun <reified T : Enum<T>> enumValue(name: String?, fallback: T): T =
         runCatching { enumValueOf<T>(name ?: "") }.getOrDefault(fallback)
 
@@ -114,5 +128,6 @@ class AppRepository(context: Context) {
         const val KEY_GOOGLE_PLAY = "google_play"
         const val KEY_CHINA_DOMAINS = "china_domains"
         const val KEY_CHINA_IP = "china_ip"
+        const val KEY_CUSTOM_RULES = "custom_rules"
     }
 }

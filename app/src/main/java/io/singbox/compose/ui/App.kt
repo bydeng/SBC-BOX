@@ -47,6 +47,7 @@ import io.singbox.compose.core.ServiceController
 import io.singbox.compose.core.VpnConnectionState
 import io.singbox.compose.core.VpnStatus
 import io.singbox.compose.data.AppProxyMode
+import io.singbox.compose.data.CustomRouteRule
 import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.RoutingMode
 import io.singbox.compose.data.ThemeMode
@@ -80,6 +81,9 @@ fun SingBoxApp(
     onGooglePlay: (Boolean) -> Unit,
     onChinaDomains: (Boolean) -> Unit,
     onChinaIp: (Boolean) -> Unit,
+    onAddCustomRule: (CustomRouteRule) -> Unit,
+    onDeleteCustomRule: (String) -> Unit,
+    onToggleCustomRule: (String, Boolean) -> Unit,
     onAppProxy: (AppProxyMode, Set<String>) -> Unit,
     onBlockedWifi: (Set<String>) -> Unit,
     onRequestWifiPermission: () -> Unit,
@@ -158,6 +162,9 @@ fun SingBoxApp(
                         onGooglePlay = onGooglePlay,
                         onChinaDomains = onChinaDomains,
                         onChinaIp = onChinaIp,
+                        onAddCustomRule = onAddCustomRule,
+                        onDeleteCustomRule = onDeleteCustomRule,
+                        onToggleCustomRule = onToggleCustomRule,
                     )
                     AppTab.SETTINGS -> SettingsScreen(
                         snapshot = snapshot,

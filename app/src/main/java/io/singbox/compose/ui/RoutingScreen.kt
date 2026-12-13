@@ -10,38 +10,58 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountTree
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.singbox.compose.data.CustomRouteRule
+import io.singbox.compose.data.RouteTargetResolver
+import io.singbox.compose.data.RuleDownloader
 import io.singbox.compose.data.RoutingMode
 import io.singbox.compose.data.RoutingSettings
 import io.singbox.compose.data.UiSnapshot
+import java.net.URI
+import kotlinx.coroutines.launch
 
 @Composable
 fun RoutingScreen(
@@ -53,9 +73,13 @@ fun RoutingScreen(
     onGooglePlay: (Boolean) -> Unit,
     onChinaDomains: (Boolean) -> Unit,
     onChinaIp: (Boolean) -> Unit,
+    onAddCustomRule: (CustomRouteRule) -> Unit,
+    onDeleteCustomRule: (String) -> Unit,
+    onToggleCustomRule: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val routing = snapshot.routing
+    var showAddRule by remember { mutableStateOf(false) }
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
@@ -147,8 +171,297 @@ fun RoutingScreen(
             style = MaterialTheme.typography.bodyMedium,
             color = AppSemanticColors.subtle,
         )
+        Spacer(Modifier.height(18.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionHeading("自定义规则", AppSemanticColors.sage)
+            FilledTonalButton(onClick = { showAddRule = true }) {
+                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(" 添加规则")
+            }
+        }
+        Spacer(Modifier.height(9.dp))
+        if (snapshot.customRules.isEmpty()) {
+            SectionCard {
+                Text(
+                    "输入 sing-box .srs 或 source JSON 的 URL，下载后可将匹配流量交给指定节点或自动匹配地区节点。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AppSemanticColors.muted,
+                )
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                snapshot.customRules.forEach { rule ->
+                    CustomRuleCard(
+                        rule = rule,
+                        target = RouteTargetResolver.targetLabel(
+                            rule,
+                            snapshot.profiles,
+                            snapshot.selectedProfile,
+                        ),
+                        enabled = routing.mode == RoutingMode.RULES,
+                        onToggle = { onToggleCustomRule(rule.id, it) },
+                        onDelete = { onDeleteCustomRule(rule.id) },
+                    )
+                }
+            }
+        }
+        if (routing.mode != RoutingMode.RULES) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "自定义规则仅在“规则分流”模式下生效。",
+                modifier = Modifier.padding(horizontal = 5.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppSemanticColors.sand,
+            )
+        }
+    }
+
+    if (showAddRule) {
+        AddCustomRuleDialog(
+            snapshot = snapshot,
+            onDismiss = { showAddRule = false },
+            onAdded = {
+                onAddCustomRule(it)
+                showAddRule = false
+            },
+        )
     }
 }
+
+@Composable
+private fun CustomRuleCard(
+    rule: CustomRouteRule,
+    target: String,
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit,
+    onDelete: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.55f),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(AppSemanticColors.sageSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.Public,
+                    contentDescription = null,
+                    tint = AppSemanticColors.sage,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f).padding(start = 11.dp),
+            ) {
+                Text(
+                    rule.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "${if (rule.format == io.singbox.compose.data.RuleSetFormat.BINARY) "SRS" else "JSON"} · $target",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AppSemanticColors.muted,
+                    maxLines = 1,
+                )
+                Text(
+                    sourceHost(rule.sourceUrl),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AppSemanticColors.subtle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            MorandiSwitch(
+                checked = rule.enabled,
+                onCheckedChange = onToggle,
+                enabled = enabled,
+            )
+            IconButton(onClick = onDelete) {
+                Icon(
+                    Icons.Rounded.DeleteOutline,
+                    contentDescription = "删除规则",
+                    tint = AppSemanticColors.rose,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddCustomRuleDialog(
+    snapshot: UiSnapshot,
+    onDismiss: () -> Unit,
+    onAdded: (CustomRouteRule) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var name by remember { mutableStateOf("") }
+    var url by remember { mutableStateOf("") }
+    var selectedNodeId by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    UnifiedDialog(
+        title = "添加自定义规则",
+        onDismissRequest = onDismiss,
+        confirmText = if (loading) "下载中" else "下载并添加",
+        confirmEnabled = url.trim().startsWith("https://") && !loading,
+        onConfirm = {
+            scope.launch {
+                loading = true
+                error = null
+                runCatching {
+                    RuleDownloader.download(
+                        context = context,
+                        name = name,
+                        sourceUrl = url,
+                        targetProfileId = selectedNodeId,
+                    )
+                }.onSuccess(onAdded)
+                    .onFailure { error = it.message ?: "规则下载失败" }
+                loading = false
+            }
+        },
+    ) {
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("规则名称，例如 Netflix-US") },
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+        )
+        Spacer(Modifier.height(9.dp))
+        OutlinedTextField(
+            value = url,
+            onValueChange = { url = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("https://…/rule.srs") },
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+        )
+        Spacer(Modifier.height(11.dp))
+        Text(
+            "目标节点",
+            style = MaterialTheme.typography.labelLarge,
+            color = AppSemanticColors.muted,
+        )
+        Spacer(Modifier.height(6.dp))
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 240.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+        ) {
+            LazyColumn {
+                item(key = "automatic") {
+                    TargetNodeRow(
+                        title = "自动匹配",
+                        subtitle = "按规则名称和 URL 识别地区",
+                        selected = selectedNodeId == null,
+                        onClick = { selectedNodeId = null },
+                    )
+                }
+                items(snapshot.profiles, key = { it.id }) { profile ->
+                    TargetNodeRow(
+                        title = profile.name,
+                        subtitle = "${profile.type.label} · ${profile.host}",
+                        selected = selectedNodeId == profile.id,
+                        onClick = { selectedNodeId = profile.id },
+                    )
+                }
+            }
+        }
+        Text(
+            "自动匹配会从规则名称和 URL 中识别 HK、US、JP、TW、SG 等地区，并选择对应节点；无法识别时使用主节点。",
+            modifier = Modifier.padding(top = 7.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = AppSemanticColors.subtle,
+        )
+        error?.let {
+            Text(
+                it,
+                modifier = Modifier.padding(top = 9.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppSemanticColors.rose,
+            )
+        }
+        if (loading) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                Text(
+                    " 正在下载并校验规则",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AppSemanticColors.muted,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TargetNodeRow(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(
+            selected = selected,
+            onClick = onClick,
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 4.dp),
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppSemanticColors.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+private fun sourceHost(sourceUrl: String): String = runCatching {
+    URI(sourceUrl).host ?: sourceUrl
+}.getOrDefault(sourceUrl)
 
 @Composable
 private fun RoutingModeCard(mode: RoutingMode, onMode: (RoutingMode) -> Unit) {

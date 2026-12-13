@@ -91,11 +91,53 @@ data class RoutingSettings(
     val chinaIp: Boolean = true,
 )
 
+enum class RuleSetFormat {
+    BINARY,
+    SOURCE,
+}
+
+data class CustomRouteRule(
+    val id: String,
+    val name: String,
+    val sourceUrl: String,
+    val localPath: String,
+    val format: RuleSetFormat,
+    val targetProfileId: String? = null,
+    val enabled: Boolean = true,
+    val addedAt: Long = System.currentTimeMillis(),
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id)
+        .put("name", name)
+        .put("sourceUrl", sourceUrl)
+        .put("localPath", localPath)
+        .put("format", format.name)
+        .put("targetProfileId", targetProfileId)
+        .put("enabled", enabled)
+        .put("addedAt", addedAt)
+
+    companion object {
+        fun fromJson(value: JSONObject): CustomRouteRule = CustomRouteRule(
+            id = value.getString("id"),
+            name = value.optString("name", "自定义规则"),
+            sourceUrl = value.optString("sourceUrl"),
+            localPath = value.optString("localPath"),
+            format = runCatching {
+                RuleSetFormat.valueOf(value.optString("format", RuleSetFormat.BINARY.name))
+            }.getOrDefault(RuleSetFormat.BINARY),
+            targetProfileId = value.optString("targetProfileId").takeIf { it.isNotBlank() },
+            enabled = value.optBoolean("enabled", true),
+            addedAt = value.optLong("addedAt", System.currentTimeMillis()),
+        )
+    }
+}
+
 data class UiSnapshot(
     val profiles: List<ProxyProfile> = emptyList(),
     val selectedProfileId: String? = null,
     val settings: AppSettings = AppSettings(),
     val routing: RoutingSettings = RoutingSettings(),
+    val customRules: List<CustomRouteRule> = emptyList(),
 ) {
     val selectedProfile: ProxyProfile?
         get() = profiles.firstOrNull { it.id == selectedProfileId } ?: profiles.firstOrNull()

@@ -162,6 +162,7 @@ fun SingBoxApp(
                         onOpenNodes = { tab = AppTab.NODES },
                         onOpenRouting = { tab = AppTab.ROUTING },
                         onSelectProfile = onSelectProfile,
+                        onFavorite = onFavorite,
                     )
                     AppTab.NODES -> NodesScreen(
                         snapshot = snapshot,

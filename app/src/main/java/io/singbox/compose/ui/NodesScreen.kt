@@ -326,7 +326,7 @@ fun NodesScreen(
 }
 
 @Composable
-private fun NodeCard(
+internal fun NodeCard(
     profile: ProxyProfile,
     selected: Boolean,
     onClick: () -> Unit,

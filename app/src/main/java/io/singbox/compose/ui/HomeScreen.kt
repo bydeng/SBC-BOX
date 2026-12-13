@@ -64,6 +64,7 @@ fun HomeScreen(
     onOpenNodes: () -> Unit,
     onOpenRouting: () -> Unit,
     onSelectProfile: (String) -> Unit,
+    onFavorite: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val selected = snapshot.selectedProfile
@@ -178,28 +179,18 @@ fun HomeScreen(
                 )
             }
         } else {
-            Surface(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 0.dp,
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
-                    favorites.forEachIndexed { index, profile ->
-                        FavoriteNodeRow(
-                            profile = profile,
-                            selected = profile.id == selected?.id,
-                            onClick = { onSelectProfile(profile.id) },
-                        )
-                        if (index != favorites.lastIndex) {
-                            Spacer(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(1.dp)
-                                    .background(AppSemanticColors.line.copy(alpha = 0.65f)),
-                            )
-                        }
-                    }
+                favorites.forEach { profile ->
+                    NodeCard(
+                        profile = profile,
+                        selected = profile.id == selected?.id,
+                        onClick = { onSelectProfile(profile.id) },
+                        onFavorite = { onFavorite(profile.id, !profile.favorite) },
+                        onMore = onOpenNodes,
+                    )
                 }
             }
         }
@@ -498,39 +489,6 @@ private fun HomeAction(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun FavoriteNodeRow(
-    profile: ProxyProfile,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            profile.listDisplayName(),
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (selected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            profile.latencyMs?.let { "$it ms" } ?: "—",
-            style = MaterialTheme.typography.labelSmall,
-            color = latencyColor(profile.latencyMs),
-        )
     }
 }
 

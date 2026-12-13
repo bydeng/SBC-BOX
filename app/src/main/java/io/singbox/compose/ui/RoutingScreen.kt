@@ -82,6 +82,7 @@ fun RoutingScreen(
 ) {
     val routing = snapshot.routing
     var showAddRule by remember { mutableStateOf(false) }
+    var editingRule by remember { mutableStateOf<CustomRouteRule?>(null) }
     var updatingRules by remember { mutableStateOf(false) }
     var updateMessage by remember { mutableStateOf("") }
     var updateSucceeded by remember { mutableStateOf(true) }
@@ -106,7 +107,7 @@ fun RoutingScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SectionHeading("NekoBox 默认规则", AppSemanticColors.blue)
+            SectionHeading("默认规则", AppSemanticColors.blue)
             StatusPill("默认全开", AppSemanticColors.sage)
         }
         Spacer(Modifier.height(9.dp))
@@ -173,7 +174,7 @@ fun RoutingScreen(
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            "局域网与本地域名规则在全局模式下也优先直连。其他 SagerNet 规则集随 APP 离线初始化，并每 7 天尝试更新。",
+            "局域网与本地域名规则在全局模式下也优先直连。默认规则集引用 MetaCubeX meta-rules-dat，随 APP 离线初始化，并每 7 天尝试更新。",
             modifier = Modifier.padding(horizontal = 5.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = AppSemanticColors.subtle,
@@ -265,6 +266,7 @@ fun RoutingScreen(
                             snapshot.selectedProfile,
                         ),
                         enabled = routing.mode == RoutingMode.RULES,
+                        onClick = { editingRule = rule },
                         onToggle = { onToggleCustomRule(rule.id, it) },
                         onDelete = { onDeleteCustomRule(rule.id) },
                     )
@@ -292,6 +294,18 @@ fun RoutingScreen(
             },
         )
     }
+
+    editingRule?.let { rule ->
+        EditCustomRuleTargetDialog(
+            snapshot = snapshot,
+            rule = rule,
+            onDismiss = { editingRule = null },
+            onSave = { updated ->
+                onUpdateCustomRules(listOf(updated))
+                editingRule = null
+            },
+        )
+    }
 }
 
 @Composable
@@ -299,11 +313,15 @@ private fun CustomRuleCard(
     rule: CustomRouteRule,
     target: String,
     enabled: Boolean,
+    onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onDelete: () -> Unit,
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.55f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.55f)
+            .clickable(onClick = onClick),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surface,
     ) {
@@ -360,6 +378,65 @@ private fun CustomRuleCard(
                     tint = AppSemanticColors.rose,
                     modifier = Modifier.size(19.dp),
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditCustomRuleTargetDialog(
+    snapshot: UiSnapshot,
+    rule: CustomRouteRule,
+    onDismiss: () -> Unit,
+    onSave: (CustomRouteRule) -> Unit,
+) {
+    var selectedNodeId by remember(rule.id, rule.targetProfileId) {
+        mutableStateOf(rule.targetProfileId)
+    }
+    UnifiedDialog(
+        title = "更换目标节点",
+        onDismissRequest = onDismiss,
+        confirmText = "保存",
+        onConfirm = {
+            onSave(rule.copy(targetProfileId = selectedNodeId))
+        },
+    ) {
+        Text(
+            rule.name,
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Text(
+            sourceHost(rule.sourceUrl),
+            modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = AppSemanticColors.subtle,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 310.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+        ) {
+            LazyColumn {
+                item(key = "automatic") {
+                    TargetNodeRow(
+                        title = "自动匹配",
+                        subtitle = "按规则名称和 URL 选择地区节点",
+                        selected = selectedNodeId == null,
+                        onClick = { selectedNodeId = null },
+                    )
+                }
+                items(snapshot.profiles, key = { it.id }) { profile ->
+                    TargetNodeRow(
+                        title = profile.name,
+                        subtitle = "${profile.type.label} · ${profile.host}",
+                        selected = selectedNodeId == profile.id,
+                        onClick = { selectedNodeId = profile.id },
+                    )
+                }
             }
         }
     }

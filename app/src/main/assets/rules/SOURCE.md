@@ -1,13 +1,13 @@
 # Rule set sources
 
-Downloaded from SagerNet on 2026-12-13:
+Downloaded from MetaCubeX meta-rules-dat on 2026-12-13:
 
 - `geosite-category-ads-all.srs`
-  `https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-category-ads-all.srs`
+  `https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/category-ads-all.srs`
 - `geosite-cn.srs`
-  `https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-cn.srs`
+  `https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/cn.srs`
 - `geoip-cn.srs`
-  `https://raw.githubusercontent.com/SagerNet/sing-geoip/rule-set/geoip-cn.srs`
+  `https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/cn.srs`
 
 The app uses these files as offline `initial_path` data. The official core can
 refresh each cached rule set from the same URL every seven days.

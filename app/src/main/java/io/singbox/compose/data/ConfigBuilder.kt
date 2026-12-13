@@ -110,7 +110,7 @@ object ConfigBuilder {
                 ruleSets.put(
                     remoteRuleSet(
                         tag = "ads",
-                        url = "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-category-ads-all.srs",
+                        url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/category-ads-all.srs",
                         initialFile = "geosite-category-ads-all.srs",
                     ),
                 )
@@ -127,7 +127,7 @@ object ConfigBuilder {
                 ruleSets.put(
                     remoteRuleSet(
                         tag = "cn-domain",
-                        url = "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-cn.srs",
+                        url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/cn.srs",
                         initialFile = "geosite-cn.srs",
                     ),
                 )
@@ -137,7 +137,7 @@ object ConfigBuilder {
                 ruleSets.put(
                     remoteRuleSet(
                         tag = "cn-ip",
-                        url = "https://raw.githubusercontent.com/SagerNet/sing-geoip/rule-set/geoip-cn.srs",
+                        url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/cn.srs",
                         initialFile = "geoip-cn.srs",
                     ),
                 )

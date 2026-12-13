@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -66,6 +67,7 @@ class MainActivity : ComponentActivity() {
                         ) {
                             ConnectionStateBus.setError("白名单模式下请先勾选至少一个应用")
                         } else {
+                            ensureVpnForAppProxy()
                             viewModel.buildConfig()?.let { (config, nodeName) ->
                                 requestTunnelStart(config, nodeName)
                             }
@@ -127,6 +129,7 @@ class MainActivity : ComponentActivity() {
                     },
                     onAppProxy = { mode, packages ->
                         viewModel.setAppProxy(mode, packages)
+                        ensureVpnForAppProxy()
                         restartVpnIfActive()
                     },
                     onConfirmAppListAccess = viewModel::confirmAppListAccess,
@@ -196,6 +199,21 @@ class MainActivity : ComponentActivity() {
         }
         viewModel.buildConfig()?.let { (config, nodeName) ->
             ServiceController.restart(this, config, nodeName)
+        }
+    }
+
+    private fun ensureVpnForAppProxy() {
+        val settings = viewModel.snapshot.value.settings
+        if (settings.appProxyMode != AppProxyMode.ALL &&
+            settings.appPackages.isNotEmpty() &&
+            settings.runtimeMode == RuntimeMode.PROXY
+        ) {
+            viewModel.setRuntimeMode(RuntimeMode.VPN)
+            Toast.makeText(
+                this,
+                "应用代理需要 VPN 模式，已自动切换",
+                Toast.LENGTH_SHORT,
+            ).show()
         }
     }
 

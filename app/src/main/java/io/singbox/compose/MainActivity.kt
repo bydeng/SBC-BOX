@@ -70,18 +70,54 @@ class MainActivity : ComponentActivity() {
                     onLatency = viewModel::updateLatency,
                     onImport = viewModel::addProfiles,
                     onTheme = viewModel::updateTheme,
-                    onRoutingMode = viewModel::setRoutingMode,
-                    onBypassLan = viewModel::setBypassLan,
-                    onBlockQuic = viewModel::setBlockQuic,
-                    onBlockAds = viewModel::setBlockAds,
-                    onGooglePlay = viewModel::setGooglePlay,
-                    onChinaDomains = viewModel::setChinaDomains,
-                    onChinaIp = viewModel::setChinaIp,
-                    onAddCustomRule = viewModel::addCustomRule,
-                    onUpdateCustomRules = viewModel::replaceCustomRules,
-                    onDeleteCustomRule = viewModel::deleteCustomRule,
-                    onToggleCustomRule = viewModel::setCustomRuleEnabled,
-                    onAppProxy = viewModel::setAppProxy,
+                    onRoutingMode = {
+                        viewModel.setRoutingMode(it)
+                        restartVpnIfActive()
+                    },
+                    onBypassLan = {
+                        viewModel.setBypassLan(it)
+                        restartVpnIfActive()
+                    },
+                    onBlockQuic = {
+                        viewModel.setBlockQuic(it)
+                        restartVpnIfActive()
+                    },
+                    onBlockAds = {
+                        viewModel.setBlockAds(it)
+                        restartVpnIfActive()
+                    },
+                    onGooglePlay = {
+                        viewModel.setGooglePlay(it)
+                        restartVpnIfActive()
+                    },
+                    onChinaDomains = {
+                        viewModel.setChinaDomains(it)
+                        restartVpnIfActive()
+                    },
+                    onChinaIp = {
+                        viewModel.setChinaIp(it)
+                        restartVpnIfActive()
+                    },
+                    onAddCustomRule = {
+                        viewModel.addCustomRule(it)
+                        restartVpnIfActive()
+                    },
+                    onUpdateCustomRules = {
+                        viewModel.replaceCustomRules(it)
+                        restartVpnIfActive()
+                    },
+                    onDeleteCustomRule = {
+                        viewModel.deleteCustomRule(it)
+                        restartVpnIfActive()
+                    },
+                    onToggleCustomRule = { id, enabled ->
+                        viewModel.setCustomRuleEnabled(id, enabled)
+                        restartVpnIfActive()
+                    },
+                    onAppProxy = { mode, packages ->
+                        viewModel.setAppProxy(mode, packages)
+                        restartVpnIfActive()
+                    },
                     onBlockedWifi = viewModel::setBlockedWifi,
                     onRequestWifiPermission = ::requestWifiPermissions,
                 )
@@ -103,6 +139,18 @@ class MainActivity : ComponentActivity() {
         } else {
             pendingStart = config to nodeName
             vpnPermissionLauncher.launch(prepareIntent)
+        }
+    }
+
+    private fun restartVpnIfActive() {
+        val status = ConnectionStateBus.state.value.status
+        if (status != io.singbox.compose.core.VpnStatus.CONNECTED &&
+            status != io.singbox.compose.core.VpnStatus.CONNECTING
+        ) {
+            return
+        }
+        viewModel.buildConfig()?.let { (config, nodeName) ->
+            ServiceController.restart(this, config, nodeName)
         }
     }
 

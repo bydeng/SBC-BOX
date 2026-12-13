@@ -153,6 +153,18 @@ fun SingBoxApp(
                         onDelete = onDeleteProfile,
                         onLatency = onLatency,
                         onImport = onImport,
+                        onRequestLatencyTest = {
+                            if (connection.status == VpnStatus.CONNECTED) {
+                                io.singbox.compose.core.LatencyTestBus.start(
+                                    snapshot.profiles.map { it.id },
+                                )
+                                ServiceController.testLatency(context)
+                            } else {
+                                scope.launch {
+                                    snackbar.showSnackbar("请先连接一个节点，再测试真实延迟")
+                                }
+                            }
+                        },
                     )
                     AppTab.ROUTING -> RoutingScreen(
                         snapshot = snapshot,

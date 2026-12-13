@@ -16,6 +16,25 @@ object ConfigBuilder {
             .put(proxy)
             .put(JSONObject().put("type", "direct").put("tag", "direct"))
             .put(JSONObject().put("type", "block").put("tag", "block"))
+        val nodeTags = JSONArray()
+        val profileTags = mutableMapOf<String, String>()
+        profiles.distinctBy { it.id }.forEach { node ->
+            val tag = profileNodeTag(node.id)
+            profileTags[node.id] = tag
+            nodeTags.put(tag)
+            outbounds.put(JSONObject(node.outbound).put("tag", tag))
+        }
+        if (nodeTags.length() > 0) {
+            outbounds.put(
+                JSONObject()
+                    .put("type", "urltest")
+                    .put("tag", LATENCY_TEST_TAG)
+                    .put("outbounds", nodeTags)
+                    .put("url", "https://www.gstatic.com/generate_204")
+                    .put("interval", "10m")
+                    .put("tolerance", 50),
+            )
+        }
 
         val rules = JSONArray()
             .put(JSONObject().put("action", "sniff"))
@@ -51,17 +70,12 @@ object ConfigBuilder {
             )
         }
         if (routing.mode == RoutingMode.RULES) {
-            val customOutboundTags = mutableMapOf<String, String>()
             customRules.filter { it.enabled }.forEach { customRule ->
                 val target = RouteTargetResolver.resolve(customRule, profiles, profile) ?: profile
                 val outboundTag = if (target.id == profile.id) {
                     "proxy"
                 } else {
-                    customOutboundTags.getOrPut(target.id) {
-                        val tag = "node-${target.id.replace("-", "")}"
-                        outbounds.put(JSONObject(target.outbound).put("tag", tag))
-                        tag
-                    }
+                    profileTags[target.id] ?: "proxy"
                 }
                 val ruleSetTag = "custom-${customRule.id.replace("-", "")}"
                 rules.put(
@@ -137,7 +151,7 @@ object ConfigBuilder {
             .put("auto_detect_interface", true)
         if (ruleSets.length() > 0) route.put("rule_set", ruleSets)
         if (routing.mode == RoutingMode.RULES) {
-            route.put("default_domain_resolver", "dns-local")
+            route.put("default_domain_resolver", "dns-remote")
         }
 
         val tunInbound = JSONObject()
@@ -151,6 +165,12 @@ object ConfigBuilder {
             .put("auto_route", true)
             .put("strict_route", true)
             .put("stack", "gvisor")
+        require(
+            appSettings.appProxyMode != AppProxyMode.INCLUDE ||
+                appSettings.appPackages.isNotEmpty(),
+        ) {
+            "白名单模式下请至少选择一个应用"
+        }
         if (appSettings.appPackages.isNotEmpty()) {
             when (appSettings.appProxyMode) {
                 AppProxyMode.INCLUDE -> tunInbound.put(
@@ -177,13 +197,49 @@ object ConfigBuilder {
                 JSONObject()
                     .put(
                         "servers",
+                        JSONArray()
+                            .put(
+                                JSONObject()
+                                    .put("type", "local")
+                                    .put("tag", "dns-local"),
+                            )
+                            .put(
+                                JSONObject()
+                                    .put("type", "https")
+                                    .put("tag", "dns-remote")
+                                    .put("server", "1.1.1.1")
+                                    .put("detour", "proxy")
+                                    .put(
+                                        "tls",
+                                        JSONObject()
+                                            .put("enabled", true)
+                                            .put("server_name", "cloudflare-dns.com"),
+                                    ),
+                            ),
+                    )
+                    .put(
+                        "rules",
                         JSONArray().put(
                             JSONObject()
-                                .put("type", "local")
-                                .put("tag", "dns-local"),
+                                .put(
+                                    "domain_suffix",
+                                    JSONArray(
+                                        listOf(
+                                            "local",
+                                            "lan",
+                                            "home",
+                                            "home.arpa",
+                                            "internal",
+                                            "intranet",
+                                            "localdomain",
+                                            "workgroup",
+                                        ),
+                                    ),
+                                )
+                                .put("server", "dns-local"),
                         ),
                     )
-                    .put("final", "dns-local")
+                    .put("final", "dns-remote")
                     .put("strategy", "prefer_ipv4"),
             )
             .put("inbounds", JSONArray().put(tunInbound))
@@ -213,4 +269,8 @@ object ConfigBuilder {
         .put("initial_path", "rules/$initialFile")
         .put("download_detour", "proxy")
         .put("update_interval", "7d")
+
+    fun profileNodeTag(profileId: String): String = "node-$profileId"
+
+    const val LATENCY_TEST_TAG = "latency-test"
 }

@@ -4,7 +4,6 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.net.wifi.WifiManager
@@ -380,7 +379,7 @@ private fun AppProxyDialog(
     var search by remember { mutableStateOf("") }
     var apps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
     LaunchedEffect(Unit) {
-        apps = withContext(Dispatchers.IO) { loadLaunchableApps(context) }
+        apps = withContext(Dispatchers.IO) { loadInstalledApps(context) }
     }
     val filtered = remember(apps, search) {
         apps.filter {
@@ -417,7 +416,7 @@ private fun AppProxyDialog(
         Text(
             when (mode) {
                 AppProxyMode.ALL -> "所有应用都经过 VPN。"
-                AppProxyMode.INCLUDE -> "仅勾选的应用进入 VPN；未勾选的应用直接使用系统网络，不经过内核。"
+                AppProxyMode.INCLUDE -> "仅勾选的应用进入 VPN；未勾选的应用直接使用系统网络。应用后会立即重建当前 VPN。"
                 AppProxyMode.EXCLUDE -> "勾选的应用不经过 VPN，其余应用正常代理。"
             },
             modifier = Modifier.padding(top = 8.dp, bottom = 9.dp),
@@ -635,16 +634,15 @@ private fun SettingsDivider() {
 
 private data class InstalledApp(val packageName: String, val label: String)
 
-private fun loadLaunchableApps(context: Context): List<InstalledApp> {
-    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+private fun loadInstalledApps(context: Context): List<InstalledApp> {
     return context.packageManager
-        .queryIntentActivities(intent, PackageManager.MATCH_ALL)
+        .getInstalledApplications(PackageManager.GET_META_DATA)
         .asSequence()
-        .filter { it.activityInfo.packageName != context.packageName }
-        .distinctBy { it.activityInfo.packageName }
+        .filter { it.packageName != context.packageName }
+        .distinctBy { it.packageName }
         .map {
             InstalledApp(
-                it.activityInfo.packageName,
+                it.packageName,
                 it.loadLabel(context.packageManager).toString(),
             )
         }

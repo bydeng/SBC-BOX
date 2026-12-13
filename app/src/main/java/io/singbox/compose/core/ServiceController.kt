@@ -7,6 +7,8 @@ import io.singbox.compose.MainActivity
 
 object ServiceController {
     const val ACTION_START = "io.singbox.compose.action.START"
+    const val ACTION_RESTART = "io.singbox.compose.action.RESTART"
+    const val ACTION_TEST_LATENCY = "io.singbox.compose.action.TEST_LATENCY"
     const val ACTION_STOP = "io.singbox.compose.action.STOP"
     const val EXTRA_CONFIG = "config"
     const val EXTRA_NODE_NAME = "node_name"
@@ -23,6 +25,21 @@ object ServiceController {
         val intent = Intent(context, SingBoxVpnService::class.java)
             .setAction(ACTION_STOP)
         context.startService(intent)
+    }
+
+    fun restart(context: Context, config: String, nodeName: String) {
+        val intent = Intent(context, SingBoxVpnService::class.java)
+            .setAction(ACTION_RESTART)
+            .putExtra(EXTRA_CONFIG, config)
+            .putExtra(EXTRA_NODE_NAME, nodeName)
+        ContextCompat.startForegroundService(context, intent)
+    }
+
+    fun testLatency(context: Context) {
+        context.startService(
+            Intent(context, SingBoxVpnService::class.java)
+                .setAction(ACTION_TEST_LATENCY),
+        )
     }
 
     fun openAppIntent(context: Context): Intent =

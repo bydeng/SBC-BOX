@@ -59,6 +59,37 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
                 stopCore()
                 return START_NOT_STICKY
             }
+            ServiceController.ACTION_RESTART -> {
+                val config = intent.getStringExtra(ServiceController.EXTRA_CONFIG)
+                val nodeName = intent.getStringExtra(ServiceController.EXTRA_NODE_NAME).orEmpty()
+                if (config.isNullOrBlank()) {
+                    failAndStop("没有可用的节点配置")
+                    return START_NOT_STICKY
+                }
+                activeNode = nodeName
+                ConnectionStateBus.setConnecting(nodeName)
+                startInForeground()
+                scope.launch {
+                    shutdownCore()
+                    delay(150)
+                    startCore(config, nodeName)
+                }
+            }
+            ServiceController.ACTION_TEST_LATENCY -> {
+                if (!coreStarted || commandClient == null) {
+                    LatencyTestBus.fail("请先连接一个节点再测试真实延迟")
+                    return START_STICKY
+                }
+                runCatching {
+                    commandClient?.urlTest(io.singbox.compose.data.ConfigBuilder.LATENCY_TEST_TAG)
+                }.onFailure {
+                    LatencyTestBus.fail(it.message ?: "测速启动失败")
+                }
+                scope.launch {
+                    delay(12_000)
+                    LatencyTestBus.finish()
+                }
+            }
             ServiceController.ACTION_START -> {
                 val config = intent.getStringExtra(ServiceController.EXTRA_CONFIG)
                 val nodeName = intent.getStringExtra(ServiceController.EXTRA_NODE_NAME).orEmpty()
@@ -108,6 +139,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
             val options = CommandClientOptions().apply {
                 statusInterval = 1000
                 addCommand(Libbox.CommandStatus)
+                addCommand(Libbox.CommandOutbounds)
             }
             val handler = StatusHandler()
             val client = Libbox.newCommandClient(handler, options)
@@ -310,7 +342,18 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
 
         override fun writeGroups(message: OutboundGroupIterator) = Unit
 
-        override fun writeOutbounds(message: OutboundGroupItemIterator) = Unit
+        override fun writeOutbounds(message: OutboundGroupItemIterator) {
+            while (message.hasNext()) {
+                val item = message.next()
+                val profileId = item.tag
+                    .takeIf { it.startsWith("node-") }
+                    ?.removePrefix("node-")
+                    ?: continue
+                if (item.urlTestDelay > 0) {
+                    LatencyTestBus.update(profileId, item.urlTestDelay)
+                }
+            }
+        }
 
         override fun writeConnectionEvents(events: io.nekohasekai.libbox.ConnectionEvents) = Unit
     }

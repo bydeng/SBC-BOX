@@ -104,7 +104,11 @@ class AndroidPlatform(
             .filter(String::isNotBlank)
         if (included.isNotEmpty()) {
             included.forEach { packageName ->
-                runCatching { builder.addAllowedApplication(packageName) }
+                try {
+                    builder.addAllowedApplication(packageName)
+                } catch (error: Exception) {
+                    throw IllegalStateException("无法将白名单应用加入 VPN：$packageName", error)
+                }
             }
             runCatching { builder.addDisallowedApplication(service.packageName) }
         } else {

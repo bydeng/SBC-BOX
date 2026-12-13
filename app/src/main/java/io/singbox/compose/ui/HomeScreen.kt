@@ -156,10 +156,10 @@ private fun ConnectionHero(
         VpnStatus.DISCONNECTED -> semantic.warmGray
     }
     val statusText = when (connection.status) {
-        VpnStatus.CONNECTED -> "网络已保护"
+        VpnStatus.CONNECTED -> "已连接"
         VpnStatus.CONNECTING -> "正在建立连接"
         VpnStatus.ERROR -> "连接没有完成"
-        VpnStatus.DISCONNECTED -> "准备开始连接"
+        VpnStatus.DISCONNECTED -> "未连接"
     }
     val pillText = when (connection.status) {
         VpnStatus.CONNECTED -> "已连接 · 安全"

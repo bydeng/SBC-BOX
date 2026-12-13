@@ -48,6 +48,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,17 +57,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.singbox.compose.core.LatencyTestBus
 import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.ShareLinkParser
 import io.singbox.compose.data.UiSnapshot
 import java.net.HttpURLConnection
-import java.net.InetSocketAddress
-import java.net.Socket
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -79,13 +81,17 @@ fun NodesScreen(
     onDelete: (String) -> Unit,
     onLatency: (String, Int?) -> Unit,
     onImport: (List<ProxyProfile>) -> Unit,
+    onRequestLatencyTest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var search by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("全部") }
     var showImport by remember { mutableStateOf(false) }
     var detailProfile by remember { mutableStateOf<ProxyProfile?>(null) }
-    val scope = rememberCoroutineScope()
+    val latencyState by LatencyTestBus.state.collectAsStateWithLifecycle()
+    LaunchedEffect(latencyState.results) {
+        latencyState.results.forEach { (id, delay) -> onLatency(id, delay) }
+    }
 
     val filtered = remember(snapshot.profiles, search, filter) {
         snapshot.profiles.filter { profile ->
@@ -148,6 +154,51 @@ fun NodesScreen(
                         ),
                     )
                 }
+            }
+            Spacer(Modifier.height(7.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (latencyState.error.isNotBlank()) {
+                        latencyState.error
+                    } else if (latencyState.running) {
+                        "真实链路测速 ${latencyState.results.size}/${latencyState.expectedProfileIds.size}"
+                    } else if (latencyState.results.isNotEmpty()) {
+                        "已测速 ${latencyState.results.size} 个节点"
+                    } else {
+                        "通过节点访问 generate_204 测试真实延迟"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (latencyState.error.isNotBlank()) {
+                        AppSemanticColors.rose
+                    } else {
+                        AppSemanticColors.subtle
+                    },
+                )
+                AssistChip(
+                    onClick = onRequestLatencyTest,
+                    enabled = !latencyState.running,
+                    label = {
+                        Text(if (latencyState.running) "测速中" else "批量测速")
+                    },
+                    leadingIcon = {
+                        if (latencyState.running) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            Icon(
+                                Icons.Rounded.Speed,
+                                contentDescription = null,
+                                modifier = Modifier.size(17.dp),
+                            )
+                        }
+                    },
+                )
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -247,19 +298,6 @@ fun NodesScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 AssistChip(
                     onClick = {
-                        scope.launch {
-                            val latency = measureLatency(profile.host, profile.port)
-                            onLatency(profile.id, latency)
-                            detailProfile = profile.copy(latencyMs = latency)
-                        }
-                    },
-                    label = { Text(profile.latencyMs?.let { "$it ms" } ?: "测试延迟") },
-                    leadingIcon = {
-                        Icon(Icons.Rounded.Speed, contentDescription = null, modifier = Modifier.size(17.dp))
-                    },
-                )
-                AssistChip(
-                    onClick = {
                         onDelete(profile.id)
                         detailProfile = null
                     },
@@ -337,6 +375,15 @@ private fun NodeCard(
                 Text(
                     profile.name,
                     style = MaterialTheme.typography.titleMedium,
+                    color = if (selected) {
+                        lerp(
+                            AppSemanticColors.sage,
+                            MaterialTheme.colorScheme.onSurface,
+                            0.48f,
+                        )
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -494,17 +541,6 @@ private suspend fun fetchSubscription(url: String): String = withContext(Dispatc
     } finally {
         connection.disconnect()
     }
-}
-
-private suspend fun measureLatency(host: String, port: Int): Int? = withContext(Dispatchers.IO) {
-    if (host.isBlank() || port !in 1..65535) return@withContext null
-    runCatching {
-        val started = System.nanoTime()
-        Socket().use { socket ->
-            socket.connect(InetSocketAddress(host, port), 3500)
-        }
-        ((System.nanoTime() - started) / 1_000_000).toInt()
-    }.getOrNull()
 }
 
 @Composable

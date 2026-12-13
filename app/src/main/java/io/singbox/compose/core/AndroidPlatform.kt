@@ -273,6 +273,8 @@ class AndroidPlatform(
 
     override fun underNetworkExtension(): Boolean = false
 
+    override fun underAppStore(): Boolean = false
+
     override fun includeAllNetworks(): Boolean = false
 
     @SuppressLint("MissingPermission")

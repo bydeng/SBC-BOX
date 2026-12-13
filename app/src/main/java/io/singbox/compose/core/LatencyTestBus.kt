@@ -24,7 +24,11 @@ object LatencyTestBus {
     fun update(profileId: String, delay: Int) {
         val current = mutableState.value
         if (!current.running || delay <= 0) return
-        mutableState.value = current.copy(results = current.results + (profileId to delay))
+        val results = current.results + (profileId to delay)
+        mutableState.value = current.copy(
+            results = results,
+            running = !results.keys.containsAll(current.expectedProfileIds),
+        )
     }
 
     fun finish() {

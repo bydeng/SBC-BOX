@@ -4,6 +4,9 @@ import android.content.Context
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,8 +22,8 @@ object RuleDownloader {
         targetProfileId: String?,
     ): CustomRouteRule = withContext(Dispatchers.IO) {
         val uri = URI(sourceUrl.trim())
-        require(uri.scheme == "http" || uri.scheme == "https") {
-            "规则 URL 必须以 http:// 或 https:// 开头"
+        require(uri.scheme.equals("https", ignoreCase = true)) {
+            "为保证安全，规则 URL 必须使用 HTTPS"
         }
         val bytes = fetch(uri.toURL().openConnection() as HttpURLConnection)
         val format = detectFormat(bytes)
@@ -48,8 +51,8 @@ object RuleDownloader {
         rule: CustomRouteRule,
     ): CustomRouteRule = withContext(Dispatchers.IO) {
         val uri = URI(rule.sourceUrl.trim())
-        require(uri.scheme == "http" || uri.scheme == "https") {
-            "规则 URL 必须以 http:// 或 https:// 开头"
+        require(uri.scheme.equals("https", ignoreCase = true)) {
+            "为保证安全，规则 URL 必须使用 HTTPS"
         }
         val bytes = fetch(uri.toURL().openConnection() as HttpURLConnection)
         val format = detectFormat(bytes)
@@ -60,11 +63,19 @@ object RuleDownloader {
         val temporary = File(folder, "$safeId.tmp")
         runCatching {
             temporary.writeBytes(bytes)
-            if (target.exists() && !target.delete()) {
-                throw IllegalStateException("无法替换旧规则文件")
-            }
-            if (!temporary.renameTo(target)) {
-                throw IllegalStateException("无法保存更新后的规则文件")
+            try {
+                Files.move(
+                    temporary.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(
+                    temporary.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
             }
         }.onFailure {
             temporary.delete()

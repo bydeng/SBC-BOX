@@ -33,7 +33,7 @@ object ConfigBuilder {
                     .put("tag", LATENCY_TEST_TAG)
                     .put("outbounds", nodeTags)
                     .put("url", "https://www.gstatic.com/generate_204")
-                    .put("interval", "10m")
+                    .put("interval", "30m")
                     .put("tolerance", 50),
             )
         }

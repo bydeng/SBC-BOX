@@ -2,6 +2,7 @@ package io.singbox.compose.data
 
 import android.content.Context
 import java.io.File
+import java.util.UUID
 import org.json.JSONArray
 
 class AppRepository(private val context: Context) {
@@ -159,6 +160,21 @@ class AppRepository(private val context: Context) {
 
     fun loadBlockedWifiSsids(): Set<String> = readStringSet(KEY_BLOCKED_WIFI)
 
+    fun issueInternalStartToken(): String {
+        val token = UUID.randomUUID().toString()
+        preferences.edit().putString(KEY_INTERNAL_START_TOKEN, token).commit()
+        return token
+    }
+
+    fun consumeInternalStartToken(token: String): Boolean {
+        val valid = token.isNotBlank() &&
+            preferences.getString(KEY_INTERNAL_START_TOKEN, null) == token
+        if (valid) {
+            preferences.edit().remove(KEY_INTERNAL_START_TOKEN).commit()
+        }
+        return valid
+    }
+
     private fun seedBuiltInRules(stored: List<CustomRouteRule>): List<CustomRouteRule> {
         val builtIns = createBuiltInRules()
         if (preferences.getBoolean(KEY_BUILTIN_RULES_INITIALIZED, false)) return stored
@@ -253,5 +269,6 @@ class AppRepository(private val context: Context) {
         const val KEY_CHINA_IP = "china_ip"
         const val KEY_CUSTOM_RULES = "custom_rules"
         const val KEY_BUILTIN_RULES_INITIALIZED = "builtin_rules_initialized"
+        const val KEY_INTERNAL_START_TOKEN = "internal_start_token"
     }
 }

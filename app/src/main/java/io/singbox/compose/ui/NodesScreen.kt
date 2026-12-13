@@ -81,7 +81,7 @@ fun NodesScreen(
     snapshot: UiSnapshot,
     onSelect: (String) -> Unit,
     onDelete: (String) -> Unit,
-    onLatency: (String, Int?) -> Unit,
+    onLatencies: (Map<String, Int>) -> Unit,
     onFavorite: (String, Boolean) -> Unit,
     onImport: (List<ProxyProfile>, SubscriptionDraft?) -> Unit,
     onUpdateSubscription: (String) -> Unit,
@@ -94,7 +94,10 @@ fun NodesScreen(
     var detailProfile by remember { mutableStateOf<ProxyProfile?>(null) }
     val latencyState by LatencyTestBus.state.collectAsStateWithLifecycle()
     LaunchedEffect(latencyState.results) {
-        latencyState.results.forEach { (id, delay) -> onLatency(id, delay) }
+        if (latencyState.results.isNotEmpty()) {
+            kotlinx.coroutines.delay(350)
+            onLatencies(latencyState.results)
+        }
     }
 
     val filtered = remember(snapshot.profiles, search, filter) {
@@ -534,8 +537,7 @@ private fun ImportNodesDialog(
                 error = null
                 runCatching {
                     val source = content.trim()
-                    val isSubscriptionUrl = source.startsWith("http://") ||
-                        source.startsWith("https://")
+                    val isSubscriptionUrl = source.startsWith("https://")
                     val subscription = if (isSubscriptionUrl) {
                         SubscriptionDraft(SubscriptionImporter.nameFromUrl(source), source)
                     } else {

@@ -1,7 +1,6 @@
 package io.singbox.compose.core
 
 import android.annotation.SuppressLint
-import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.LinkProperties
@@ -14,7 +13,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.net.VpnService
-import android.net.wifi.WifiManager
 import androidx.annotation.RequiresApi
 import io.nekohasekai.libbox.BridgeOptions
 import io.nekohasekai.libbox.BridgeSession
@@ -47,6 +45,7 @@ class AndroidPlatform(
     private val monitorCallbacks =
         Collections.synchronizedMap(mutableMapOf<InterfaceUpdateListener, ConnectivityManager.NetworkCallback>())
     private var tunConnection: ParcelFileDescriptor? = null
+    @Volatile
     private var underlyingNetwork: Network? = null
 
     override fun usePlatformAutoDetectInterfaceControl(): Boolean = true
@@ -183,15 +182,21 @@ class AndroidPlatform(
         closeDefaultInterfaceMonitor(listener)
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                underlyingNetwork = network
-                notifyInterface(listener, network)
+                val capabilities = connectivity.getNetworkCapabilities(network)
+                if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) != true) {
+                    underlyingNetwork = network
+                    notifyInterface(listener, network, capabilities)
+                }
             }
 
             override fun onCapabilitiesChanged(
                 network: Network,
                 networkCapabilities: NetworkCapabilities,
             ) {
-                notifyInterface(listener, network, networkCapabilities)
+                if (!networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                    underlyingNetwork = network
+                    notifyInterface(listener, network, networkCapabilities)
+                }
             }
 
             override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
@@ -205,6 +210,7 @@ class AndroidPlatform(
         runCatching {
             val request = NetworkRequest.Builder()
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
                 .build()
             connectivity.registerNetworkCallback(request, callback, handler)
             monitorCallbacks[listener] = callback
@@ -277,12 +283,9 @@ class AndroidPlatform(
 
     override fun includeAllNetworks(): Boolean = false
 
-    @SuppressLint("MissingPermission")
     override fun readWIFIState(): WIFIState? {
-        val wifiManager = service.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-            ?: return null
-        val info = runCatching { wifiManager.connectionInfo }.getOrNull() ?: return null
-        return Libbox.newWIFIState(info.ssid.orEmpty(), info.bssid.orEmpty())
+        val wifi = WifiSsidReader.current(service) ?: return null
+        return Libbox.newWIFIState(wifi.ssid, wifi.bssid)
     }
 
     override fun clearDNSCache() = Unit
@@ -358,9 +361,11 @@ class AndroidPlatform(
     private fun isMetered(interfaceName: String): Boolean {
         return connectivity.allNetworks.any { network ->
             val properties = connectivity.getLinkProperties(network)
+            val capabilities = connectivity.getNetworkCapabilities(network)
             properties != null &&
+                capabilities != null &&
                 interfaceName(properties) == interfaceName &&
-                connectivity.isActiveNetworkMetered
+                !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
         }
     }
 

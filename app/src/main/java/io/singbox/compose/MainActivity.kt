@@ -23,6 +23,7 @@ import io.singbox.compose.core.ConnectionStateBus
 import io.singbox.compose.core.QuickToggleTileService
 import io.singbox.compose.core.ServiceController
 import io.singbox.compose.data.AppProxyMode
+import io.singbox.compose.data.AppRepository
 import io.singbox.compose.data.RuntimeMode
 import io.singbox.compose.data.SubscriptionDraft
 import io.singbox.compose.data.SubscriptionImporter
@@ -85,7 +86,7 @@ class MainActivity : ComponentActivity() {
                         if (changed) restartVpnIfActive()
                     },
                     onDeleteProfile = viewModel::deleteProfile,
-                    onLatency = viewModel::updateLatency,
+                    onLatencies = viewModel::updateLatencies,
                     onFavorite = viewModel::setFavorite,
                     onImport = viewModel::importProfiles,
                     onUpdateSubscription = ::updateSubscription,
@@ -263,10 +264,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleExternalStart(intent: Intent?) {
-        val config = intent?.getStringExtra(ServiceController.EXTRA_CONFIG) ?: return
-        val nodeName = intent.getStringExtra(ServiceController.EXTRA_NODE_NAME).orEmpty()
-        intent.removeExtra(ServiceController.EXTRA_CONFIG)
-        intent.removeExtra(ServiceController.EXTRA_NODE_NAME)
+        val token = intent?.getStringExtra(ServiceController.EXTRA_INTERNAL_START_TOKEN) ?: return
+        intent.removeExtra(ServiceController.EXTRA_INTERNAL_START_TOKEN)
+        if (!AppRepository(this).consumeInternalStartToken(token)) return
+        val request = viewModel.buildConfig()
+        if (request == null) {
+            ConnectionStateBus.setError("没有可用的节点")
+            return
+        }
+        val (config, nodeName) = request
         requestTunnelStart(config, nodeName)
     }
 

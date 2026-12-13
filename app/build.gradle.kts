@@ -10,6 +10,12 @@ val ciVersionCode = providers.environmentVariable("SBC_VERSION_CODE")
 val ciVersionName = providers.environmentVariable("SBC_VERSION_NAME").orNull
 val releaseKeystorePath = providers.environmentVariable("SBC_SIGNING_KEYSTORE").orNull
 val releaseSigningPassword = providers.environmentVariable("SBC_SIGNING_PASSWORD").orNull
+val kernelVersion = file("libs/kernel-version.txt")
+    .takeIf { it.isFile }
+    ?.readText()
+    ?.trim()
+    .orEmpty()
+    .ifBlank { "unknown" }
 val kernelCommit = file("libs/kernel-commit.txt")
     .takeIf { it.isFile }
     ?.readText()
@@ -33,6 +39,7 @@ android {
         targetSdk = 35
         versionCode = ciVersionCode ?: 1
         versionName = ciVersionName ?: "0.1.0"
+        buildConfigField("String", "CORE_VERSION", "\"$kernelVersion\"")
         buildConfigField("String", "CORE_COMMIT", "\"$kernelCommit\"")
         buildConfigField("String", "CORE_SHA256", "\"$kernelSha256\"")
 
@@ -71,7 +78,6 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             signingConfig = signingConfigs.findByName("release")
-                ?: signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -107,4 +113,6 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

@@ -38,7 +38,7 @@ class AppUpdater(private val context: Context) {
             val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
             val tag = release.optString("tag_name").trim()
             val version = tag.removePrefix("v").trim()
-            if (!isNewerVersion(version, BuildConfig.VERSION_NAME)) {
+            if (!VersionComparator.isNewer(version, BuildConfig.VERSION_NAME)) {
                 return@withContext null
             }
             val assets = release.optJSONArray("assets")
@@ -219,23 +219,6 @@ class AppUpdater(private val context: Context) {
         }
         error("无法连接更新服务器")
     }
-
-    private fun isNewerVersion(candidate: String, current: String): Boolean {
-        val candidateParts = candidate.versionParts()
-        val currentParts = current.versionParts()
-        val length = maxOf(candidateParts.size, currentParts.size)
-        for (index in 0 until length) {
-            val candidatePart = candidateParts.getOrElse(index) { 0 }
-            val currentPart = currentParts.getOrElse(index) { 0 }
-            if (candidatePart != currentPart) return candidatePart > currentPart
-        }
-        return false
-    }
-
-    private fun String.versionParts(): List<Int> =
-        substringBefore('-')
-            .split('.')
-            .mapNotNull { it.toIntOrNull() }
 
     private companion object {
         const val LATEST_RELEASE_URL =

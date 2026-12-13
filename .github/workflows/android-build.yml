@@ -9,6 +9,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     name: Build installable APK
@@ -17,24 +21,24 @@ jobs:
     env:
       SBC_VERSION_CODE: ${{ github.run_number }}
       SBC_VERSION_NAME: 0.1.${{ github.run_number }}
-      SBC_SIGNING_PASSWORD: ${{ secrets.SBC_SIGNING_PASSWORD }}
 
     steps:
       - name: Check out source
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up Java 17
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@34200a0beec884c862797c4cb3a7f0a9a0ce5c28 # v6
 
       - name: Prepare release signing key
         env:
           SBC_SIGNING_KEYSTORE_BASE64: ${{ secrets.SBC_SIGNING_KEYSTORE_BASE64 }}
+          SBC_SIGNING_PASSWORD: ${{ secrets.SBC_SIGNING_PASSWORD }}
         shell: bash
         run: |
           if [ -z "$SBC_SIGNING_KEYSTORE_BASE64" ] || [ -z "$SBC_SIGNING_PASSWORD" ]; then
@@ -46,7 +50,14 @@ jobs:
       - name: Build release APK
         env:
           SBC_SIGNING_KEYSTORE: ${{ runner.temp }}/sbc-box-release.jks
-        run: ./gradlew --no-daemon assembleRelease
+          SBC_SIGNING_PASSWORD: ${{ secrets.SBC_SIGNING_PASSWORD }}
+        shell: bash
+        run: |
+          set +e
+          ./gradlew --no-daemon testReleaseUnitTest assembleRelease
+          status=$?
+          rm -f "$SBC_SIGNING_KEYSTORE"
+          exit "$status"
 
       - name: Prepare APK artifact
         shell: bash
@@ -56,7 +67,7 @@ jobs:
             "dist/SBC-BOX-${SBC_VERSION_NAME}-${GITHUB_SHA::7}.apk"
 
       - name: Upload APK
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: SBC-BOX-${{ env.SBC_VERSION_NAME }}
           path: dist/*.apk
@@ -70,6 +81,11 @@ jobs:
           RELEASE_TAG: v${{ env.SBC_VERSION_NAME }}
         shell: bash
         run: |
+          git fetch origin main --quiet
+          if [ "$GITHUB_SHA" != "$(git rev-parse origin/main)" ]; then
+            echo "A newer main commit exists; release publishing is deferred to its build."
+            exit 0
+          fi
           COMMIT_MESSAGE="$(git log -1 --pretty=%B)"
           RELEASE_NOTES="$(printf '## 更新内容\n\n%s\n\n## 构建信息\n\n- 版本：%s\n- 提交：`%s`\n' "$COMMIT_MESSAGE" "$SBC_VERSION_NAME" "${GITHUB_SHA::7}")"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then

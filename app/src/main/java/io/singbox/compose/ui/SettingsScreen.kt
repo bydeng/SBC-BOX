@@ -1,15 +1,10 @@
 package io.singbox.compose.ui
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.LocationManager
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
-import android.net.wifi.WifiInfo
-import android.net.wifi.WifiManager
 import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
@@ -85,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import io.nekohasekai.libbox.Libbox
 import io.singbox.compose.BuildConfig
+import io.singbox.compose.core.WifiSsidReader
 import io.singbox.compose.data.AppProxyMode
 import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.RuntimeMode
@@ -1120,7 +1116,7 @@ private fun WifiFilterDialog(
             scope.launch {
                 locationDisabled = !isLocationServiceEnabled(context)
                 currentSsid = withContext(Dispatchers.IO) {
-                    readCurrentWifiSsid(context)
+                    WifiSsidReader.currentSsid(context)
                 }
                 scanning = false
             }
@@ -1140,7 +1136,7 @@ private fun WifiFilterDialog(
         scope.launch {
             locationDisabled = !isLocationServiceEnabled(context)
             currentSsid = withContext(Dispatchers.IO) {
-                readCurrentWifiSsid(context)
+                WifiSsidReader.currentSsid(context)
             }
             scanning = false
         }
@@ -1355,40 +1351,6 @@ private fun openLocationSettings(context: Context) {
         )
     }.onFailure {
         Toast.makeText(context, "无法打开系统定位设置", Toast.LENGTH_SHORT).show()
-    }
-}
-
-@SuppressLint("MissingPermission")
-@Suppress("DEPRECATION")
-private fun readCurrentWifiSsid(context: Context): String? {
-    val candidates = buildList {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val connectivity = context.applicationContext
-                .getSystemService(ConnectivityManager::class.java)
-            connectivity?.allNetworks?.forEach { network ->
-                val capabilities = connectivity.getNetworkCapabilities(network)
-                if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) {
-                    add((capabilities.transportInfo as? WifiInfo)?.ssid)
-                }
-            }
-        }
-        val manager = context.applicationContext
-            .getSystemService(Context.WIFI_SERVICE) as? WifiManager
-        add(runCatching { manager?.connectionInfo?.ssid }.getOrNull())
-    }
-    return candidates.firstNotNullOfOrNull(::normalizeWifiSsid)
-}
-
-private fun normalizeWifiSsid(raw: String?): String? {
-    val candidate = raw
-        ?.trim()
-        ?.trim('"')
-        ?.takeIf { it.isNotBlank() }
-        ?: return null
-    return candidate.takeUnless {
-        it.equals("<unknown ssid>", ignoreCase = true) ||
-            it.equals("unknown ssid", ignoreCase = true) ||
-            it == "0x"
     }
 }
 

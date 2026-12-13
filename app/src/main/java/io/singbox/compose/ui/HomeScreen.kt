@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.singbox.compose.BuildConfig
 import io.singbox.compose.core.VpnConnectionState
 import io.singbox.compose.core.VpnStatus
 import io.singbox.compose.data.ProxyProfile
@@ -77,7 +78,7 @@ fun HomeScreen(
         runCatching { Libbox.version() }
             .getOrNull()
             ?.takeUnless { it.isBlank() || it.equals("unknown", ignoreCase = true) }
-            ?: "1.14.7"
+            ?: BuildConfig.CORE_VERSION
     }
     Column(
         modifier = modifier

@@ -14,6 +14,7 @@ object ServiceController {
     const val EXTRA_CONFIG = "config"
     const val EXTRA_NODE_NAME = "node_name"
     const val EXTRA_OPEN_NODES = "open_nodes"
+    const val EXTRA_INTERNAL_START_TOKEN = "internal_start_token"
 
     fun start(context: Context, config: String, nodeName: String) {
         val intent = Intent(context, SingBoxVpnService::class.java)

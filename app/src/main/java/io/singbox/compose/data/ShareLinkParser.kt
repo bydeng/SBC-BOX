@@ -21,7 +21,7 @@ object ShareLinkParser {
             .filterNot { it.startsWith("http://") || it.startsWith("https://") }
             .toList()
         if (directLines.isNotEmpty()) {
-            return directLines.map(::parse)
+            return parseLines(directLines)
         }
 
         val decoded = runCatching {
@@ -34,7 +34,24 @@ object ShareLinkParser {
             .filter { it.contains("://") }
             .toList()
         require(subscriptionLines.isNotEmpty()) { "订阅内容中没有可用节点" }
-        return subscriptionLines.map(::parse)
+        return parseLines(subscriptionLines)
+    }
+
+    private fun parseLines(lines: List<String>): List<ProxyProfile> {
+        val parsed = mutableListOf<ProxyProfile>()
+        var firstError: Throwable? = null
+        lines.forEach { line ->
+            runCatching { parse(line) }
+                .onSuccess { parsed.add(it) }
+                .onFailure { if (firstError == null) firstError = it }
+        }
+        if (parsed.isEmpty()) {
+            throw IllegalArgumentException(
+                firstError?.message ?: "订阅内容中没有可用节点",
+                firstError,
+            )
+        }
+        return parsed
     }
 
     fun parse(content: String): ProxyProfile {

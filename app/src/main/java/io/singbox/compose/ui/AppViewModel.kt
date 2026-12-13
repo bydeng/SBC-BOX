@@ -9,13 +9,13 @@ import io.singbox.compose.data.CustomRouteRule
 import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.RoutingSettings
 import io.singbox.compose.data.SubscriptionDraft
-import io.singbox.compose.data.SubscriptionGroup
+import io.singbox.compose.data.SubscriptionMerger
 import io.singbox.compose.data.UiSnapshot
+import io.singbox.compose.data.identityKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
-import java.util.UUID
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = AppRepository(application)
@@ -42,50 +42,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
 
-            val now = System.currentTimeMillis()
-            val existingGroup = current.subscriptions.firstOrNull { it.url == subscription.url }
-            val group = existingGroup?.copy(
-                name = subscription.name,
-                updatedAt = now,
-            ) ?: SubscriptionGroup(
-                id = UUID.randomUUID().toString(),
-                name = subscription.name,
-                url = subscription.url,
-                addedAt = now,
-                updatedAt = now,
+            val merged = SubscriptionMerger.merge(
+                currentProfiles = current.profiles,
+                currentSubscriptions = current.subscriptions,
+                importedProfiles = profiles,
+                draft = subscription,
+                selectedProfileId = current.selectedProfileId,
             )
-            val importedKeys = profiles.mapTo(mutableSetOf()) { it.identityKey() }
-            val retained = current.profiles.filterNot {
-                it.identityKey() in importedKeys &&
-                    (it.subscriptionId == null || it.subscriptionId == group.id)
-            }
-            val previousByKey = current.profiles
-                .filter { it.subscriptionId == null || it.subscriptionId == group.id }
-                .associateBy { it.identityKey() }
-            val imported = profiles.map { profile ->
-                val previous = previousByKey[profile.identityKey()]
-                profile.copy(
-                    id = previous?.id ?: profile.id,
-                    latencyMs = previous?.latencyMs,
-                    favorite = previous?.favorite ?: profile.favorite,
-                    subscriptionId = group.id,
-                )
-            }
-            val combined = retained + imported
-            val subscriptions = current.subscriptions.filterNot { it.id == group.id } + group
-            val selected = current.selectedProfileId
-                ?.takeIf { id -> combined.any { it.id == id } }
-                ?: imported.firstOrNull()?.id
-                ?: combined.firstOrNull()?.id
-            repository.saveProfiles(combined)
-            repository.saveSelected(selected)
-            repository.saveSubscriptionName(group.name)
-            repository.saveSubscriptions(subscriptions)
+            repository.saveProfiles(merged.profiles)
+            repository.saveSelected(merged.selectedProfileId)
+            repository.saveSubscriptionName(merged.subscription.name)
+            repository.saveSubscriptions(merged.subscriptions)
             current.copy(
-                profiles = combined,
-                selectedProfileId = selected,
-                subscriptionName = group.name,
-                subscriptions = subscriptions,
+                profiles = merged.profiles,
+                selectedProfileId = merged.selectedProfileId,
+                subscriptionName = merged.subscription.name,
+                subscriptions = merged.subscriptions,
             )
         }
     }
@@ -107,10 +79,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun updateLatency(id: String, latencyMs: Int?) {
+    fun updateLatencies(values: Map<String, Int>) {
+        if (values.isEmpty()) return
         mutableSnapshot.update { current ->
-            val profiles = current.profiles.map {
-                if (it.id == id) it.copy(latencyMs = latencyMs) else it
+            val profiles = current.profiles.map { profile ->
+                values[profile.id]?.let { profile.copy(latencyMs = it) } ?: profile
             }
             repository.saveProfiles(profiles)
             current.copy(profiles = profiles)
@@ -261,7 +234,4 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             current.copy(routing = routing)
         }
     }
-
-    private fun ProxyProfile.identityKey(): String =
-        sourceUri ?: "$name|$type|$host|$port|$outbound"
 }

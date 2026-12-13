@@ -10,7 +10,6 @@ import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
 import android.os.IBinder
-import android.net.wifi.WifiManager
 import io.nekohasekai.libbox.CommandClient
 import io.nekohasekai.libbox.CommandClientHandler
 import io.nekohasekai.libbox.CommandClientOptions
@@ -30,6 +29,7 @@ import io.singbox.compose.data.AppRepository
 import io.singbox.compose.data.TrafficSnapshot
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,10 +37,15 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class SingBoxVpnService : VpnService(), CommandServerHandler {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val stopping = AtomicBoolean(false)
+    private val desiredRunning = AtomicBoolean(false)
+    private val lifecycleRequest = AtomicLong(0)
+    private val lifecycleMutex = Mutex()
     private var platform: AndroidPlatform? = null
     private var commandServer: CommandServer? = null
     private var commandClient: CommandClient? = null
@@ -52,6 +57,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
     private var coreStarted = false
     private var wifiGuardJob: kotlinx.coroutines.Job? = null
     private var wifiNetworkCallback: ConnectivityManager.NetworkCallback? = null
+    private var latencyTimeoutJob: kotlinx.coroutines.Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -71,14 +77,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
                     failAndStop("没有可用的节点配置")
                     return START_NOT_STICKY
                 }
-                activeNode = nodeName
-                ConnectionStateBus.setConnecting(nodeName)
-                startInForeground()
-                scope.launch {
-                    shutdownCore()
-                    delay(150)
-                    startCore(config, nodeName)
-                }
+                queueStart(config, nodeName, restart = true)
             }
             ServiceController.ACTION_TEST_LATENCY -> {
                 if (!coreStarted || commandClient == null) {
@@ -90,8 +89,9 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
                 }.onFailure {
                     LatencyTestBus.fail(it.message ?: "测速启动失败")
                 }
-                scope.launch {
-                    delay(12_000)
+                latencyTimeoutJob?.cancel()
+                latencyTimeoutJob = scope.launch {
+                    delay(20_000)
                     LatencyTestBus.finish()
                 }
             }
@@ -109,11 +109,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
                     return START_NOT_STICKY
                 }
                 if (coreStarted && config == activeConfig) return START_STICKY
-                activeConfig = config
-                activeNode = nodeName
-                ConnectionStateBus.setConnecting(nodeName)
-                startInForeground()
-                scope.launch { startCore(config, nodeName) }
+                queueStart(config, nodeName, restart = false)
             }
             else -> {
                 if (!coreStarted) stopSelf()
@@ -128,6 +124,8 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
     }
 
     override fun onDestroy() {
+        desiredRunning.set(false)
+        lifecycleRequest.incrementAndGet()
         shutdownCore()
         scope.cancel()
         super.onDestroy()
@@ -135,7 +133,28 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
 
     override fun onBind(intent: Intent?): IBinder? = super.onBind(intent)
 
-    private fun startCore(config: String, nodeName: String) {
+    private fun queueStart(config: String, nodeName: String, restart: Boolean) {
+        desiredRunning.set(true)
+        stopping.set(false)
+        activeNode = nodeName
+        ConnectionStateBus.setConnecting(nodeName)
+        startInForeground()
+        val request = lifecycleRequest.incrementAndGet()
+        scope.launch {
+            lifecycleMutex.withLock {
+                if (!isCurrentRequest(request) || !desiredRunning.get()) return@withLock
+                shutdownCore()
+                if (restart) delay(150)
+                if (!isCurrentRequest(request) || !desiredRunning.get()) return@withLock
+                startCore(config, nodeName, request)
+            }
+        }
+    }
+
+    private fun isCurrentRequest(request: Long): Boolean =
+        request == lifecycleRequest.get() && !stopping.get()
+
+    private fun startCore(config: String, nodeName: String, request: Long) {
         try {
             ensureSetup()
             Libbox.checkConfig(config)
@@ -145,6 +164,11 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
             commandServer = server
             server.start()
             server.startOrReloadService(config, OverrideOptions())
+            if (!isCurrentRequest(request)) {
+                shutdownCore()
+                return
+            }
+            activeConfig = config
             coreStarted = true
 
             val interval = if (AppForegroundState.isForeground) 1_000L else 5_000L
@@ -153,7 +177,9 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
             VpnNotification.update(this)
             startWifiGuard()
         } catch (error: Throwable) {
-            failAndStop(error.message ?: error.javaClass.simpleName)
+            if (isCurrentRequest(request)) {
+                failAndStop(error.message ?: error.javaClass.simpleName)
+            }
         }
     }
 
@@ -233,24 +259,21 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
     }
 
     private fun stopCore() {
-        stopCore(null)
+        requestStop("")
     }
 
     private fun stopCore(message: String?) {
-        if (stopping.getAndSet(true)) return
-        ConnectionStateBus.setDisconnected(message.orEmpty())
-        scope.launch {
-            shutdownCore()
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
-        }
+        requestStop(message.orEmpty())
     }
 
-    private fun failAndStop(message: String) {
-        ConnectionStateBus.setError(message)
-        runCatching { VpnNotification.update(this) }
-        if (!stopping.getAndSet(true)) {
-            scope.launch {
+    private fun requestStop(message: String) {
+        if (stopping.getAndSet(true)) return
+        desiredRunning.set(false)
+        val request = lifecycleRequest.incrementAndGet()
+        ConnectionStateBus.setDisconnected(message)
+        scope.launch {
+            lifecycleMutex.withLock {
+                if (request != lifecycleRequest.get()) return@withLock
                 shutdownCore()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -258,8 +281,27 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         }
     }
 
+    private fun failAndStop(message: String) {
+        ConnectionStateBus.setError(message)
+        runCatching { VpnNotification.update(this) }
+        if (!stopping.getAndSet(true)) {
+            desiredRunning.set(false)
+            val request = lifecycleRequest.incrementAndGet()
+            scope.launch {
+                lifecycleMutex.withLock {
+                    if (request != lifecycleRequest.get()) return@withLock
+                    shutdownCore()
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                }
+            }
+        }
+    }
+
     private fun shutdownCore() {
         stopWifiGuard()
+        latencyTimeoutJob?.cancel()
+        latencyTimeoutJob = null
         coreStarted = false
         runCatching { commandClient?.disconnect() }
         commandClient = null
@@ -328,14 +370,8 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         wifiNetworkCallback = null
     }
 
-    @Suppress("DEPRECATION")
     private fun currentWifiSsid(): String? {
-        val manager = applicationContext.getSystemService(WIFI_SERVICE) as? WifiManager
-            ?: return null
-        val raw = runCatching { manager.connectionInfo.ssid }.getOrNull() ?: return null
-        return raw.trim('"').takeIf {
-            it.isNotBlank() && it != "<unknown ssid>"
-        }
+        return WifiSsidReader.currentSsid(this)
     }
 
     override fun serviceStop() {

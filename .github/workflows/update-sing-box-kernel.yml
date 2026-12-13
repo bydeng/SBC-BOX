@@ -27,7 +27,7 @@ jobs:
 
     steps:
       - name: Check out SBC-BOX
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
 
@@ -50,7 +50,7 @@ jobs:
 
       - name: Check out official source
         if: steps.detect.outputs.should_build == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: SagerNet/sing-box
           ref: v${{ steps.detect.outputs.upstream_version }}
@@ -60,7 +60,7 @@ jobs:
 
       - name: Set up Go
         if: steps.detect.outputs.should_build == 'true'
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version-file: sing-box-source/go.mod
           cache-dependency-path: sing-box-source/go.sum

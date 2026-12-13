@@ -46,6 +46,10 @@ class ConfigBuilderTest {
         assertEquals("ipv4_only", config.getJSONObject("dns").getString("strategy"))
         assertEquals(1, inbound.getJSONArray("address").length())
         assertEquals(1, inbound.getJSONArray("route_address").length())
+        assertEquals("0.0.0.0/0", inbound.getJSONArray("route_address").getString(0))
+        assertTrue(
+            inbound.getJSONArray("route_exclude_address").toString().contains("192.168.0.0/16"),
+        )
         assertTrue(!inbound.getJSONArray("route_address").toString().contains("2000::/3"))
         assertTrue(
             config.getJSONObject("experimental")

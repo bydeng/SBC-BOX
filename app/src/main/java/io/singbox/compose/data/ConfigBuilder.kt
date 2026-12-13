@@ -163,7 +163,7 @@ object ConfigBuilder {
                 if (appSettings.ipv6Enabled) add("fdfe:dcba:9876::1/126")
             }
             val tunRoutes = buildList {
-                add("198.18.0.0/15")
+                add("0.0.0.0/0")
                 if (appSettings.ipv6Enabled) {
                     add("fc00::/18")
                     // Route global IPv6 through the tunnel while leaving
@@ -190,6 +190,11 @@ object ConfigBuilder {
                     "route_address",
                     JSONArray(tunRoutes),
                 )
+                .apply {
+                    if (routing.bypassLan) {
+                        put("route_exclude_address", JSONArray(localIpv4BypassRoutes))
+                    }
+                }
             require(
                 appSettings.appProxyMode != AppProxyMode.INCLUDE ||
                     appSettings.appPackages.isNotEmpty(),
@@ -411,6 +416,17 @@ object ConfigBuilder {
         "api.github.com",
         "github.com",
         "githubusercontent.com",
+    )
+
+    private val localIpv4BypassRoutes = listOf(
+        "0.0.0.0/8",
+        "10.0.0.0/8",
+        "100.64.0.0/10",
+        "127.0.0.0/8",
+        "169.254.0.0/16",
+        "172.16.0.0/12",
+        "192.168.0.0/16",
+        "224.0.0.0/4",
     )
 
     fun profileNodeTag(profileId: String): String = "node-$profileId"

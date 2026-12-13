@@ -3,6 +3,7 @@ package io.singbox.compose.core
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
+import android.net.IpPrefix
 import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -33,6 +34,7 @@ import io.nekohasekai.libbox.StringIterator
 import io.nekohasekai.libbox.TunOptions
 import io.nekohasekai.libbox.WIFIState
 import java.io.File
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.util.Collections
@@ -85,6 +87,20 @@ class AndroidPlatform(
         readRoutePrefixes(options.getInet6RouteRange()).forEach {
             builder.addRoute(it.address, it.prefix)
             routeCount++
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val excludedRoutes = readRoutePrefixes(options.getInet4RouteExcludeAddress()) +
+                readRoutePrefixes(options.getInet6RouteExcludeAddress())
+            excludedRoutes.distinct().forEach { prefix ->
+                runCatching {
+                    builder.excludeRoute(
+                        IpPrefix(
+                            InetAddress.getByName(prefix.address),
+                            prefix.prefix,
+                        ),
+                    )
+                }
+            }
         }
         if (routeCount == 0 || options.autoRoute) {
             if (routeCount == 0) {

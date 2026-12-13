@@ -1,13 +1,17 @@
 package io.singbox.compose.ui
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
+import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -70,6 +74,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import io.nekohasekai.libbox.Libbox
 import io.singbox.compose.BuildConfig
 import io.singbox.compose.data.AppProxyMode
@@ -103,7 +108,36 @@ fun SettingsScreen(
     var showRuntime by remember { mutableStateOf(false) }
     var showTun by remember { mutableStateOf(false) }
     var showWifi by remember { mutableStateOf(false) }
+    var wifiPermissionDenied by remember { mutableStateOf(false) }
+    var pendingWifiNetworks by remember { mutableStateOf<Set<String>?>(null) }
     var showAbout by remember { mutableStateOf(false) }
+    val wifiPermission = requiredWifiPermission()
+    val wifiPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        val networks = pendingWifiNetworks
+        pendingWifiNetworks = null
+        if (networks != null) {
+            if (grants[wifiPermission] == true || hasWifiPermission(context)) {
+                onBlockedWifi(networks)
+                showWifi = false
+                wifiPermissionDenied = false
+            } else {
+                wifiPermissionDenied = true
+            }
+        }
+    }
+
+    fun saveWifiRules(networks: Set<String>) {
+        wifiPermissionDenied = false
+        if (networks.isEmpty() || hasWifiPermission(context)) {
+            onBlockedWifi(networks)
+            showWifi = false
+        } else {
+            pendingWifiNetworks = networks
+            wifiPermissionLauncher.launch(arrayOf(wifiPermission))
+        }
+    }
 
     Column(
         modifier = modifier
@@ -249,7 +283,10 @@ fun SettingsScreen(
                         modifier = Modifier.size(15.dp),
                     )
                 },
-                onClick = { showWifi = true },
+                onClick = {
+                    wifiPermissionDenied = false
+                    showWifi = true
+                },
             )
         }
         Spacer(Modifier.height(15.dp))
@@ -348,11 +385,9 @@ fun SettingsScreen(
     if (showWifi) {
         WifiFilterDialog(
             initialNetworks = snapshot.settings.blockedWifiSsids,
+            permissionDenied = wifiPermissionDenied,
             onDismiss = { showWifi = false },
-            onApply = {
-                onBlockedWifi(it)
-                showWifi = false
-            },
+            onApply = ::saveWifiRules,
         )
     }
 
@@ -697,6 +732,7 @@ private fun AppListAccessDialog(
 @Composable
 private fun WifiFilterDialog(
     initialNetworks: Set<String>,
+    permissionDenied: Boolean,
     onDismiss: () -> Unit,
     onApply: (Set<String>) -> Unit,
 ) {
@@ -707,13 +743,30 @@ private fun WifiFilterDialog(
         title = "Wi-Fi 自动断开",
         onDismissRequest = onDismiss,
         confirmText = "保存",
-        onConfirm = { onApply(networks) },
+        onConfirm = {
+            val newSsid = input.trim()
+            onApply(if (newSsid.isBlank()) networks else networks + newSsid)
+        },
     ) {
         Text(
-            "VPN 已连接时，只要检测到列表中的 Wi-Fi，就会自动停止连接。手动添加可避开位置权限。",
+            "VPN 已连接时，只要检测到列表中的 Wi-Fi，就会自动停止连接。检测当前 Wi-Fi 需要授予附近的设备权限。",
             style = MaterialTheme.typography.bodyMedium,
             color = AppSemanticColors.muted,
         )
+        if (permissionDenied) {
+            Spacer(Modifier.height(9.dp))
+            Surface(
+                color = MaterialTheme.colorScheme.errorContainer,
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Text(
+                    "未获得 Wi-Fi 读取权限，规则暂时无法生效。请重新保存，并允许“附近的设备”；Android 12 及以下需允许位置信息。",
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+        }
         Spacer(Modifier.height(11.dp))
         OutlinedTextField(
             value = input,
@@ -781,6 +834,19 @@ private fun WifiFilterDialog(
         }
     }
 }
+
+private fun requiredWifiPermission(): String =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Manifest.permission.NEARBY_WIFI_DEVICES
+    } else {
+        Manifest.permission.ACCESS_FINE_LOCATION
+    }
+
+private fun hasWifiPermission(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(
+        context,
+        requiredWifiPermission(),
+    ) == PackageManager.PERMISSION_GRANTED
 
 @Composable
 private fun InfoLine(label: String, value: String) {

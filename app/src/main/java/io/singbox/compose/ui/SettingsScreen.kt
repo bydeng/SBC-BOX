@@ -71,6 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.nekohasekai.libbox.Libbox
+import io.singbox.compose.BuildConfig
 import io.singbox.compose.data.AppProxyMode
 import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.RuntimeMode
@@ -95,6 +96,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val appVersion = BuildConfig.VERSION_NAME
     var showApps by remember { mutableStateOf(false) }
     var showAppAccessPrompt by remember { mutableStateOf(false) }
     var showDns by remember { mutableStateOf(false) }
@@ -278,7 +280,7 @@ fun SettingsScreen(
         }
         Spacer(Modifier.height(18.dp))
         Text(
-            "SBC-BOX · 0.1.0",
+            "SBC-BOX · $appVersion",
             modifier = Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.labelSmall,
             color = AppSemanticColors.subtle,
@@ -361,7 +363,7 @@ fun SettingsScreen(
             confirmText = "知道了",
             onConfirm = { showAbout = false },
         ) {
-            InfoLine("应用版本", "0.1.0")
+            InfoLine("应用版本", appVersion)
             InfoLine("内核版本", coreVersion())
             InfoLine("内核架构", "arm64-v8a")
             InfoLine("内核提交", "36c518d82feb")

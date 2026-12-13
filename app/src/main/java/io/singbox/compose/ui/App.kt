@@ -74,6 +74,7 @@ fun SingBoxApp(
     onImport: (List<ProxyProfile>) -> Unit,
     onTheme: (ThemeMode) -> Unit,
     onRoutingMode: (RoutingMode) -> Unit,
+    onBypassLan: (Boolean) -> Unit,
     onBlockQuic: (Boolean) -> Unit,
     onBlockAds: (Boolean) -> Unit,
     onGooglePlay: (Boolean) -> Unit,
@@ -151,6 +152,7 @@ fun SingBoxApp(
                     AppTab.ROUTING -> RoutingScreen(
                         snapshot = snapshot,
                         onMode = onRoutingMode,
+                        onBypassLan = onBypassLan,
                         onBlockQuic = onBlockQuic,
                         onBlockAds = onBlockAds,
                         onGooglePlay = onGooglePlay,

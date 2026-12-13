@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -46,6 +47,7 @@ import io.singbox.compose.data.UiSnapshot
 fun RoutingScreen(
     snapshot: UiSnapshot,
     onMode: (RoutingMode) -> Unit,
+    onBypassLan: (Boolean) -> Unit,
     onBlockQuic: (Boolean) -> Unit,
     onBlockAds: (Boolean) -> Unit,
     onGooglePlay: (Boolean) -> Unit,
@@ -78,6 +80,16 @@ fun RoutingScreen(
         }
         Spacer(Modifier.height(9.dp))
         SectionCard {
+            RuleRow(
+                title = "局域网与本地域名",
+                subtitle = "私有 IP、.local/.lan 等本地域名 · 直连",
+                icon = Icons.Rounded.Wifi,
+                color = AppSemanticColors.sage,
+                checked = routing.bypassLan,
+                enabled = true,
+                onCheckedChange = onBypassLan,
+            )
+            RuleDivider()
             RuleRow(
                 title = "阻止 QUIC",
                 subtitle = "UDP 443 · 避免应用绕过代理",
@@ -130,7 +142,7 @@ fun RoutingScreen(
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            "首次使用规则分流时会下载 SagerNet 规则集并缓存在本机，之后每 7 天更新一次。切换为全局或直连模式时不会加载这些规则。",
+            "局域网与本地域名规则在全局模式下也优先直连。其他 SagerNet 规则集随 APP 离线初始化，并每 7 天尝试更新。",
             modifier = Modifier.padding(horizontal = 5.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = AppSemanticColors.subtle,

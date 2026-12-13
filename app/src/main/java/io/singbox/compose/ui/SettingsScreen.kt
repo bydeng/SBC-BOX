@@ -394,6 +394,7 @@ private fun AppProxyDialog(
         title = "应用代理",
         onDismissRequest = onDismiss,
         confirmText = "应用",
+        confirmEnabled = mode != AppProxyMode.INCLUDE || selected.isNotEmpty(),
         onConfirm = { onApply(mode, selected) },
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -416,7 +417,7 @@ private fun AppProxyDialog(
         Text(
             when (mode) {
                 AppProxyMode.ALL -> "所有应用都经过 VPN。"
-                AppProxyMode.INCLUDE -> "仅勾选的应用经过 VPN。未选择应用时按“全部”处理。"
+                AppProxyMode.INCLUDE -> "仅勾选的应用进入 VPN；未勾选的应用直接使用系统网络，不经过内核。"
                 AppProxyMode.EXCLUDE -> "勾选的应用不经过 VPN，其余应用正常代理。"
             },
             modifier = Modifier.padding(top = 8.dp, bottom = 9.dp),

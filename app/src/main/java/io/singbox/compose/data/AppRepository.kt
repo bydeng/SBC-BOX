@@ -36,6 +36,7 @@ class AppRepository(context: Context) {
                 preferences.getString(KEY_ROUTING_MODE, RoutingMode.RULES.name),
                 RoutingMode.RULES,
             ),
+            bypassLan = preferences.getBoolean(KEY_BYPASS_LAN, true),
             blockQuic = preferences.getBoolean(KEY_BLOCK_QUIC, true),
             blockAds = preferences.getBoolean(KEY_BLOCK_ADS, true),
             googlePlay = preferences.getBoolean(KEY_GOOGLE_PLAY, true),
@@ -76,6 +77,7 @@ class AppRepository(context: Context) {
     fun saveRouting(routing: RoutingSettings) {
         preferences.edit()
             .putString(KEY_ROUTING_MODE, routing.mode.name)
+            .putBoolean(KEY_BYPASS_LAN, routing.bypassLan)
             .putBoolean(KEY_BLOCK_QUIC, routing.blockQuic)
             .putBoolean(KEY_BLOCK_ADS, routing.blockAds)
             .putBoolean(KEY_GOOGLE_PLAY, routing.googlePlay)
@@ -106,6 +108,7 @@ class AppRepository(context: Context) {
         const val KEY_APP_PACKAGES = "app_packages"
         const val KEY_BLOCKED_WIFI = "blocked_wifi"
         const val KEY_ROUTING_MODE = "routing_mode"
+        const val KEY_BYPASS_LAN = "bypass_lan"
         const val KEY_BLOCK_QUIC = "block_quic"
         const val KEY_BLOCK_ADS = "block_ads"
         const val KEY_GOOGLE_PLAY = "google_play"

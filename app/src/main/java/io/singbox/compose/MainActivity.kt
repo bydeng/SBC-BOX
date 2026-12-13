@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.singbox.compose.core.ConnectionStateBus
 import io.singbox.compose.core.ServiceController
+import io.singbox.compose.data.AppProxyMode
 import io.singbox.compose.ui.AppViewModel
 import io.singbox.compose.ui.MorandiTheme
 import io.singbox.compose.ui.SingBoxApp
@@ -54,8 +55,14 @@ class MainActivity : ComponentActivity() {
                     snapshot = snapshot,
                     connection = connection,
                     onToggleConnection = {
-                        viewModel.buildConfig()?.let { (config, nodeName) ->
-                            requestTunnelStart(config, nodeName)
+                        if (snapshot.settings.appProxyMode == AppProxyMode.INCLUDE &&
+                            snapshot.settings.appPackages.isEmpty()
+                        ) {
+                            ConnectionStateBus.setError("白名单模式下请先勾选至少一个应用")
+                        } else {
+                            viewModel.buildConfig()?.let { (config, nodeName) ->
+                                requestTunnelStart(config, nodeName)
+                            }
                         }
                     },
                     onSelectProfile = viewModel::selectProfile,
@@ -64,6 +71,7 @@ class MainActivity : ComponentActivity() {
                     onImport = viewModel::addProfiles,
                     onTheme = viewModel::updateTheme,
                     onRoutingMode = viewModel::setRoutingMode,
+                    onBypassLan = viewModel::setBypassLan,
                     onBlockQuic = viewModel::setBlockQuic,
                     onBlockAds = viewModel::setBlockAds,
                     onGooglePlay = viewModel::setGooglePlay,

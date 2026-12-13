@@ -18,6 +18,36 @@ object ConfigBuilder {
         val rules = JSONArray()
             .put(JSONObject().put("action", "sniff"))
         val ruleSets = JSONArray()
+        if (routing.bypassLan) {
+            rules.put(
+                JSONObject()
+                    .put("ip_is_private", true)
+                    .put("outbound", "direct"),
+            )
+            rules.put(
+                JSONObject()
+                    .put(
+                        "domain_suffix",
+                        JSONArray(
+                            listOf(
+                                "local",
+                                "localhost",
+                                "lan",
+                                "home",
+                                "home.arpa",
+                                "corp",
+                                "internal",
+                                "intranet",
+                                "localdomain",
+                                "mshome.net",
+                                "private",
+                                "workgroup",
+                            ),
+                        ),
+                    )
+                    .put("outbound", "direct"),
+            )
+        }
         if (routing.mode == RoutingMode.RULES) {
             if (routing.blockQuic) {
                 rules.put(

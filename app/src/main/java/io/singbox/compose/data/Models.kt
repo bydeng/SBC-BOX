@@ -83,6 +83,7 @@ data class AppSettings(
 
 data class RoutingSettings(
     val mode: RoutingMode = RoutingMode.RULES,
+    val bypassLan: Boolean = true,
     val blockQuic: Boolean = true,
     val blockAds: Boolean = true,
     val googlePlay: Boolean = true,

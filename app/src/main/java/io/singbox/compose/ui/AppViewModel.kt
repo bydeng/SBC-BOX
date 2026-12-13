@@ -95,6 +95,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setBlockQuic(enabled: Boolean) = updateRouting { it.copy(blockQuic = enabled) }
 
+    fun setBypassLan(enabled: Boolean) = updateRouting { it.copy(bypassLan = enabled) }
+
     fun setBlockAds(enabled: Boolean) = updateRouting { it.copy(blockAds = enabled) }
 
     fun setGooglePlay(enabled: Boolean) = updateRouting { it.copy(googlePlay = enabled) }

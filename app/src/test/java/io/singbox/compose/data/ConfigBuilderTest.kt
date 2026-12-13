@@ -35,6 +35,14 @@ class ConfigBuilderTest {
         assertTrue(route.getJSONArray("rules").toString().contains("browserleaks.com"))
         assertTrue(route.getJSONArray("rules").toString().contains("api.github.com"))
         assertTrue(config.getJSONObject("dns").has("servers"))
+        val dnsRules = config.getJSONObject("dns").getJSONArray("rules")
+        val forcedDnsRule = (0 until dnsRules.length())
+            .map { dnsRules.getJSONObject(it) }
+            .first { it.toString().contains("browserleaks.com") }
+        assertEquals("dns-remote", forcedDnsRule.getString("server"))
+        val forcedDnsIndex = dnsRules.toString().indexOf("browserleaks.com")
+        val chinaDnsIndex = dnsRules.toString().indexOf("\"rule_set\":\"cn-domain\"")
+        assertTrue(forcedDnsIndex in 0 until chinaDnsIndex)
         assertEquals("ipv4_only", config.getJSONObject("dns").getString("strategy"))
         assertEquals(1, inbound.getJSONArray("address").length())
         assertEquals(1, inbound.getJSONArray("route_address").length())

@@ -16,18 +16,16 @@ data class VpnConnectionState(
     val nodeName: String = "",
     val message: String = "",
     val startedAt: Long = 0,
-    val traffic: TrafficSnapshot = TrafficSnapshot(),
 )
 
 object ConnectionStateBus {
     private val mutableState = MutableStateFlow(VpnConnectionState())
     val state = mutableState.asStateFlow()
-
-    fun update(transform: (VpnConnectionState) -> VpnConnectionState) {
-        mutableState.value = transform(mutableState.value)
-    }
+    private val mutableTraffic = MutableStateFlow(TrafficSnapshot())
+    val traffic = mutableTraffic.asStateFlow()
 
     fun setConnecting(nodeName: String) {
+        mutableTraffic.value = TrafficSnapshot()
         mutableState.value = VpnConnectionState(
             status = VpnStatus.CONNECTING,
             nodeName = nodeName,
@@ -47,6 +45,7 @@ object ConnectionStateBus {
     }
 
     fun setDisconnected(message: String = "") {
+        mutableTraffic.value = TrafficSnapshot()
         mutableState.value = VpnConnectionState(
             status = VpnStatus.DISCONNECTED,
             message = message,
@@ -58,5 +57,9 @@ object ConnectionStateBus {
             status = VpnStatus.ERROR,
             message = message,
         )
+    }
+
+    fun updateTraffic(value: TrafficSnapshot) {
+        mutableTraffic.value = value
     }
 }

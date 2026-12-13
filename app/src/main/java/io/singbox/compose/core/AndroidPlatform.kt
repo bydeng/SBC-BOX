@@ -117,7 +117,7 @@ class AndroidPlatform(
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            builder.setMetered(false)
+            builder.setMetered(isUnderlyingNetworkMetered())
             if (options.isHTTPProxyEnabled) {
                 runCatching {
                     builder.setHttpProxy(
@@ -183,24 +183,20 @@ class AndroidPlatform(
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 val capabilities = connectivity.getNetworkCapabilities(network)
-                if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) != true) {
-                    underlyingNetwork = network
-                    notifyInterface(listener, network, capabilities)
-                }
+                updateUnderlyingNetwork(listener, network, capabilities)
             }
 
             override fun onCapabilitiesChanged(
                 network: Network,
                 networkCapabilities: NetworkCapabilities,
             ) {
-                if (!networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
-                    underlyingNetwork = network
-                    notifyInterface(listener, network, networkCapabilities)
-                }
+                updateUnderlyingNetwork(listener, network, networkCapabilities)
             }
 
             override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
-                notifyInterface(listener, network)
+                if (network == underlyingNetwork) {
+                    notifyInterface(listener, network)
+                }
             }
 
             override fun onLost(network: Network) {
@@ -210,11 +206,42 @@ class AndroidPlatform(
         runCatching {
             val request = NetworkRequest.Builder()
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
                 .build()
             connectivity.registerNetworkCallback(request, callback, handler)
             monitorCallbacks[listener] = callback
         }
+    }
+
+    private fun updateUnderlyingNetwork(
+        listener: InterfaceUpdateListener,
+        network: Network,
+        capabilities: NetworkCapabilities?,
+    ) {
+        if (capabilities == null ||
+            !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
+            !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ||
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+        ) {
+            return
+        }
+        underlyingNetwork = network
+        runCatching { service.setUnderlyingNetworks(arrayOf(network)) }
+        notifyInterface(listener, network, capabilities)
+    }
+
+    private fun isUnderlyingNetworkMetered(): Boolean {
+        val network = underlyingNetwork
+            ?: connectivity.allNetworks.firstOrNull { candidate ->
+                val capabilities = connectivity.getNetworkCapabilities(candidate)
+                capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
+                    !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+            }
+            ?: return true
+        val capabilities = connectivity.getNetworkCapabilities(network) ?: return true
+        return !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }
 
     override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {

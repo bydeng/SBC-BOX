@@ -49,7 +49,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import io.singbox.compose.BuildConfig
+import io.singbox.compose.core.ConnectionStateBus
 import io.singbox.compose.core.VpnConnectionState
 import io.singbox.compose.core.VpnStatus
 import io.singbox.compose.data.ProxyProfile
@@ -227,10 +232,14 @@ private fun ConnectionHero(
         VpnStatus.DISCONNECTED -> "未连接"
     }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(connection.status, connection.startedAt) {
-        while (connection.status == VpnStatus.CONNECTED) {
-            now = System.currentTimeMillis()
-            delay(1000)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val traffic by ConnectionStateBus.traffic.collectAsStateWithLifecycle()
+    LaunchedEffect(connection.status, connection.startedAt, lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (connection.status == VpnStatus.CONNECTED) {
+                now = System.currentTimeMillis()
+                delay(1000)
+            }
         }
     }
     val elapsed = if (connection.status == VpnStatus.CONNECTED && connection.startedAt > 0) {
@@ -327,7 +336,7 @@ private fun ConnectionHero(
             ) {
                 TrafficValue(
                     label = "上传速度",
-                    value = formatRate(connection.traffic.uplink),
+                    value = formatRate(traffic.uplink),
                     icon = {
                         Icon(
                             Icons.Rounded.ArrowUpward,
@@ -346,7 +355,7 @@ private fun ConnectionHero(
                 )
                 TrafficValue(
                     label = "下载速度",
-                    value = formatRate(connection.traffic.downlink),
+                    value = formatRate(traffic.downlink),
                     icon = {
                         Icon(
                             Icons.Rounded.ArrowDownward,

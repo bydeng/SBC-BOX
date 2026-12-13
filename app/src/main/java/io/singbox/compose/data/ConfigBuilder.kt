@@ -36,15 +36,7 @@ object ConfigBuilder {
                 JSONObject()
                     .put(
                         "domain_suffix",
-                        JSONArray(
-                            listOf(
-                                "browserleaks.com",
-                                "browserleaks.org",
-                                "api.github.com",
-                                "github.com",
-                                "githubusercontent.com",
-                            ),
-                        ),
+                        JSONArray(forcedProxyDomains),
                     )
                     .put("outbound", "proxy"),
             )
@@ -303,6 +295,13 @@ object ConfigBuilder {
                     .put("domain_suffix", JSONArray(localDomainSuffixes))
                     .put("server", "dns-local"),
             )
+        if (routing.mode != RoutingMode.DIRECT) {
+            rules.put(
+                JSONObject()
+                    .put("domain_suffix", JSONArray(forcedProxyDomains))
+                    .put("server", "dns-remote"),
+            )
+        }
         if (routing.mode == RoutingMode.RULES && routing.chinaDomains) {
             rules.put(
                 JSONObject()
@@ -404,6 +403,14 @@ object ConfigBuilder {
         "intranet",
         "localdomain",
         "workgroup",
+    )
+
+    private val forcedProxyDomains = listOf(
+        "browserleaks.com",
+        "browserleaks.org",
+        "api.github.com",
+        "github.com",
+        "githubusercontent.com",
     )
 
     fun profileNodeTag(profileId: String): String = "node-$profileId"

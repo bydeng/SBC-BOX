@@ -177,6 +177,28 @@ class AppRepository(private val context: Context) {
         return valid
     }
 
+    fun saveActiveService(config: String, nodeName: String) {
+        preferences.edit()
+            .putString(KEY_ACTIVE_SERVICE_CONFIG, config)
+            .putString(KEY_ACTIVE_SERVICE_NODE, nodeName)
+            .apply()
+    }
+
+    fun loadActiveService(): Pair<String, String>? {
+        val config = preferences.getString(KEY_ACTIVE_SERVICE_CONFIG, null)
+            ?.takeIf { it.isNotBlank() }
+            ?: return null
+        val nodeName = preferences.getString(KEY_ACTIVE_SERVICE_NODE, "").orEmpty()
+        return config to nodeName
+    }
+
+    fun clearActiveService() {
+        preferences.edit()
+            .remove(KEY_ACTIVE_SERVICE_CONFIG)
+            .remove(KEY_ACTIVE_SERVICE_NODE)
+            .apply()
+    }
+
     private fun seedBuiltInRules(stored: List<CustomRouteRule>): List<CustomRouteRule> {
         val builtIns = createBuiltInRules()
         if (preferences.getBoolean(KEY_BUILTIN_RULES_INITIALIZED, false)) return stored
@@ -273,5 +295,7 @@ class AppRepository(private val context: Context) {
         const val KEY_CUSTOM_RULES = "custom_rules"
         const val KEY_BUILTIN_RULES_INITIALIZED = "builtin_rules_initialized"
         const val KEY_INTERNAL_START_TOKEN = "internal_start_token"
+        const val KEY_ACTIVE_SERVICE_CONFIG = "active_service_config"
+        const val KEY_ACTIVE_SERVICE_NODE = "active_service_node"
     }
 }

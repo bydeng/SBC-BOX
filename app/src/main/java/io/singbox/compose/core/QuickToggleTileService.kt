@@ -17,13 +17,17 @@ import io.singbox.compose.R
 import io.singbox.compose.data.AppRepository
 import io.singbox.compose.data.ConfigBuilder
 import io.singbox.compose.data.RuntimeMode
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 
 class QuickToggleTileService : TileService() {
     companion object {
@@ -57,12 +61,16 @@ class QuickToggleTileService : TileService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var observeJob: Job? = null
+    private val starting = AtomicBoolean(false)
 
     override fun onStartListening() {
         super.onStartListening()
         observeJob?.cancel()
         observeJob = scope.launch {
-            ConnectionStateBus.state.collectLatest { updateTile(it) }
+            ConnectionStateBus.state
+                .map { it.status to it.nodeName }
+                .distinctUntilChanged()
+                .collectLatest { updateTile(ConnectionStateBus.state.value) }
         }
     }
 
@@ -79,29 +87,44 @@ class QuickToggleTileService : TileService() {
     override fun onClick() {
         when (ConnectionStateBus.state.value.status) {
             VpnStatus.CONNECTED, VpnStatus.CONNECTING -> ServiceController.stop(this)
-            else -> startFromSavedProfile()
+            else -> if (starting.compareAndSet(false, true)) {
+                scope.launch {
+                    try {
+                        val prepared = withContext(Dispatchers.IO) {
+                            val snapshot = AppRepository(this@QuickToggleTileService).load()
+                            val profile = snapshot.selectedProfile
+                                ?: return@withContext null
+                            PreparedStart(
+                                config = ConfigBuilder.build(
+                                    profile,
+                                    snapshot.routing,
+                                    snapshot.settings,
+                                    snapshot.profiles,
+                                    snapshot.customRules,
+                                ),
+                                nodeName = profile.name,
+                                runtimeMode = snapshot.settings.runtimeMode,
+                            )
+                        }
+                        if (prepared == null) {
+                            openApp()
+                        } else {
+                            startPreparedProfile(prepared)
+                        }
+                    } finally {
+                        starting.set(false)
+                    }
+                }
+            }
         }
     }
 
     @SuppressLint("StartActivityAndCollapseDeprecated")
-    private fun startFromSavedProfile() {
-        val snapshot = AppRepository(this).load()
-        val profile = snapshot.selectedProfile
-        if (profile == null) {
-            openApp()
-            return
-        }
-        val config = ConfigBuilder.build(
-            profile,
-            snapshot.routing,
-            snapshot.settings,
-            snapshot.profiles,
-            snapshot.customRules,
-        )
-        if (snapshot.settings.runtimeMode == RuntimeMode.PROXY ||
+    private fun startPreparedProfile(prepared: PreparedStart) {
+        if (prepared.runtimeMode == RuntimeMode.PROXY ||
             VpnService.prepare(this) == null
         ) {
-            ServiceController.start(this, config, profile.name)
+            ServiceController.start(this, prepared.config, prepared.nodeName)
         } else {
             val intent = Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -178,4 +201,10 @@ class QuickToggleTileService : TileService() {
         tile.icon = Icon.createWithResource(this, R.drawable.ic_notification)
         tile.updateTile()
     }
+
+    private data class PreparedStart(
+        val config: String,
+        val nodeName: String,
+        val runtimeMode: RuntimeMode,
+    )
 }

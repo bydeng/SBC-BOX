@@ -17,24 +17,29 @@ object WifiSsidReader {
     @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION")
     fun current(context: Context): CurrentWifi? {
-        val candidates = buildList {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val connectivity = context.applicationContext
-                    .getSystemService(ConnectivityManager::class.java)
-                connectivity?.allNetworks?.forEach { network ->
-                    val capabilities = connectivity.getNetworkCapabilities(network)
-                    if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) {
-                        (capabilities.transportInfo as? WifiInfo)?.let { add(it.toCurrentWifi()) }
-                    }
-                }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val connectivity = context.applicationContext
+                .getSystemService(ConnectivityManager::class.java)
+            connectivity?.allNetworks?.forEach { network ->
+                val capabilities = connectivity.getNetworkCapabilities(network)
+                fromCapabilities(capabilities)?.let { return it }
             }
-            val manager = context.applicationContext
-                .getSystemService(Context.WIFI_SERVICE) as? WifiManager
-            runCatching { manager?.connectionInfo }
-                .getOrNull()
-                ?.let { add(it.toCurrentWifi()) }
         }
-        return candidates.firstOrNull { it.ssid.isNotBlank() }
+        val manager = context.applicationContext
+            .getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        return runCatching { manager?.connectionInfo }
+            .getOrNull()
+            ?.toCurrentWifi()
+            ?.takeIf { it.ssid.isNotBlank() }
+    }
+
+    fun fromCapabilities(capabilities: NetworkCapabilities?): CurrentWifi? {
+        if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) != true) {
+            return null
+        }
+        return (capabilities.transportInfo as? WifiInfo)
+            ?.toCurrentWifi()
+            ?.takeIf { it.ssid.isNotBlank() }
     }
 
     fun currentSsid(context: Context): String? = current(context)?.ssid

@@ -78,6 +78,7 @@ class MainActivity : ComponentActivity() {
                     onChinaDomains = viewModel::setChinaDomains,
                     onChinaIp = viewModel::setChinaIp,
                     onAddCustomRule = viewModel::addCustomRule,
+                    onUpdateCustomRules = viewModel::replaceCustomRules,
                     onDeleteCustomRule = viewModel::deleteCustomRule,
                     onToggleCustomRule = viewModel::setCustomRuleEnabled,
                     onAppProxy = viewModel::setAppProxy,

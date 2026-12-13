@@ -135,6 +135,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun replaceCustomRules(updatedRules: List<CustomRouteRule>) {
+        if (updatedRules.isEmpty()) return
+        mutableSnapshot.update { current ->
+            val replacements = updatedRules.associateBy { it.id }
+            val rules = current.customRules.map { replacements[it.id] ?: it }
+            repository.saveCustomRules(rules)
+            current.copy(customRules = rules)
+        }
+    }
+
     fun buildConfig(): Pair<String, String>? {
         val snapshot = mutableSnapshot.value
         val profile = snapshot.selectedProfile ?: return null

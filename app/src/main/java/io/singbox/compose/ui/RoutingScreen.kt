@@ -36,6 +36,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,12 +75,18 @@ fun RoutingScreen(
     onChinaDomains: (Boolean) -> Unit,
     onChinaIp: (Boolean) -> Unit,
     onAddCustomRule: (CustomRouteRule) -> Unit,
+    onUpdateCustomRules: (List<CustomRouteRule>) -> Unit,
     onDeleteCustomRule: (String) -> Unit,
     onToggleCustomRule: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val routing = snapshot.routing
     var showAddRule by remember { mutableStateOf(false) }
+    var updatingRules by remember { mutableStateOf(false) }
+    var updateMessage by remember { mutableStateOf("") }
+    var updateSucceeded by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
@@ -178,12 +185,67 @@ fun RoutingScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SectionHeading("自定义规则", AppSemanticColors.sage)
-            FilledTonalButton(onClick = { showAddRule = true }) {
-                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(" 添加规则")
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(
+                    onClick = {
+                        if (updatingRules) return@TextButton
+                        scope.launch {
+                            updatingRules = true
+                            updateSucceeded = true
+                            val rules = snapshot.customRules
+                            val updated = mutableListOf<CustomRouteRule>()
+                            var failures = 0
+                            var firstError = ""
+                            rules.forEachIndexed { index, rule ->
+                                updateMessage = "正在更新 ${index + 1}/${rules.size}"
+                                runCatching {
+                                    RuleDownloader.update(context, rule)
+                                }.onSuccess {
+                                    updated += it
+                                }.onFailure {
+                                    failures++
+                                    if (firstError.isBlank()) firstError = it.message.orEmpty()
+                                }
+                            }
+                            onUpdateCustomRules(updated)
+                            updateSucceeded = failures == 0
+                            updateMessage = if (failures == 0) {
+                                "已更新 ${updated.size} 条规则"
+                            } else {
+                                "成功 ${updated.size} 条，失败 $failures 条${
+                                    firstError.takeIf { it.isNotBlank() }?.let { "：$it" }.orEmpty()
+                                }"
+                            }
+                            updatingRules = false
+                        }
+                    },
+                    enabled = snapshot.customRules.isNotEmpty() && !updatingRules,
+                ) {
+                    if (updatingRules) {
+                        CircularProgressIndicator(modifier = Modifier.size(17.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text("更新规则")
+                    }
+                }
+                FilledTonalButton(onClick = { showAddRule = true }) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(" 添加规则")
+                }
             }
         }
         Spacer(Modifier.height(9.dp))
+        if (updateMessage.isNotBlank()) {
+            Text(
+                updateMessage,
+                modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (updateSucceeded) AppSemanticColors.sage else AppSemanticColors.rose,
+            )
+            Spacer(Modifier.height(6.dp))
+        }
         if (snapshot.customRules.isEmpty()) {
             SectionCard {
                 Text(

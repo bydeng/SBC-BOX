@@ -82,6 +82,7 @@ fun SingBoxApp(
     onChinaDomains: (Boolean) -> Unit,
     onChinaIp: (Boolean) -> Unit,
     onAddCustomRule: (CustomRouteRule) -> Unit,
+    onUpdateCustomRules: (List<CustomRouteRule>) -> Unit,
     onDeleteCustomRule: (String) -> Unit,
     onToggleCustomRule: (String, Boolean) -> Unit,
     onAppProxy: (AppProxyMode, Set<String>) -> Unit,
@@ -163,6 +164,7 @@ fun SingBoxApp(
                         onChinaDomains = onChinaDomains,
                         onChinaIp = onChinaIp,
                         onAddCustomRule = onAddCustomRule,
+                        onUpdateCustomRules = onUpdateCustomRules,
                         onDeleteCustomRule = onDeleteCustomRule,
                         onToggleCustomRule = onToggleCustomRule,
                     )

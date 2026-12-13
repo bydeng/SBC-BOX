@@ -1,9 +1,10 @@
 package io.singbox.compose.data
 
 import android.content.Context
+import java.io.File
 import org.json.JSONArray
 
-class AppRepository(context: Context) {
+class AppRepository(private val context: Context) {
     private val preferences =
         context.getSharedPreferences("singbox_compose", Context.MODE_PRIVATE)
 
@@ -43,7 +44,7 @@ class AppRepository(context: Context) {
             chinaDomains = preferences.getBoolean(KEY_CHINA_DOMAINS, true),
             chinaIp = preferences.getBoolean(KEY_CHINA_IP, true),
         )
-        val customRules = runCatching {
+        val storedCustomRules = runCatching {
             val array = JSONArray(preferences.getString(KEY_CUSTOM_RULES, "[]"))
             buildList {
                 for (index in 0 until array.length()) {
@@ -51,6 +52,7 @@ class AppRepository(context: Context) {
                 }
             }
         }.getOrDefault(emptyList())
+        val customRules = seedBuiltInRules(storedCustomRules)
         val savedSelection = preferences.getString(KEY_SELECTED_PROFILE, null)
         val selection = savedSelection?.takeIf { id -> profiles.any { it.id == id } }
             ?: profiles.firstOrNull()?.id
@@ -100,6 +102,62 @@ class AppRepository(context: Context) {
         preferences.edit().putString(KEY_CUSTOM_RULES, array.toString()).apply()
     }
 
+    private fun seedBuiltInRules(stored: List<CustomRouteRule>): List<CustomRouteRule> {
+        val builtIns = createBuiltInRules()
+        if (preferences.getBoolean(KEY_BUILTIN_RULES_INITIALIZED, false)) return stored
+        val existingIds = stored.mapTo(mutableSetOf()) { it.id }
+        val merged = stored + builtIns.filter { existingIds.add(it.id) }
+        val array = JSONArray()
+        merged.forEach { array.put(it.toJson()) }
+        preferences.edit()
+            .putString(KEY_CUSTOM_RULES, array.toString())
+            .putBoolean(KEY_BUILTIN_RULES_INITIALIZED, true)
+            .apply()
+        return merged
+    }
+
+    private fun createBuiltInRules(): List<CustomRouteRule> {
+        val folder = File(context.filesDir, "rules/custom").apply { mkdirs() }
+        val definitions = listOf(
+            Triple(
+                "builtin-ai",
+                "AI",
+                "category-ai-not-cn.srs" to
+                    "https://github.com/MetaCubeX/meta-rules-dat/raw/refs/heads/sing/geo/geosite/category-ai-!cn.srs",
+            ),
+            Triple(
+                "builtin-youtube",
+                "YouTube",
+                "youtube.srs" to
+                    "https://github.com/MetaCubeX/meta-rules-dat/raw/refs/heads/sing/geo/geosite/youtube.srs",
+            ),
+            Triple(
+                "builtin-telegram",
+                "Telegram",
+                "telegram.srs" to
+                    "https://github.com/MetaCubeX/meta-rules-dat/raw/refs/heads/sing/geo/geoip/telegram.srs",
+            ),
+        )
+        return definitions.map { (id, name, definition) ->
+            val (assetName, sourceUrl) = definition
+            val target = File(folder, "$id.srs")
+            if (!target.exists() || target.length() == 0L) {
+                context.assets.open("rules/builtin/$assetName").use { input ->
+                    target.outputStream().use(input::copyTo)
+                }
+            }
+            CustomRouteRule(
+                id = id,
+                name = name,
+                sourceUrl = sourceUrl,
+                localPath = target.absolutePath,
+                format = RuleSetFormat.BINARY,
+                targetProfileId = null,
+                enabled = true,
+            )
+        }
+    }
+
     private inline fun <reified T : Enum<T>> enumValue(name: String?, fallback: T): T =
         runCatching { enumValueOf<T>(name ?: "") }.getOrDefault(fallback)
 
@@ -129,5 +187,6 @@ class AppRepository(context: Context) {
         const val KEY_CHINA_DOMAINS = "china_domains"
         const val KEY_CHINA_IP = "china_ip"
         const val KEY_CUSTOM_RULES = "custom_rules"
+        const val KEY_BUILTIN_RULES_INITIALIZED = "builtin_rules_initialized"
     }
 }

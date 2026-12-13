@@ -43,6 +43,43 @@ object RuleDownloader {
         )
     }
 
+    suspend fun update(
+        context: Context,
+        rule: CustomRouteRule,
+    ): CustomRouteRule = withContext(Dispatchers.IO) {
+        val uri = URI(rule.sourceUrl.trim())
+        require(uri.scheme == "http" || uri.scheme == "https") {
+            "规则 URL 必须以 http:// 或 https:// 开头"
+        }
+        val bytes = fetch(uri.toURL().openConnection() as HttpURLConnection)
+        val format = detectFormat(bytes)
+        val folder = File(context.filesDir, "rules/custom").apply { mkdirs() }
+        val safeId = rule.id.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+        val extension = if (format == RuleSetFormat.BINARY) "srs" else "json"
+        val target = File(folder, "$safeId.$extension")
+        val temporary = File(folder, "$safeId.tmp")
+        runCatching {
+            temporary.writeBytes(bytes)
+            if (target.exists() && !target.delete()) {
+                throw IllegalStateException("无法替换旧规则文件")
+            }
+            if (!temporary.renameTo(target)) {
+                throw IllegalStateException("无法保存更新后的规则文件")
+            }
+        }.onFailure {
+            temporary.delete()
+            throw it
+        }
+        val previous = File(rule.localPath)
+        if (previous.absolutePath != target.absolutePath) {
+            previous.delete()
+        }
+        rule.copy(
+            localPath = target.absolutePath,
+            format = format,
+        )
+    }
+
     private fun fetch(connection: HttpURLConnection): ByteArray {
         connection.connectTimeout = 12_000
         connection.readTimeout = 25_000

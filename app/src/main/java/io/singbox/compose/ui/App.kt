@@ -1,6 +1,14 @@
 package io.singbox.compose.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -145,77 +154,93 @@ fun SingBoxApp(
                     .padding(bottom = padding.calculateBottomPadding())
                     .statusBarsPadding(),
             ) {
-                when (tab) {
-                    AppTab.HOME -> HomeScreen(
-                        snapshot = snapshot,
-                        connection = connection,
-                        onToggleConnection = {
-                            if (connection.status == VpnStatus.CONNECTED ||
-                                connection.status == VpnStatus.CONNECTING
-                            ) {
-                                ServiceController.stop(context)
-                            } else if (snapshot.selectedProfile == null) {
-                                scope.launch {
-                                    snackbar.showSnackbar("请先导入并选择一个节点")
+                AnimatedContent(
+                    targetState = tab,
+                    modifier = Modifier.fillMaxSize(),
+                    transitionSpec = {
+                        val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                        (
+                            fadeIn(tween(180)) +
+                                slideInHorizontally(tween(260)) { it / 14 * direction }
+                            ) togetherWith (
+                            fadeOut(tween(140)) +
+                                slideOutHorizontally(tween(220)) { -it / 14 * direction }
+                            )
+                    },
+                    label = "tab transition",
+                ) { currentTab ->
+                    when (currentTab) {
+                        AppTab.HOME -> HomeScreen(
+                            snapshot = snapshot,
+                            connection = connection,
+                            onToggleConnection = {
+                                if (connection.status == VpnStatus.CONNECTED ||
+                                    connection.status == VpnStatus.CONNECTING
+                                ) {
+                                    ServiceController.stop(context)
+                                } else if (snapshot.selectedProfile == null) {
+                                    scope.launch {
+                                        snackbar.showSnackbar("请先导入并选择一个节点")
+                                    }
+                                    tab = AppTab.NODES
+                                } else {
+                                    onToggleConnection()
                                 }
-                                tab = AppTab.NODES
-                            } else {
-                                onToggleConnection()
-                            }
-                        },
-                        onOpenNodes = { tab = AppTab.NODES },
-                        onOpenRouting = { tab = AppTab.ROUTING },
-                        onSelectProfile = onSelectProfile,
-                        onFavorite = onFavorite,
-                        onUpdateSubscription = onUpdateSubscription,
-                    )
-                    AppTab.NODES -> NodesScreen(
-                        snapshot = snapshot,
-                        onSelect = onSelectProfile,
-                        onDelete = onDeleteProfile,
-                        onLatencies = onLatencies,
-                        onFavorite = onFavorite,
-                        onImport = onImport,
-                        onUpdateSubscription = onUpdateSubscription,
-                        onRequestLatencyTest = {
-                            if (connection.status == VpnStatus.CONNECTED) {
-                                io.singbox.compose.core.LatencyTestBus.start(
-                                    snapshot.profiles.map { it.id },
-                                )
-                                ServiceController.testLatency(context)
-                            } else {
-                                scope.launch {
-                                    snackbar.showSnackbar("请先连接一个节点，再测试真实延迟")
+                            },
+                            onOpenNodes = { tab = AppTab.NODES },
+                            onOpenRouting = { tab = AppTab.ROUTING },
+                            onSelectProfile = onSelectProfile,
+                            onFavorite = onFavorite,
+                            onUpdateSubscription = onUpdateSubscription,
+                        )
+                        AppTab.NODES -> NodesScreen(
+                            snapshot = snapshot,
+                            onSelect = onSelectProfile,
+                            onDelete = onDeleteProfile,
+                            onLatencies = onLatencies,
+                            onFavorite = onFavorite,
+                            onImport = onImport,
+                            onUpdateSubscription = onUpdateSubscription,
+                            onRequestLatencyTest = {
+                                if (connection.status == VpnStatus.CONNECTED) {
+                                    io.singbox.compose.core.LatencyTestBus.start(
+                                        snapshot.profiles.map { it.id },
+                                    )
+                                    ServiceController.testLatency(context)
+                                } else {
+                                    scope.launch {
+                                        snackbar.showSnackbar("请先连接一个节点，再测试真实延迟")
+                                    }
                                 }
-                            }
-                        },
-                    )
-                    AppTab.ROUTING -> RoutingScreen(
-                        snapshot = snapshot,
-                        onMode = onRoutingMode,
-                        onBypassLan = onBypassLan,
-                        onBlockQuic = onBlockQuic,
-                        onBlockAds = onBlockAds,
-                        onGooglePlay = onGooglePlay,
-                        onChinaDomains = onChinaDomains,
-                        onChinaIp = onChinaIp,
-                        onAddCustomRule = onAddCustomRule,
-                        onUpdateCustomRules = onUpdateCustomRules,
-                        onDeleteCustomRule = onDeleteCustomRule,
-                        onToggleCustomRule = onToggleCustomRule,
-                    )
-                    AppTab.SETTINGS -> SettingsScreen(
-                        snapshot = snapshot,
-                        onTheme = onTheme,
-                        onAppProxy = onAppProxy,
-                        onConfirmAppListAccess = onConfirmAppListAccess,
-                        onBlockedWifi = onBlockedWifi,
-                        onDnsSettings = onDnsSettings,
-                        onRuntimeMode = onRuntimeMode,
-                        onTunMode = onTunMode,
-                        onIpv6 = onIpv6,
-                        onAllowLan = onAllowLan,
-                    )
+                            },
+                        )
+                        AppTab.ROUTING -> RoutingScreen(
+                            snapshot = snapshot,
+                            onMode = onRoutingMode,
+                            onBypassLan = onBypassLan,
+                            onBlockQuic = onBlockQuic,
+                            onBlockAds = onBlockAds,
+                            onGooglePlay = onGooglePlay,
+                            onChinaDomains = onChinaDomains,
+                            onChinaIp = onChinaIp,
+                            onAddCustomRule = onAddCustomRule,
+                            onUpdateCustomRules = onUpdateCustomRules,
+                            onDeleteCustomRule = onDeleteCustomRule,
+                            onToggleCustomRule = onToggleCustomRule,
+                        )
+                        AppTab.SETTINGS -> SettingsScreen(
+                            snapshot = snapshot,
+                            onTheme = onTheme,
+                            onAppProxy = onAppProxy,
+                            onConfirmAppListAccess = onConfirmAppListAccess,
+                            onBlockedWifi = onBlockedWifi,
+                            onDnsSettings = onDnsSettings,
+                            onRuntimeMode = onRuntimeMode,
+                            onTunMode = onTunMode,
+                            onIpv6 = onIpv6,
+                            onAllowLan = onAllowLan,
+                        )
+                    }
                 }
             }
         }
@@ -257,7 +282,18 @@ private fun BottomBar(
                     val active = tab == selected
                     val container by animateColorAsState(
                         if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                        animationSpec = tween(220),
                         label = "bottom nav selection",
+                    )
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (active) 1f else 0.88f,
+                        animationSpec = tween(220),
+                        label = "bottom nav icon scale",
+                    )
+                    val labelColor by animateColorAsState(
+                        if (active) MaterialTheme.colorScheme.primary else AppSemanticColors.subtle,
+                        animationSpec = tween(220),
+                        label = "bottom nav label color",
                     )
                     Column(
                         modifier = Modifier
@@ -270,7 +306,11 @@ private fun BottomBar(
                             modifier = Modifier
                                 .size(34.dp)
                                 .clip(CircleShape)
-                                .background(container),
+                                .background(container)
+                                .graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                },
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -288,11 +328,7 @@ private fun BottomBar(
                         Text(
                             tab.label,
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (active) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                AppSemanticColors.subtle
-                            },
+                            color = labelColor,
                         )
                     }
                 }

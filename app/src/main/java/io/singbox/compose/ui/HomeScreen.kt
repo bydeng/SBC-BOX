@@ -1,10 +1,19 @@
 package io.singbox.compose.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -213,12 +223,16 @@ private fun ConnectionHero(
     onToggle: () -> Unit,
 ) {
     val semantic = AppSemanticColors
-    val accent = when (connection.status) {
-        VpnStatus.CONNECTED -> semantic.sage
-        VpnStatus.CONNECTING -> semantic.blue
-        VpnStatus.ERROR -> semantic.rose
-        VpnStatus.DISCONNECTED -> semantic.warmGray
-    }
+    val accent by animateColorAsState(
+        targetValue = when (connection.status) {
+            VpnStatus.CONNECTED -> semantic.sage
+            VpnStatus.CONNECTING -> semantic.blue
+            VpnStatus.ERROR -> semantic.rose
+            VpnStatus.DISCONNECTED -> semantic.warmGray
+        },
+        animationSpec = tween(280),
+        label = "connection accent",
+    )
     val statusText = when (connection.status) {
         VpnStatus.CONNECTED -> "已连接"
         VpnStatus.CONNECTING -> "正在建立连接"
@@ -378,21 +392,38 @@ private fun ConnectionOrb(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val pulse by animateFloatAsState(
-        targetValue = if (status == VpnStatus.CONNECTING) 1.08f else 1f,
-        label = "orb pulse",
+    val pulse = remember { Animatable(1f) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.92f else 1f,
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = 520f),
+        label = "orb press scale",
     )
+    LaunchedEffect(status) {
+        if (status == VpnStatus.CONNECTING) {
+            pulse.animateTo(
+                targetValue = 1.08f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(850),
+                    repeatMode = RepeatMode.Reverse,
+                ),
+            )
+        } else {
+            pulse.animateTo(1f, tween(220))
+        }
+    }
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(156.dp)) {
             val center = Offset(size.width / 2f, size.height / 2f)
             drawCircle(
                 color = accent.copy(alpha = 0.08f),
-                radius = size.minDimension * 0.5f * pulse,
+                radius = size.minDimension * 0.5f * pulse.value,
                 center = center,
             )
             drawCircle(
                 color = accent.copy(alpha = 0.18f),
-                radius = size.minDimension * 0.39f * pulse,
+                radius = size.minDimension * 0.39f * pulse.value,
                 center = center,
             )
             drawCircle(
@@ -406,7 +437,15 @@ private fun ConnectionOrb(
             modifier = Modifier
                 .size(86.dp)
                 .clip(CircleShape)
-                .clickable(onClick = onClick),
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    onClick = onClick,
+                ),
             color = accent,
             shape = CircleShape,
             shadowElevation = 7.dp,

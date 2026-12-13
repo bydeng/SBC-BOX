@@ -144,7 +144,7 @@ fun RoutingScreen(
             RuleDivider()
             RuleRow(
                 title = "Google Play 商店",
-                subtitle = "googleapis.cn · 使用当前节点",
+                subtitle = "Google API、Play 下载与 GVT CDN · 当前节点",
                 icon = Icons.Rounded.Storefront,
                 color = AppSemanticColors.blue,
                 checked = routing.googlePlay,

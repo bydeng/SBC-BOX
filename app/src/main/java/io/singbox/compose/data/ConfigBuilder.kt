@@ -117,7 +117,7 @@ object ConfigBuilder {
             if (routing.googlePlay) {
                 rules.put(
                     JSONObject()
-                        .put("domain_suffix", JSONArray(listOf("googleapis.cn")))
+                        .put("domain_suffix", JSONArray(googlePlayDomains))
                         .put("outbound", "proxy"),
                 )
             }
@@ -308,9 +308,14 @@ object ConfigBuilder {
                     .put("server", "dns-local"),
             )
         if (routing.mode != RoutingMode.DIRECT) {
+            val forcedRemoteDomains = if (routing.googlePlay) {
+                forcedProxyDomains + googlePlayDomains
+            } else {
+                forcedProxyDomains
+            }.distinct()
             rules.put(
                 JSONObject()
-                    .put("domain_suffix", JSONArray(forcedProxyDomains))
+                    .put("domain_suffix", JSONArray(forcedRemoteDomains))
                     .put("server", "dns-remote"),
             )
         }
@@ -423,6 +428,19 @@ object ConfigBuilder {
         "api.github.com",
         "github.com",
         "githubusercontent.com",
+    )
+
+    private val googlePlayDomains = listOf(
+        "googleapis.com",
+        "googleapis.cn",
+        "android.clients.google.com",
+        "play.google.com",
+        "dl.google.com",
+        "gvt1.com",
+        "gvt2.com",
+        "ggpht.com",
+        "gstatic.com",
+        "googleusercontent.com",
     )
 
     private val localIpv4BypassRoutes = listOf(

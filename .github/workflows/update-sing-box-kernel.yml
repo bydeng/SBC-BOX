@@ -33,13 +33,12 @@ jobs:
 
       - name: Detect latest official kernel
         id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          latest="$(curl -fsSL \
-            -H "Accept: application/vnd.github+json" \
-            -H "User-Agent: SBC-BOX-kernel-updater" \
-            https://api.github.com/repos/SagerNet/sing-box/releases/latest \
-            | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"].removeprefix("v"))')"
+          latest="$(gh api repos/SagerNet/sing-box/releases/latest \
+            --jq '.tag_name | ltrimstr("v")')"
           current="$(tr -d '[:space:]' < app/libs/kernel-version.txt)"
           echo "current_version=$current" >> "$GITHUB_OUTPUT"
           echo "upstream_version=$latest" >> "$GITHUB_OUTPUT"

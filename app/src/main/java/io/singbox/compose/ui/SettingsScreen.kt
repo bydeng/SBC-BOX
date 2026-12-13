@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.wifi.WifiManager
 import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
@@ -114,36 +115,7 @@ fun SettingsScreen(
     var showTun by remember { mutableStateOf(false) }
     var showWifi by remember { mutableStateOf(false) }
     var showUpdate by remember { mutableStateOf(false) }
-    var wifiPermissionDenied by remember { mutableStateOf(false) }
-    var pendingWifiNetworks by remember { mutableStateOf<Set<String>?>(null) }
     var showAbout by remember { mutableStateOf(false) }
-    val wifiPermission = requiredWifiPermission()
-    val wifiPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions(),
-    ) { grants ->
-        val networks = pendingWifiNetworks
-        pendingWifiNetworks = null
-        if (networks != null) {
-            if (grants[wifiPermission] == true || hasWifiPermission(context)) {
-                onBlockedWifi(networks)
-                showWifi = false
-                wifiPermissionDenied = false
-            } else {
-                wifiPermissionDenied = true
-            }
-        }
-    }
-
-    fun saveWifiRules(networks: Set<String>) {
-        wifiPermissionDenied = false
-        if (networks.isEmpty() || hasWifiPermission(context)) {
-            onBlockedWifi(networks)
-            showWifi = false
-        } else {
-            pendingWifiNetworks = networks
-            wifiPermissionLauncher.launch(arrayOf(wifiPermission))
-        }
-    }
 
     Column(
         modifier = modifier
@@ -289,10 +261,7 @@ fun SettingsScreen(
                         modifier = Modifier.size(15.dp),
                     )
                 },
-                onClick = {
-                    wifiPermissionDenied = false
-                    showWifi = true
-                },
+                onClick = { showWifi = true },
             )
         }
         Spacer(Modifier.height(15.dp))
@@ -417,9 +386,11 @@ fun SettingsScreen(
     if (showWifi) {
         WifiFilterDialog(
             initialNetworks = snapshot.settings.blockedWifiSsids,
-            permissionDenied = wifiPermissionDenied,
             onDismiss = { showWifi = false },
-            onApply = ::saveWifiRules,
+            onApply = {
+                onBlockedWifi(it)
+                showWifi = false
+            },
         )
     }
 
@@ -953,24 +924,84 @@ private fun UpdateDialog(
 @Composable
 private fun WifiFilterDialog(
     initialNetworks: Set<String>,
-    permissionDenied: Boolean,
     onDismiss: () -> Unit,
     onApply: (Set<String>) -> Unit,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var networks by remember { mutableStateOf(initialNetworks) }
     var input by remember { mutableStateOf("") }
+    var currentSsid by remember { mutableStateOf<String?>(null) }
+    var scanning by remember { mutableStateOf(true) }
+    var permissionDenied by remember { mutableStateOf(false) }
+    var pendingNetworks by remember { mutableStateOf<Set<String>?>(null) }
+    val wifiPermission = requiredWifiPermission()
+    val wifiPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        val granted = grants[wifiPermission] == true || hasWifiPermission(context)
+        val pending = pendingNetworks
+        pendingNetworks = null
+        if (pending != null) {
+            if (granted) {
+                onApply(pending)
+            } else {
+                permissionDenied = true
+            }
+        } else if (granted) {
+            permissionDenied = false
+            scanning = true
+            scope.launch {
+                currentSsid = withContext(Dispatchers.IO) {
+                    readCurrentWifiSsid(context)
+                }
+                scanning = false
+            }
+        } else {
+            scanning = false
+            permissionDenied = true
+        }
+    }
+
+    fun scanCurrentWifiOnce() {
+        if (!hasWifiPermission(context)) {
+            permissionDenied = false
+            wifiPermissionLauncher.launch(arrayOf(wifiPermission))
+            return
+        }
+        scanning = true
+        scope.launch {
+            currentSsid = withContext(Dispatchers.IO) {
+                readCurrentWifiSsid(context)
+            }
+            scanning = false
+        }
+    }
+
+    fun save() {
+        val newSsid = input.trim()
+        val merged = if (newSsid.isBlank()) networks else networks + newSsid
+        permissionDenied = false
+        if (merged.isEmpty() || hasWifiPermission(context)) {
+            onApply(merged)
+        } else {
+            pendingNetworks = merged
+            wifiPermissionLauncher.launch(arrayOf(wifiPermission))
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        scanCurrentWifiOnce()
+    }
 
     UnifiedDialog(
         title = "Wi-Fi 自动断开",
         onDismissRequest = onDismiss,
         confirmText = "保存",
-        onConfirm = {
-            val newSsid = input.trim()
-            onApply(if (newSsid.isBlank()) networks else networks + newSsid)
-        },
+        onConfirm = ::save,
     ) {
         Text(
-            "VPN 已连接时，只要检测到列表中的 Wi-Fi，就会自动停止连接。检测当前 Wi-Fi 需要授予附近的设备权限。",
+            "VPN 已连接时，只要检测到列表中的 Wi-Fi，就会自动停止连接。打开此页面时只读取一次当前 Wi-Fi。",
             style = MaterialTheme.typography.bodyMedium,
             color = AppSemanticColors.muted,
         )
@@ -986,6 +1017,55 @@ private fun WifiFilterDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onErrorContainer,
                 )
+            }
+        }
+        Spacer(Modifier.height(11.dp))
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            shape = RoundedCornerShape(14.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Rounded.Wifi,
+                    contentDescription = null,
+                    tint = AppSemanticColors.blue,
+                    modifier = Modifier.size(18.dp),
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 8.dp),
+                ) {
+                    Text(
+                        "当前 Wi-Fi",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AppSemanticColors.subtle,
+                    )
+                    Text(
+                        when {
+                            scanning -> "正在读取…"
+                            currentSsid != null -> currentSsid.orEmpty()
+                            else -> "未连接 Wi-Fi 或无法读取"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                val ssid = currentSsid
+                if (!scanning && ssid != null) {
+                    TextButton(
+                        onClick = { networks = networks + ssid },
+                        enabled = ssid !in networks,
+                    ) {
+                        Text(if (ssid in networks) "已加入" else "加入")
+                    }
+                }
             }
         }
         Spacer(Modifier.height(11.dp))
@@ -1068,6 +1148,16 @@ private fun hasWifiPermission(context: Context): Boolean =
         context,
         requiredWifiPermission(),
     ) == PackageManager.PERMISSION_GRANTED
+
+@Suppress("DEPRECATION")
+private fun readCurrentWifiSsid(context: Context): String? {
+    val manager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        ?: return null
+    return runCatching { manager.connectionInfo.ssid }
+        .getOrNull()
+        ?.trim('"')
+        ?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
+}
 
 @Composable
 private fun InfoLine(label: String, value: String) {

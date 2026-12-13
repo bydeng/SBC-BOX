@@ -70,7 +70,10 @@ import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.ShareLinkParser
 import io.singbox.compose.data.UiSnapshot
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
+import java.net.URLDecoder
+import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -82,7 +85,7 @@ fun NodesScreen(
     onDelete: (String) -> Unit,
     onLatency: (String, Int?) -> Unit,
     onFavorite: (String, Boolean) -> Unit,
-    onImport: (List<ProxyProfile>) -> Unit,
+    onImport: (List<ProxyProfile>, String) -> Unit,
     onRequestLatencyTest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -112,13 +115,13 @@ fun NodesScreen(
 
     Column(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.padding(horizontal = 18.dp)) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
             BrandHeader(
                 title = "节点",
                 eyebrow = "NODE LIBRARY",
                 onMore = { showImport = true },
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
             OutlinedTextField(
                 value = search,
                 onValueChange = { search = it },
@@ -130,7 +133,7 @@ fun NodesScreen(
                 singleLine = true,
                 shape = RoundedCornerShape(18.dp),
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(7.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -157,7 +160,7 @@ fun NodesScreen(
                     )
                 }
             }
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(4.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -202,7 +205,7 @@ fun NodesScreen(
                     },
                 )
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(4.dp))
         }
 
         if (filtered.isEmpty()) {
@@ -247,15 +250,15 @@ fun NodesScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp),
+                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 item {
                     Text(
                         text = "轻触选择 · 星标收藏 · 右侧菜单可测速或删除",
                         style = MaterialTheme.typography.labelSmall,
                         color = AppSemanticColors.subtle,
-                        modifier = Modifier.padding(horizontal = 3.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = 3.dp, vertical = 2.dp),
                     )
                 }
                 items(filtered, key = { it.id }) { profile ->
@@ -274,8 +277,8 @@ fun NodesScreen(
     if (showImport) {
         ImportNodesDialog(
             onDismiss = { showImport = false },
-            onImport = { nodes ->
-                onImport(nodes)
+            onImport = { nodes, subscriptionName ->
+                onImport(nodes, subscriptionName)
                 filter = "全部"
                 showImport = false
             },
@@ -352,7 +355,7 @@ private fun NodeCard(
         tonalElevation = 0.dp,
     ) {
         Row(
-            modifier = Modifier.padding(start = 13.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+            modifier = Modifier.padding(start = 10.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(
@@ -375,8 +378,8 @@ private fun NodeCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Row(
-                    modifier = Modifier.padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    modifier = Modifier.padding(top = 1.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -384,13 +387,13 @@ private fun NodeCard(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                            .padding(horizontal = 5.dp, vertical = 1.dp),
                         style = MaterialTheme.typography.labelSmall,
                         color = semantic.blue,
                     )
                     Text(
                         profile.host,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = semantic.muted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -402,7 +405,10 @@ private fun NodeCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = latencyColor(profile.latencyMs),
             )
-            IconButton(onClick = onFavorite) {
+            IconButton(
+                onClick = onFavorite,
+                modifier = Modifier.size(34.dp),
+            ) {
                 Icon(
                     imageVector = if (profile.favorite) {
                         Icons.Rounded.Star
@@ -417,7 +423,10 @@ private fun NodeCard(
                     },
                 )
             }
-            IconButton(onClick = onMore) {
+            IconButton(
+                onClick = onMore,
+                modifier = Modifier.size(34.dp),
+            ) {
                 Icon(Icons.Rounded.MoreHoriz, contentDescription = "节点菜单")
             }
         }
@@ -427,7 +436,7 @@ private fun NodeCard(
 @Composable
 private fun ImportNodesDialog(
     onDismiss: () -> Unit,
-    onImport: (List<ProxyProfile>) -> Unit,
+    onImport: (List<ProxyProfile>, String) -> Unit,
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -446,17 +455,23 @@ private fun ImportNodesDialog(
                 loading = true
                 error = null
                 runCatching {
-                    val actualContent = if (content.trim().startsWith("http://") ||
-                        content.trim().startsWith("https://")
-                    ) {
-                        fetchSubscription(content.trim())
+                    val source = content.trim()
+                    val isSubscriptionUrl = source.startsWith("http://") ||
+                        source.startsWith("https://")
+                    val subscriptionName = if (isSubscriptionUrl) {
+                        subscriptionNameFromUrl(source)
+                    } else {
+                        "手动导入"
+                    }
+                    val actualContent = if (isSubscriptionUrl) {
+                        fetchSubscription(source)
                     } else {
                         content
                     }
                     val nodes = withContext(Dispatchers.Default) {
                         ShareLinkParser.parseMany(actualContent)
                     }
-                    onImport(nodes)
+                    onImport(nodes, subscriptionName)
                 }.onFailure {
                     error = it.message ?: "导入失败"
                 }
@@ -545,8 +560,22 @@ private suspend fun fetchSubscription(url: String): String = withContext(Dispatc
     }
 }
 
+private fun subscriptionNameFromUrl(url: String): String = runCatching {
+    val uri = URI(url)
+    val segment = uri.path
+        ?.trimEnd('/')
+        ?.substringAfterLast('/')
+        ?.takeIf { it.isNotBlank() }
+    segment
+        ?.let { URLDecoder.decode(it, StandardCharsets.UTF_8.name()) }
+        ?.trim()
+        ?.takeIf { it.isNotBlank() }
+        ?: uri.host
+        ?: "订阅"
+}.getOrDefault("订阅")
+
 @Composable
-private fun latencyColor(latency: Int?): androidx.compose.ui.graphics.Color = when {
+internal fun latencyColor(latency: Int?): androidx.compose.ui.graphics.Color = when {
     latency == null -> AppSemanticColors.subtle
     latency < 120 -> AppSemanticColors.sage
     latency < 260 -> AppSemanticColors.sand

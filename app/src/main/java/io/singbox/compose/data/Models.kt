@@ -92,6 +92,7 @@ data class AppSettings(
     val lanBypass: Boolean = false,
     val appProxyMode: AppProxyMode = AppProxyMode.ALL,
     val appPackages: Set<String> = emptySet(),
+    val appListAccessConfirmed: Boolean = false,
     val blockedWifiSsids: Set<String> = emptySet(),
     val directDns: String = "local",
     val remoteDns: String = "https://1.1.1.1/dns-query",
@@ -156,6 +157,7 @@ data class UiSnapshot(
     val settings: AppSettings = AppSettings(),
     val routing: RoutingSettings = RoutingSettings(),
     val customRules: List<CustomRouteRule> = emptyList(),
+    val subscriptionName: String = "",
 ) {
     val selectedProfile: ProxyProfile?
         get() = profiles.firstOrNull { it.id == selectedProfileId } ?: profiles.firstOrNull()

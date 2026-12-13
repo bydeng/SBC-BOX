@@ -19,7 +19,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val mutableSnapshot = MutableStateFlow(repository.load())
     val snapshot = mutableSnapshot.asStateFlow()
 
-    fun addProfiles(profiles: List<ProxyProfile>) {
+    fun importProfiles(profiles: List<ProxyProfile>, subscriptionName: String) {
         if (profiles.isEmpty()) return
         mutableSnapshot.update { current ->
             val existing = current.profiles.mapTo(mutableSetOf()) { it.identityKey() }
@@ -30,9 +30,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val selected = current.selectedProfileId
                 ?: additions.firstOrNull()?.id
                 ?: combined.firstOrNull()?.id
+            val name = subscriptionName.trim().ifBlank {
+                current.subscriptionName.ifBlank { "手动导入" }
+            }
             repository.saveProfiles(combined)
             repository.saveSelected(selected)
-            current.copy(profiles = combined, selectedProfileId = selected)
+            repository.saveSubscriptionName(name)
+            current.copy(
+                profiles = combined,
+                selectedProfileId = selected,
+                subscriptionName = name,
+            )
         }
     }
 
@@ -95,6 +103,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAppProxy(mode: io.singbox.compose.data.AppProxyMode, packages: Set<String>) {
         updateSettings { it.copy(appProxyMode = mode, appPackages = packages) }
+    }
+
+    fun confirmAppListAccess() {
+        updateSettings { it.copy(appListAccessConfirmed = true) }
     }
 
     fun setBlockedWifi(networks: Set<String>) {

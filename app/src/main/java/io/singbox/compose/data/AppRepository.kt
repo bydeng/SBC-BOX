@@ -30,6 +30,7 @@ class AppRepository(private val context: Context) {
                 AppProxyMode.ALL,
             ),
             appPackages = readStringSet(KEY_APP_PACKAGES),
+            appListAccessConfirmed = preferences.getBoolean(KEY_APP_LIST_ACCESS_CONFIRMED, false),
             blockedWifiSsids = readStringSet(KEY_BLOCKED_WIFI),
             directDns = preferences.getString(KEY_DIRECT_DNS, "local").orEmpty(),
             remoteDns = preferences.getString(
@@ -76,7 +77,18 @@ class AppRepository(private val context: Context) {
         if (savedSelection != selection) {
             preferences.edit().putString(KEY_SELECTED_PROFILE, selection).apply()
         }
-        return UiSnapshot(profiles, selection, settings, routing, customRules)
+        val subscriptionName = preferences.getString(KEY_SUBSCRIPTION_NAME, null)
+            ?.trim()
+            .orEmpty()
+            .ifBlank { if (profiles.isNotEmpty()) "当前订阅" else "" }
+        return UiSnapshot(
+            profiles = profiles,
+            selectedProfileId = selection,
+            settings = settings,
+            routing = routing,
+            customRules = customRules,
+            subscriptionName = subscriptionName,
+        )
     }
 
     fun saveProfiles(profiles: List<ProxyProfile>) {
@@ -89,6 +101,10 @@ class AppRepository(private val context: Context) {
         preferences.edit().putString(KEY_SELECTED_PROFILE, id).apply()
     }
 
+    fun saveSubscriptionName(name: String) {
+        preferences.edit().putString(KEY_SUBSCRIPTION_NAME, name).apply()
+    }
+
     fun saveSettings(settings: AppSettings) {
         preferences.edit()
             .putString(KEY_THEME, settings.themeMode.name)
@@ -96,6 +112,7 @@ class AppRepository(private val context: Context) {
             .putBoolean(KEY_LAN_BYPASS, settings.lanBypass)
             .putString(KEY_APP_PROXY_MODE, settings.appProxyMode.name)
             .putString(KEY_APP_PACKAGES, JSONArray(settings.appPackages.toList()).toString())
+            .putBoolean(KEY_APP_LIST_ACCESS_CONFIRMED, settings.appListAccessConfirmed)
             .putString(KEY_BLOCKED_WIFI, JSONArray(settings.blockedWifiSsids.toList()).toString())
             .putString(KEY_DIRECT_DNS, settings.directDns)
             .putString(KEY_REMOTE_DNS, settings.remoteDns)
@@ -195,11 +212,13 @@ class AppRepository(private val context: Context) {
     private companion object {
         const val KEY_PROFILES = "profiles"
         const val KEY_SELECTED_PROFILE = "selected_profile"
+        const val KEY_SUBSCRIPTION_NAME = "subscription_name"
         const val KEY_THEME = "theme"
         const val KEY_NOTIFICATIONS = "notifications"
         const val KEY_LAN_BYPASS = "lan_bypass"
         const val KEY_APP_PROXY_MODE = "app_proxy_mode"
         const val KEY_APP_PACKAGES = "app_packages"
+        const val KEY_APP_LIST_ACCESS_CONFIRMED = "app_list_access_confirmed"
         const val KEY_BLOCKED_WIFI = "blocked_wifi"
         const val KEY_DIRECT_DNS = "direct_dns"
         const val KEY_REMOTE_DNS = "remote_dns"

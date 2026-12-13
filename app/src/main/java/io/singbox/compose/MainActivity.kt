@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
                     onDeleteProfile = viewModel::deleteProfile,
                     onLatency = viewModel::updateLatency,
                     onFavorite = viewModel::setFavorite,
-                    onImport = viewModel::addProfiles,
+                    onImport = viewModel::importProfiles,
                     onTheme = viewModel::updateTheme,
                     onRoutingMode = {
                         viewModel.setRoutingMode(it)
@@ -129,6 +129,7 @@ class MainActivity : ComponentActivity() {
                         viewModel.setAppProxy(mode, packages)
                         restartVpnIfActive()
                     },
+                    onConfirmAppListAccess = viewModel::confirmAppListAccess,
                     onBlockedWifi = {
                         viewModel.setBlockedWifi(it)
                         restartVpnIfActive()

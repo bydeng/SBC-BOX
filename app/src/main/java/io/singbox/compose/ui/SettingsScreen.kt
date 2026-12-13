@@ -2,12 +2,15 @@ package io.singbox.compose.ui
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
+import android.net.Uri
 import android.os.Build
 import android.app.StatusBarManager
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
+import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -44,6 +47,7 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -87,6 +91,7 @@ fun SettingsScreen(
     snapshot: UiSnapshot,
     onTheme: (ThemeMode) -> Unit,
     onAppProxy: (AppProxyMode, Set<String>) -> Unit,
+    onConfirmAppListAccess: () -> Unit,
     onBlockedWifi: (Set<String>) -> Unit,
     onDnsSettings: (String, String) -> Unit,
     onRuntimeMode: (RuntimeMode) -> Unit,
@@ -96,6 +101,7 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     var showApps by remember { mutableStateOf(false) }
+    var showAppAccessPrompt by remember { mutableStateOf(false) }
     var showDns by remember { mutableStateOf(false) }
     var showRuntime by remember { mutableStateOf(false) }
     var showTun by remember { mutableStateOf(false) }
@@ -166,7 +172,13 @@ fun SettingsScreen(
                         modifier = Modifier.size(15.dp),
                     )
                 },
-                onClick = { showApps = true },
+                onClick = {
+                    if (snapshot.settings.appListAccessConfirmed) {
+                        showApps = true
+                    } else {
+                        showAppAccessPrompt = true
+                    }
+                },
             )
             SettingsDivider()
             SettingsRow(
@@ -309,6 +321,17 @@ fun SettingsScreen(
             onApply = { mode, packages ->
                 onAppProxy(mode, packages)
                 showApps = false
+            },
+        )
+    }
+
+    if (showAppAccessPrompt) {
+        AppListAccessDialog(
+            onDismiss = { showAppAccessPrompt = false },
+            onContinue = {
+                onConfirmAppListAccess()
+                showAppAccessPrompt = false
+                showApps = true
             },
         )
     }
@@ -490,8 +513,13 @@ private fun AppProxyDialog(
     var selected by remember { mutableStateOf(initialPackages) }
     var search by remember { mutableStateOf("") }
     var apps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
-        apps = withContext(Dispatchers.IO) { loadInstalledApps(context) }
+        try {
+            apps = withContext(Dispatchers.IO) { loadInstalledApps(context) }
+        } finally {
+            loading = false
+        }
     }
     val filtered = remember(apps, search) {
         apps.filter {
@@ -544,57 +572,150 @@ private fun AppProxyDialog(
             shape = RoundedCornerShape(16.dp),
         )
         Spacer(Modifier.height(8.dp))
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 330.dp),
-        ) {
-            items(filtered, key = { it.packageName }) { app ->
-                val checked = app.packageName in selected
-                Row(
+        when {
+            loading -> {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable {
-                            selected = if (checked) selected - app.packageName else selected + app.packageName
-                        }
-                        .padding(vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .heightIn(min = 120.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Image(
-                        bitmap = app.icon,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                }
+            }
+            apps.isEmpty() -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        "没有读取到应用列表。请在系统应用设置中允许 SBC-BOX 读取应用列表后重试。",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = AppSemanticColors.muted,
                     )
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(start = 10.dp),
-                    ) {
-                        Text(
-                            app.label,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                        )
-                        Text(
-                            app.packageName,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = AppSemanticColors.subtle,
-                            maxLines = 1,
-                        )
+                    TextButton(onClick = { openApplicationSettings(context) }) {
+                        Text("打开系统应用设置")
                     }
-                    Checkbox(
-                        checked = checked,
-                        onCheckedChange = { value ->
-                            selected = if (value) selected + app.packageName else selected - app.packageName
-                        },
-                    )
+                }
+            }
+            else -> {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 330.dp),
+                ) {
+                    if (filtered.isEmpty()) {
+                        item {
+                            Text(
+                                "没有匹配的应用",
+                                modifier = Modifier.padding(vertical = 18.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = AppSemanticColors.subtle,
+                            )
+                        }
+                    }
+                    items(filtered, key = { it.packageName }) { app ->
+                        val checked = app.packageName in selected
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    selected = if (checked) {
+                                        selected - app.packageName
+                                    } else {
+                                        selected + app.packageName
+                                    }
+                                }
+                                .padding(vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Image(
+                                bitmap = app.icon,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(start = 10.dp),
+                            ) {
+                                Text(
+                                    app.label,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    app.packageName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = AppSemanticColors.subtle,
+                                    maxLines = 1,
+                                )
+                            }
+                            Checkbox(
+                                checked = checked,
+                                onCheckedChange = { value ->
+                                    selected = if (value) {
+                                        selected + app.packageName
+                                    } else {
+                                        selected - app.packageName
+                                    }
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AppListAccessDialog(
+    onDismiss: () -> Unit,
+    onContinue: () -> Unit,
+) {
+    UnifiedDialog(
+        title = "读取应用列表",
+        onDismissRequest = onDismiss,
+        confirmText = "允许并继续",
+        onConfirm = onContinue,
+    ) {
+        Row(
+            modifier = Modifier.padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(AppSemanticColors.sageSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.Apps,
+                    contentDescription = null,
+                    tint = AppSemanticColors.sage,
+                )
+            }
+            Text(
+                "应用分流需要读取已安装应用，才能显示应用名称和图标并设置白名单或黑名单。",
+                modifier = Modifier.padding(start = 12.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppSemanticColors.muted,
+            )
+        }
+        Text(
+            "SBC-BOX 只在本机读取应用列表，不会上传应用信息。若系统仍不显示应用，可在应用设置中打开“应用列表”权限。",
+            modifier = Modifier.padding(top = 12.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = AppSemanticColors.subtle,
+        )
     }
 }
 
@@ -714,6 +835,19 @@ private data class InstalledApp(
     val label: String,
     val icon: androidx.compose.ui.graphics.ImageBitmap,
 )
+
+private fun openApplicationSettings(context: Context) {
+    runCatching {
+        context.startActivity(
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:${context.packageName}"),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }.onFailure {
+        Toast.makeText(context, "无法打开系统应用设置", Toast.LENGTH_SHORT).show()
+    }
+}
 
 private fun loadInstalledApps(context: Context): List<InstalledApp> {
     return context.packageManager

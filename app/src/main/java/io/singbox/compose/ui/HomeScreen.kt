@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,11 +23,9 @@ import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Icon
@@ -50,12 +46,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.singbox.compose.core.VpnConnectionState
 import io.singbox.compose.core.VpnStatus
 import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.UiSnapshot
+import io.nekohasekai.libbox.Libbox
 import kotlinx.coroutines.delay
 
 @Composable
@@ -70,6 +68,12 @@ fun HomeScreen(
 ) {
     val selected = snapshot.selectedProfile
     val favorites = snapshot.profiles.filter { it.favorite }
+    val coreVersion = remember {
+        runCatching { Libbox.version() }
+            .getOrNull()
+            ?.takeUnless { it.isBlank() || it.equals("unknown", ignoreCase = true) }
+            ?: "1.14.7"
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -90,10 +94,14 @@ fun HomeScreen(
             onToggle = onToggleConnection,
         )
         Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HomeAction(
                 title = "切换节点",
-                subtitle = selected?.type?.label ?: "未选择",
+                subtitle = selected?.let {
+                    "${it.listDisplayName()} · ${
+                        it.latencyMs?.let { latency -> "$latency ms" } ?: "未测速"
+                    }"
+                } ?: "尚未选择节点",
                 icon = {
                     Icon(Icons.Rounded.SwapHoriz, contentDescription = null, tint = AppSemanticColors.blue)
                 },
@@ -102,7 +110,9 @@ fun HomeScreen(
             )
             HomeAction(
                 title = "更新订阅",
-                subtitle = "${snapshot.profiles.size} 个节点",
+                subtitle = snapshot.subscriptionName.ifBlank {
+                    if (snapshot.profiles.isEmpty()) "尚未导入订阅" else "当前订阅"
+                },
                 icon = {
                     Icon(Icons.Rounded.Sync, contentDescription = null, tint = AppSemanticColors.sage)
                 },
@@ -110,8 +120,8 @@ fun HomeScreen(
                 onClick = onOpenNodes,
             )
         }
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HomeAction(
                 title = "分流模式",
                 subtitle = when (snapshot.routing.mode) {
@@ -131,7 +141,7 @@ fun HomeScreen(
             )
             HomeAction(
                 title = "运行状态",
-                subtitle = if (connection.status == VpnStatus.CONNECTED) "内核正常" else "等待连接",
+                subtitle = "sing-box $coreVersion",
                 icon = {
                     Icon(Icons.Rounded.Bolt, contentDescription = null, tint = AppSemanticColors.rose)
                 },
@@ -139,22 +149,15 @@ fun HomeScreen(
                 onClick = {},
             )
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 3.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                Icons.Rounded.Star,
-                contentDescription = null,
-                tint = AppSemanticColors.sand,
-                modifier = Modifier.size(18.dp),
-            )
             Text(
                 "收藏节点",
-                modifier = Modifier.padding(start = 7.dp),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
             )
@@ -175,26 +178,31 @@ fun HomeScreen(
                 )
             }
         } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 0.dp,
             ) {
-                favorites.forEach { profile ->
-                    FavoriteNodeCard(
-                        profile = profile,
-                        selected = profile.id == selected?.id,
-                        onClick = { onSelectProfile(profile.id) },
-                    )
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                    favorites.forEachIndexed { index, profile ->
+                        FavoriteNodeRow(
+                            profile = profile,
+                            selected = profile.id == selected?.id,
+                            onClick = { onSelectProfile(profile.id) },
+                        )
+                        if (index != favorites.lastIndex) {
+                            Spacer(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(AppSemanticColors.line.copy(alpha = 0.65f)),
+                            )
+                        }
+                    }
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
-        SelectedNodeCard(
-            profile = selected,
-            onClick = onOpenNodes,
-        )
     }
 }
 
@@ -455,7 +463,9 @@ private fun HomeAction(
         tonalElevation = 0.dp,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -467,13 +477,24 @@ private fun HomeAction(
             ) {
                 icon()
             }
-            Column(Modifier.padding(start = 9.dp)) {
-                Text(title, style = MaterialTheme.typography.labelLarge)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 9.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(
                     subtitle,
                     style = MaterialTheme.typography.labelSmall,
                     color = AppSemanticColors.muted,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -481,100 +502,46 @@ private fun HomeAction(
 }
 
 @Composable
-private fun SelectedNodeCard(profile: ProxyProfile?, onClick: () -> Unit) {
-    SectionCard(
-        modifier = Modifier.clickable(onClick = onClick),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(AppSemanticColors.sageSoft),
-                contentAlignment = Alignment.Center,
-            ) {
-                SingBoxPackageMark(Modifier.size(24.dp), AppSemanticColors.sage)
-            }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 11.dp),
-            ) {
-                Text(
-                    text = profile?.name ?: "尚未导入节点",
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                )
-                Text(
-                    text = profile?.let {
-                        "${it.host}:${it.port} · ${it.type.label}"
-                    } ?: "点击进入节点页，粘贴链接或订阅",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = AppSemanticColors.muted,
-                    maxLines = 1,
-                )
-            }
-            Icon(
-                Icons.Rounded.CheckCircle,
-                contentDescription = null,
-                tint = if (profile != null) AppSemanticColors.sage else AppSemanticColors.subtle,
-            )
-        }
-    }
-}
-
-@Composable
-private fun FavoriteNodeCard(
+private fun FavoriteNodeRow(
     profile: ProxyProfile,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    Surface(
+    Row(
         modifier = Modifier
-            .width(176.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .clickable(onClick = onClick),
-        shape = MaterialTheme.shapes.medium,
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
-        tonalElevation = 0.dp,
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    profile.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                    maxLines = 1,
-                )
-                Text(
-                    "${profile.type.label} · ${profile.latencyMs?.let { "$it ms" } ?: profile.host}",
-                    modifier = Modifier.padding(top = 2.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AppSemanticColors.muted,
-                    maxLines = 1,
-                )
-            }
-            if (selected) {
-                Text(
-                    "当前",
-                    modifier = Modifier.padding(start = 6.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AppSemanticColors.sage,
-                )
-            }
-        }
+        Text(
+            profile.listDisplayName(),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            profile.latencyMs?.let { "$it ms" } ?: "—",
+            style = MaterialTheme.typography.labelSmall,
+            color = latencyColor(profile.latencyMs),
+        )
     }
+}
+
+private fun ProxyProfile.listDisplayName(): String {
+    var value = name.trim()
+    while (value.isNotEmpty()) {
+        val first = value.codePointAt(0)
+        if (first !in 0x1F1E6..0x1F1FF) break
+        value = value.substring(Character.charCount(first)).trimStart()
+    }
+    return value.ifBlank { name }
 }
 
 private fun formatElapsed(seconds: Long): String {

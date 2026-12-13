@@ -17,7 +17,6 @@ jobs:
     env:
       SBC_VERSION_CODE: ${{ github.run_number }}
       SBC_VERSION_NAME: 0.1.${{ github.run_number }}
-      SBC_SIGNING_KEYSTORE: ${{ runner.temp }}/sbc-box-release.jks
       SBC_SIGNING_PASSWORD: ${{ secrets.SBC_SIGNING_PASSWORD }}
 
     steps:
@@ -42,9 +41,11 @@ jobs:
             echo "Missing release signing secrets."
             exit 1
           fi
-          printf '%s' "$SBC_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$SBC_SIGNING_KEYSTORE"
+          printf '%s' "$SBC_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/sbc-box-release.jks"
 
       - name: Build release APK
+        env:
+          SBC_SIGNING_KEYSTORE: ${{ runner.temp }}/sbc-box-release.jks
         run: ./gradlew --no-daemon assembleRelease
 
       - name: Prepare APK artifact

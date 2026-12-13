@@ -3,6 +3,10 @@ package io.singbox.compose.core
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
 import android.os.IBinder
@@ -47,6 +51,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
     private var traffic = TrafficSnapshot()
     private var coreStarted = false
     private var wifiGuardJob: kotlinx.coroutines.Job? = null
+    private var wifiNetworkCallback: ConnectivityManager.NetworkCallback? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -254,8 +259,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
     }
 
     private fun shutdownCore() {
-        wifiGuardJob?.cancel()
-        wifiGuardJob = null
+        stopWifiGuard()
         coreStarted = false
         runCatching { commandClient?.disconnect() }
         commandClient = null
@@ -268,19 +272,60 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
     }
 
     private fun startWifiGuard() {
-        wifiGuardJob?.cancel()
+        stopWifiGuard()
         if (AppRepository(this).loadBlockedWifiSsids().isEmpty()) return
+        val connectivity = getSystemService(ConnectivityManager::class.java)
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                checkWifiRule()
+            }
+
+            override fun onCapabilitiesChanged(
+                network: Network,
+                networkCapabilities: NetworkCapabilities,
+            ) {
+                if (networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                    checkWifiRule()
+                }
+            }
+        }
+        runCatching {
+            connectivity.registerNetworkCallback(
+                NetworkRequest.Builder()
+                    .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                    .build(),
+                callback,
+            )
+            wifiNetworkCallback = callback
+        }
         wifiGuardJob = scope.launch {
             while (isActive && coreStarted && !stopping.get()) {
-                val blocked = AppRepository(this@SingBoxVpnService).loadBlockedWifiSsids()
-                val current = currentWifiSsid()
-                if (current != null && current in blocked) {
-                    stopCore("已按 Wi-Fi 规则断开 · $current")
-                    break
-                }
+                checkWifiRule()
                 delay(15_000)
             }
         }
+    }
+
+    private fun checkWifiRule() {
+        if (stopping.get() || !coreStarted) return
+        val blocked = AppRepository(this).loadBlockedWifiSsids()
+        if (blocked.isEmpty()) return
+        val current = currentWifiSsid() ?: return
+        if (current in blocked) {
+            stopCore("已连接 $current，VPN 已按 Wi-Fi 规则停止")
+        }
+    }
+
+    private fun stopWifiGuard() {
+        wifiGuardJob?.cancel()
+        wifiGuardJob = null
+        wifiNetworkCallback?.let { callback ->
+            runCatching {
+                getSystemService(ConnectivityManager::class.java)
+                    .unregisterNetworkCallback(callback)
+            }
+        }
+        wifiNetworkCallback = null
     }
 
     @Suppress("DEPRECATION")

@@ -65,10 +65,14 @@ fun HomeScreen(
     onOpenRouting: () -> Unit,
     onSelectProfile: (String) -> Unit,
     onFavorite: (String, Boolean) -> Unit,
+    onUpdateSubscription: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val selected = snapshot.selectedProfile
     val favorites = snapshot.profiles.filter { it.favorite }
+    val activeSubscription = selected?.subscriptionId
+        ?.let { id -> snapshot.subscriptions.firstOrNull { it.id == id } }
+        ?: snapshot.subscriptions.maxByOrNull { it.updatedAt }
     val coreVersion = remember {
         runCatching { Libbox.version() }
             .getOrNull()
@@ -111,14 +115,13 @@ fun HomeScreen(
             )
             HomeAction(
                 title = "更新订阅",
-                subtitle = snapshot.subscriptionName.ifBlank {
-                    if (snapshot.profiles.isEmpty()) "尚未导入订阅" else "当前订阅"
-                },
+                subtitle = activeSubscription?.name
+                    ?: snapshot.subscriptionName.ifBlank { "尚未添加订阅" },
                 icon = {
                     Icon(Icons.Rounded.Sync, contentDescription = null, tint = AppSemanticColors.sage)
                 },
                 modifier = Modifier.weight(1f),
-                onClick = onOpenNodes,
+                onClick = { activeSubscription?.let { onUpdateSubscription(it.id) } },
             )
         }
         Spacer(Modifier.height(8.dp))

@@ -25,6 +25,7 @@ data class ProxyProfile(
     val sourceUri: String? = null,
     val latencyMs: Int? = null,
     val favorite: Boolean = false,
+    val subscriptionId: String? = null,
     val addedAt: Long = System.currentTimeMillis(),
 ) {
     fun toJson(): JSONObject = JSONObject()
@@ -37,6 +38,7 @@ data class ProxyProfile(
         .put("sourceUri", sourceUri)
         .put("latencyMs", latencyMs)
         .put("favorite", favorite)
+        .put("subscriptionId", subscriptionId)
         .put("addedAt", addedAt)
 
     companion object {
@@ -52,10 +54,41 @@ data class ProxyProfile(
             sourceUri = value.optString("sourceUri").takeIf { it.isNotBlank() },
             latencyMs = value.optInt("latencyMs", 0).takeIf { it > 0 },
             favorite = value.optBoolean("favorite", false),
+            subscriptionId = value.optString("subscriptionId").takeIf { it.isNotBlank() },
             addedAt = value.optLong("addedAt", System.currentTimeMillis()),
         )
     }
 }
+
+data class SubscriptionGroup(
+    val id: String,
+    val name: String,
+    val url: String,
+    val addedAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = addedAt,
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id)
+        .put("name", name)
+        .put("url", url)
+        .put("addedAt", addedAt)
+        .put("updatedAt", updatedAt)
+
+    companion object {
+        fun fromJson(value: JSONObject): SubscriptionGroup = SubscriptionGroup(
+            id = value.getString("id"),
+            name = value.optString("name", "订阅"),
+            url = value.getString("url"),
+            addedAt = value.optLong("addedAt", System.currentTimeMillis()),
+            updatedAt = value.optLong("updatedAt", System.currentTimeMillis()),
+        )
+    }
+}
+
+data class SubscriptionDraft(
+    val name: String,
+    val url: String,
+)
 
 enum class ThemeMode {
     SYSTEM,
@@ -89,6 +122,7 @@ enum class TunImplementation {
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val notificationsEnabled: Boolean = true,
+    val quickTileRequested: Boolean = false,
     val lanBypass: Boolean = false,
     val appProxyMode: AppProxyMode = AppProxyMode.ALL,
     val appPackages: Set<String> = emptySet(),
@@ -158,6 +192,7 @@ data class UiSnapshot(
     val routing: RoutingSettings = RoutingSettings(),
     val customRules: List<CustomRouteRule> = emptyList(),
     val subscriptionName: String = "",
+    val subscriptions: List<SubscriptionGroup> = emptyList(),
 ) {
     val selectedProfile: ProxyProfile?
         get() = profiles.firstOrNull { it.id == selectedProfileId } ?: profiles.firstOrNull()

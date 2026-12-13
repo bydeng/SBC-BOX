@@ -185,7 +185,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         statusHandler = handler
         runCatching { oldClient?.disconnect() }
         val options = CommandClientOptions().apply {
-            statusInterval = interval
+            statusInterval = interval * 1_000_000L
             addCommand(Libbox.CommandStatus)
             addCommand(Libbox.CommandOutbounds)
         }

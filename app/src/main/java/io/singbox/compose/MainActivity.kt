@@ -18,18 +18,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import io.singbox.compose.core.ConnectionStateBus
+import io.singbox.compose.core.QuickToggleTileService
 import io.singbox.compose.core.ServiceController
 import io.singbox.compose.data.AppProxyMode
 import io.singbox.compose.data.RuntimeMode
+import io.singbox.compose.data.SubscriptionDraft
+import io.singbox.compose.data.SubscriptionImporter
 import io.singbox.compose.ui.AppViewModel
 import io.singbox.compose.ui.MorandiTheme
 import io.singbox.compose.ui.SingBoxApp
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val viewModel by viewModels<AppViewModel>()
     private var pendingStart: Pair<String, String>? = null
     private var openNodesRequested by mutableStateOf(false)
+    private var subscriptionUpdateInFlight by mutableStateOf(false)
 
     private val vpnPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -82,6 +88,7 @@ class MainActivity : ComponentActivity() {
                     onLatency = viewModel::updateLatency,
                     onFavorite = viewModel::setFavorite,
                     onImport = viewModel::importProfiles,
+                    onUpdateSubscription = ::updateSubscription,
                     onTheme = viewModel::updateTheme,
                     onRoutingMode = {
                         viewModel.setRoutingMode(it)
@@ -154,6 +161,7 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+        window.decorView.post { requestQuickTileIfNeeded() }
         handleExternalStart(intent)
     }
 
@@ -217,6 +225,43 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun updateSubscription(id: String) {
+        if (subscriptionUpdateInFlight) {
+            Toast.makeText(this, "订阅正在更新", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val subscription = viewModel.snapshot.value.subscriptions.firstOrNull { it.id == id }
+        if (subscription == null) {
+            Toast.makeText(this, "没有找到可更新的订阅", Toast.LENGTH_SHORT).show()
+            return
+        }
+        subscriptionUpdateInFlight = true
+        Toast.makeText(this, "正在更新 ${subscription.name}", Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            runCatching {
+                SubscriptionImporter.fetch(subscription.url)
+            }.onSuccess { profiles ->
+                viewModel.importProfiles(
+                    profiles,
+                    SubscriptionDraft(subscription.name, subscription.url),
+                )
+                restartVpnIfActive()
+                Toast.makeText(
+                    this@MainActivity,
+                    "订阅已更新：${profiles.size} 个节点",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }.onFailure {
+                Toast.makeText(
+                    this@MainActivity,
+                    "订阅更新失败：${it.message ?: "网络错误"}",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+            subscriptionUpdateInFlight = false
+        }
+    }
+
     private fun handleExternalStart(intent: Intent?) {
         val config = intent?.getStringExtra(ServiceController.EXTRA_CONFIG) ?: return
         val nodeName = intent.getStringExtra(ServiceController.EXTRA_NODE_NAME).orEmpty()
@@ -233,6 +278,13 @@ class MainActivity : ComponentActivity() {
             ) != PackageManager.PERMISSION_GRANTED
         ) {
             runtimePermissionLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+        }
+    }
+
+    private fun requestQuickTileIfNeeded() {
+        if (viewModel.snapshot.value.settings.quickTileRequested) return
+        QuickToggleTileService.requestAdd(this) {
+            viewModel.markQuickTileRequested()
         }
     }
 

@@ -24,6 +24,7 @@ class AppRepository(private val context: Context) {
                 ThemeMode.SYSTEM,
             ),
             notificationsEnabled = preferences.getBoolean(KEY_NOTIFICATIONS, true),
+            quickTileRequested = preferences.getBoolean(KEY_QUICK_TILE_REQUESTED, false),
             lanBypass = preferences.getBoolean(KEY_LAN_BYPASS, false),
             appProxyMode = enumValue(
                 preferences.getString(KEY_APP_PROXY_MODE, AppProxyMode.ALL.name),
@@ -70,6 +71,14 @@ class AppRepository(private val context: Context) {
             }
         }.getOrDefault(emptyList())
         val customRules = seedBuiltInRules(storedCustomRules)
+        val subscriptions = runCatching {
+            val array = JSONArray(preferences.getString(KEY_SUBSCRIPTIONS, "[]"))
+            buildList {
+                for (index in 0 until array.length()) {
+                    add(SubscriptionGroup.fromJson(array.getJSONObject(index)))
+                }
+            }
+        }.getOrDefault(emptyList())
         val savedSelection = preferences.getString(KEY_SELECTED_PROFILE, null)
         val selection = savedSelection?.takeIf { id -> profiles.any { it.id == id } }
             ?: profiles.firstOrNull()?.id
@@ -80,6 +89,7 @@ class AppRepository(private val context: Context) {
         val subscriptionName = preferences.getString(KEY_SUBSCRIPTION_NAME, null)
             ?.trim()
             .orEmpty()
+            .ifBlank { subscriptions.maxByOrNull { it.updatedAt }?.name.orEmpty() }
             .ifBlank { if (profiles.isNotEmpty()) "当前订阅" else "" }
         return UiSnapshot(
             profiles = profiles,
@@ -88,6 +98,7 @@ class AppRepository(private val context: Context) {
             routing = routing,
             customRules = customRules,
             subscriptionName = subscriptionName,
+            subscriptions = subscriptions,
         )
     }
 
@@ -105,10 +116,17 @@ class AppRepository(private val context: Context) {
         preferences.edit().putString(KEY_SUBSCRIPTION_NAME, name).apply()
     }
 
+    fun saveSubscriptions(subscriptions: List<SubscriptionGroup>) {
+        val array = JSONArray()
+        subscriptions.forEach { array.put(it.toJson()) }
+        preferences.edit().putString(KEY_SUBSCRIPTIONS, array.toString()).apply()
+    }
+
     fun saveSettings(settings: AppSettings) {
         preferences.edit()
             .putString(KEY_THEME, settings.themeMode.name)
             .putBoolean(KEY_NOTIFICATIONS, settings.notificationsEnabled)
+            .putBoolean(KEY_QUICK_TILE_REQUESTED, settings.quickTileRequested)
             .putBoolean(KEY_LAN_BYPASS, settings.lanBypass)
             .putString(KEY_APP_PROXY_MODE, settings.appProxyMode.name)
             .putString(KEY_APP_PACKAGES, JSONArray(settings.appPackages.toList()).toString())
@@ -213,8 +231,10 @@ class AppRepository(private val context: Context) {
         const val KEY_PROFILES = "profiles"
         const val KEY_SELECTED_PROFILE = "selected_profile"
         const val KEY_SUBSCRIPTION_NAME = "subscription_name"
+        const val KEY_SUBSCRIPTIONS = "subscriptions"
         const val KEY_THEME = "theme"
         const val KEY_NOTIFICATIONS = "notifications"
+        const val KEY_QUICK_TILE_REQUESTED = "quick_tile_requested"
         const val KEY_LAN_BYPASS = "lan_bypass"
         const val KEY_APP_PROXY_MODE = "app_proxy_mode"
         const val KEY_APP_PACKAGES = "app_packages"

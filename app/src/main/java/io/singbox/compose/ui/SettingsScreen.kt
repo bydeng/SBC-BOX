@@ -1,13 +1,9 @@
 package io.singbox.compose.ui
 
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.drawable.Icon
 import android.net.Uri
-import android.os.Build
-import android.app.StatusBarManager
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
 import android.provider.Settings
@@ -75,7 +71,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.nekohasekai.libbox.Libbox
-import io.singbox.compose.core.QuickToggleTileService
 import io.singbox.compose.data.AppProxyMode
 import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.RuntimeMode
@@ -253,28 +248,6 @@ fun SettingsScreen(
                     )
                 },
                 onClick = { showWifi = true },
-            )
-            SettingsDivider()
-            SettingsRow(
-                title = "快捷设置磁贴",
-                subtitle = "在控制中心一键连接或断开",
-                leading = {
-                    Icon(
-                        Icons.Rounded.GridView,
-                        contentDescription = null,
-                        tint = AppSemanticColors.sand,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
-                trailing = {
-                    Icon(
-                        Icons.Rounded.ArrowForwardIos,
-                        contentDescription = null,
-                        tint = AppSemanticColors.subtle,
-                        modifier = Modifier.size(15.dp),
-                    )
-                },
-                onClick = { requestQuickTile(context) },
             )
         }
         Spacer(Modifier.height(15.dp))
@@ -1058,27 +1031,6 @@ private fun tunModeSummary(mode: TunImplementation): String = when (mode) {
     TunImplementation.GVISOR -> "gVisor · 用户态网络栈"
     TunImplementation.SYSTEM -> "System · 系统网络栈"
     TunImplementation.MIXED -> "Mixed · 混合网络栈"
-}
-
-private fun requestQuickTile(context: Context) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        val manager = context.getSystemService(StatusBarManager::class.java)
-        manager.requestAddTileService(
-            ComponentName(context, QuickToggleTileService::class.java),
-            "SBC-BOX",
-            Icon.createWithResource(context, io.singbox.compose.R.drawable.ic_notification),
-            context.mainExecutor,
-        ) { result ->
-            val message = when (result) {
-                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "已添加快捷磁贴"
-                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "快捷磁贴已存在"
-                else -> "未添加快捷磁贴"
-            }
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-        }
-    } else {
-        Toast.makeText(context, "请从系统控制中心编辑快捷开关", Toast.LENGTH_LONG).show()
-    }
 }
 
 private fun coreVersion(): String = runCatching { Libbox.version() }

@@ -1,13 +1,17 @@
 package io.singbox.compose.core
 
 import android.annotation.SuppressLint
+import android.app.StatusBarManager
 import android.app.PendingIntent
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
 import android.net.VpnService
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import android.widget.Toast
 import io.singbox.compose.MainActivity
 import io.singbox.compose.R
 import io.singbox.compose.data.AppRepository
@@ -22,6 +26,35 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 class QuickToggleTileService : TileService() {
+    companion object {
+        fun requestAdd(context: Context, onFinished: () -> Unit) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val manager = context.getSystemService(StatusBarManager::class.java)
+                manager.requestAddTileService(
+                    ComponentName(context, QuickToggleTileService::class.java),
+                    "SBC-BOX",
+                    Icon.createWithResource(context, R.drawable.ic_notification),
+                    context.mainExecutor,
+                ) { result ->
+                    val message = when (result) {
+                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "已添加快捷磁贴"
+                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "快捷磁贴已存在"
+                        else -> "未添加快捷磁贴"
+                    }
+                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                    onFinished()
+                }
+            } else {
+                Toast.makeText(
+                    context,
+                    "请从系统控制中心添加 SBC-BOX 快捷开关",
+                    Toast.LENGTH_LONG,
+                ).show()
+                onFinished()
+            }
+        }
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var observeJob: Job? = null
 

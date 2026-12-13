@@ -8,38 +8,84 @@ import io.singbox.compose.data.ConfigBuilder
 import io.singbox.compose.data.CustomRouteRule
 import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.RoutingSettings
+import io.singbox.compose.data.SubscriptionDraft
+import io.singbox.compose.data.SubscriptionGroup
 import io.singbox.compose.data.UiSnapshot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
+import java.util.UUID
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = AppRepository(application)
     private val mutableSnapshot = MutableStateFlow(repository.load())
     val snapshot = mutableSnapshot.asStateFlow()
 
-    fun importProfiles(profiles: List<ProxyProfile>, subscriptionName: String) {
+    fun importProfiles(profiles: List<ProxyProfile>, subscription: SubscriptionDraft?) {
         if (profiles.isEmpty()) return
         mutableSnapshot.update { current ->
-            val existing = current.profiles.mapTo(mutableSetOf()) { it.identityKey() }
-            val additions = profiles.filter {
-                existing.add(it.identityKey())
+            if (subscription == null) {
+                val existing = current.profiles.mapTo(mutableSetOf()) { it.identityKey() }
+                val additions = profiles
+                    .filter { existing.add(it.identityKey()) }
+                    .map { it.copy(subscriptionId = null) }
+                val combined = current.profiles + additions
+                val selected = current.selectedProfileId
+                    ?: additions.firstOrNull()?.id
+                    ?: combined.firstOrNull()?.id
+                repository.saveProfiles(combined)
+                repository.saveSelected(selected)
+                return@update current.copy(
+                    profiles = combined,
+                    selectedProfileId = selected,
+                )
             }
-            val combined = current.profiles + additions
+
+            val now = System.currentTimeMillis()
+            val existingGroup = current.subscriptions.firstOrNull { it.url == subscription.url }
+            val group = existingGroup?.copy(
+                name = subscription.name,
+                updatedAt = now,
+            ) ?: SubscriptionGroup(
+                id = UUID.randomUUID().toString(),
+                name = subscription.name,
+                url = subscription.url,
+                addedAt = now,
+                updatedAt = now,
+            )
+            val importedKeys = profiles.mapTo(mutableSetOf()) { it.identityKey() }
+            val retained = current.profiles.filterNot {
+                it.identityKey() in importedKeys &&
+                    (it.subscriptionId == null || it.subscriptionId == group.id)
+            }
+            val previousByKey = current.profiles
+                .filter { it.subscriptionId == null || it.subscriptionId == group.id }
+                .associateBy { it.identityKey() }
+            val imported = profiles.map { profile ->
+                val previous = previousByKey[profile.identityKey()]
+                profile.copy(
+                    id = previous?.id ?: profile.id,
+                    latencyMs = previous?.latencyMs,
+                    favorite = previous?.favorite ?: profile.favorite,
+                    subscriptionId = group.id,
+                )
+            }
+            val combined = retained + imported
+            val subscriptions = current.subscriptions.filterNot { it.id == group.id } + group
             val selected = current.selectedProfileId
-                ?: additions.firstOrNull()?.id
+                ?.takeIf { id -> combined.any { it.id == id } }
+                ?: imported.firstOrNull()?.id
                 ?: combined.firstOrNull()?.id
-            val name = subscriptionName.trim().ifBlank {
-                current.subscriptionName.ifBlank { "手动导入" }
-            }
             repository.saveProfiles(combined)
             repository.saveSelected(selected)
-            repository.saveSubscriptionName(name)
+            repository.saveSubscriptionName(group.name)
+            repository.saveSubscriptions(subscriptions)
             current.copy(
                 profiles = combined,
                 selectedProfileId = selected,
-                subscriptionName = name,
+                subscriptionName = group.name,
+                subscriptions = subscriptions,
             )
         }
     }
@@ -87,6 +133,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setNotificationsEnabled(enabled: Boolean) {
         updateSettings { it.copy(notificationsEnabled = enabled) }
+    }
+
+    fun markQuickTileRequested() {
+        updateSettings { it.copy(quickTileRequested = true) }
     }
 
     fun setLanBypass(enabled: Boolean) {

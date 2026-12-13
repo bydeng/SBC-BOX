@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
@@ -68,12 +69,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.singbox.compose.core.LatencyTestBus
 import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.ShareLinkParser
+import io.singbox.compose.data.SubscriptionDraft
+import io.singbox.compose.data.SubscriptionImporter
 import io.singbox.compose.data.UiSnapshot
-import java.net.HttpURLConnection
-import java.net.URI
-import java.net.URL
-import java.net.URLDecoder
-import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -85,7 +83,8 @@ fun NodesScreen(
     onDelete: (String) -> Unit,
     onLatency: (String, Int?) -> Unit,
     onFavorite: (String, Boolean) -> Unit,
-    onImport: (List<ProxyProfile>, String) -> Unit,
+    onImport: (List<ProxyProfile>, SubscriptionDraft?) -> Unit,
+    onUpdateSubscription: (String) -> Unit,
     onRequestLatencyTest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -121,6 +120,45 @@ fun NodesScreen(
                 eyebrow = "NODE LIBRARY",
                 onMore = { showImport = true },
             )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "订阅分组",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                TextButton(onClick = { showImport = true }) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Text(" 添加订阅")
+                }
+            }
+            if (snapshot.subscriptions.isEmpty()) {
+                Text(
+                    "暂无订阅分组，可从右上角菜单或这里添加。",
+                    modifier = Modifier.padding(horizontal = 3.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AppSemanticColors.subtle,
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    snapshot.subscriptions
+                        .sortedByDescending { it.updatedAt }
+                        .forEach { subscription ->
+                            SubscriptionGroupRow(
+                                name = subscription.name,
+                                url = subscription.url,
+                                nodeCount = snapshot.profiles.count {
+                                    it.subscriptionId == subscription.id
+                                },
+                                onUpdate = { onUpdateSubscription(subscription.id) },
+                            )
+                        }
+                }
+            }
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(
                 value = search,
@@ -277,8 +315,8 @@ fun NodesScreen(
     if (showImport) {
         ImportNodesDialog(
             onDismiss = { showImport = false },
-            onImport = { nodes, subscriptionName ->
-                onImport(nodes, subscriptionName)
+            onImport = { nodes, subscription ->
+                onImport(nodes, subscription)
                 filter = "全部"
                 showImport = false
             },
@@ -320,6 +358,46 @@ fun NodesScreen(
                         leadingIconContentColor = AppSemanticColors.rose,
                     ),
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubscriptionGroupRow(
+    name: String,
+    url: String,
+    nodeCount: Int,
+    onUpdate: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(15.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 12.dp, top = 7.dp, bottom = 7.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    name,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "$nodeCount 个节点 · ${url.substringAfter("://").substringBefore('/')}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AppSemanticColors.subtle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            TextButton(onClick = onUpdate) {
+                Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
+                Text(" 更新")
             }
         }
     }
@@ -436,7 +514,7 @@ internal fun NodeCard(
 @Composable
 private fun ImportNodesDialog(
     onDismiss: () -> Unit,
-    onImport: (List<ProxyProfile>, String) -> Unit,
+    onImport: (List<ProxyProfile>, SubscriptionDraft?) -> Unit,
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -458,20 +536,19 @@ private fun ImportNodesDialog(
                     val source = content.trim()
                     val isSubscriptionUrl = source.startsWith("http://") ||
                         source.startsWith("https://")
-                    val subscriptionName = if (isSubscriptionUrl) {
-                        subscriptionNameFromUrl(source)
+                    val subscription = if (isSubscriptionUrl) {
+                        SubscriptionDraft(SubscriptionImporter.nameFromUrl(source), source)
                     } else {
-                        "手动导入"
+                        null
                     }
-                    val actualContent = if (isSubscriptionUrl) {
-                        fetchSubscription(source)
+                    val nodes = if (subscription != null) {
+                        SubscriptionImporter.fetch(subscription.url)
                     } else {
-                        content
+                        withContext(Dispatchers.Default) {
+                            ShareLinkParser.parseMany(content)
+                        }
                     }
-                    val nodes = withContext(Dispatchers.Default) {
-                        ShareLinkParser.parseMany(actualContent)
-                    }
-                    onImport(nodes, subscriptionName)
+                    onImport(nodes, subscription)
                 }.onFailure {
                     error = it.message ?: "导入失败"
                 }
@@ -542,37 +619,6 @@ private fun ImportNodesDialog(
         }
     }
 }
-
-private suspend fun fetchSubscription(url: String): String = withContext(Dispatchers.IO) {
-    val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-        connectTimeout = 12_000
-        readTimeout = 18_000
-        instanceFollowRedirects = true
-        setRequestProperty("User-Agent", "SBC-BOX/0.1")
-        setRequestProperty("Accept", "*/*")
-    }
-    try {
-        val code = connection.responseCode
-        require(code in 200..299) { "订阅返回 HTTP $code" }
-        connection.inputStream.bufferedReader().use { it.readText() }
-    } finally {
-        connection.disconnect()
-    }
-}
-
-private fun subscriptionNameFromUrl(url: String): String = runCatching {
-    val uri = URI(url)
-    val segment = uri.path
-        ?.trimEnd('/')
-        ?.substringAfterLast('/')
-        ?.takeIf { it.isNotBlank() }
-    segment
-        ?.let { URLDecoder.decode(it, StandardCharsets.UTF_8.name()) }
-        ?.trim()
-        ?.takeIf { it.isNotBlank() }
-        ?: uri.host
-        ?: "订阅"
-}.getOrDefault("订阅")
 
 @Composable
 internal fun latencyColor(latency: Int?): androidx.compose.ui.graphics.Color = when {

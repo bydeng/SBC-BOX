@@ -52,6 +52,7 @@ import io.singbox.compose.data.CustomRouteRule
 import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.RoutingMode
 import io.singbox.compose.data.RuntimeMode
+import io.singbox.compose.data.SubscriptionDraft
 import io.singbox.compose.data.ThemeMode
 import io.singbox.compose.data.UiSnapshot
 import io.singbox.compose.data.TunImplementation
@@ -76,7 +77,8 @@ fun SingBoxApp(
     onDeleteProfile: (String) -> Unit,
     onLatency: (String, Int?) -> Unit,
     onFavorite: (String, Boolean) -> Unit,
-    onImport: (List<ProxyProfile>, String) -> Unit,
+    onImport: (List<ProxyProfile>, SubscriptionDraft?) -> Unit,
+    onUpdateSubscription: (String) -> Unit,
     onTheme: (ThemeMode) -> Unit,
     onRoutingMode: (RoutingMode) -> Unit,
     onBypassLan: (Boolean) -> Unit,
@@ -163,6 +165,7 @@ fun SingBoxApp(
                         onOpenRouting = { tab = AppTab.ROUTING },
                         onSelectProfile = onSelectProfile,
                         onFavorite = onFavorite,
+                        onUpdateSubscription = onUpdateSubscription,
                     )
                     AppTab.NODES -> NodesScreen(
                         snapshot = snapshot,
@@ -171,6 +174,7 @@ fun SingBoxApp(
                         onLatency = onLatency,
                         onFavorite = onFavorite,
                         onImport = onImport,
+                        onUpdateSubscription = onUpdateSubscription,
                         onRequestLatencyTest = {
                             if (connection.status == VpnStatus.CONNECTED) {
                                 io.singbox.compose.core.LatencyTestBus.start(

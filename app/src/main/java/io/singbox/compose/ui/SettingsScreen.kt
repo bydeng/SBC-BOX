@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Public
@@ -106,6 +107,7 @@ fun SettingsScreen(
     onDnsSettings: (String, String) -> Unit,
     onRuntimeMode: (RuntimeMode) -> Unit,
     onTunMode: (TunImplementation) -> Unit,
+    onIpv6: (Boolean) -> Unit,
     onOpenNodes: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -273,6 +275,29 @@ fun SettingsScreen(
                     )
                 },
                 onClick = { showTun = true },
+            )
+            SettingsDivider()
+            SettingsRow(
+                title = "IPv6",
+                subtitle = if (snapshot.settings.ipv6Enabled) {
+                    "兼容 IPv6，允许 IPv4/IPv6 双栈"
+                } else {
+                    "仅使用 IPv4"
+                },
+                leading = {
+                    Icon(
+                        Icons.Rounded.Language,
+                        contentDescription = null,
+                        tint = AppSemanticColors.blue,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                trailing = {
+                    MorandiSwitch(
+                        checked = snapshot.settings.ipv6Enabled,
+                        onCheckedChange = onIpv6,
+                    )
+                },
             )
             SettingsDivider()
             SettingsRow(

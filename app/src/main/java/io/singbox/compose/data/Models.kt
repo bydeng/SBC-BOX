@@ -132,6 +132,7 @@ data class AppSettings(
     val remoteDns: String = "https://1.1.1.1/dns-query",
     val runtimeMode: RuntimeMode = RuntimeMode.VPN,
     val tunImplementation: TunImplementation = TunImplementation.GVISOR,
+    val ipv6Enabled: Boolean = false,
 )
 
 data class RoutingSettings(

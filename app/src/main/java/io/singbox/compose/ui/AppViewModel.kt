@@ -153,6 +153,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         updateSettings { it.copy(tunImplementation = mode) }
     }
 
+    fun setIpv6Enabled(enabled: Boolean) {
+        updateSettings { it.copy(ipv6Enabled = enabled) }
+    }
+
     fun setRoutingMode(mode: io.singbox.compose.data.RoutingMode) {
         updateRouting { it.copy(mode = mode) }
     }

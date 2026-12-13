@@ -50,6 +50,7 @@ class AppRepository(private val context: Context) {
                 ),
                 TunImplementation.GVISOR,
             ),
+            ipv6Enabled = preferences.getBoolean(KEY_IPV6_ENABLED, false),
         )
         val routing = RoutingSettings(
             mode = enumValue(
@@ -137,6 +138,7 @@ class AppRepository(private val context: Context) {
             .putString(KEY_REMOTE_DNS, settings.remoteDns)
             .putString(KEY_RUNTIME_MODE, settings.runtimeMode.name)
             .putString(KEY_TUN_IMPLEMENTATION, settings.tunImplementation.name)
+            .putBoolean(KEY_IPV6_ENABLED, settings.ipv6Enabled)
             .apply()
     }
 
@@ -260,6 +262,7 @@ class AppRepository(private val context: Context) {
         const val KEY_REMOTE_DNS = "remote_dns"
         const val KEY_RUNTIME_MODE = "runtime_mode"
         const val KEY_TUN_IMPLEMENTATION = "tun_implementation"
+        const val KEY_IPV6_ENABLED = "ipv6_enabled"
         const val KEY_ROUTING_MODE = "routing_mode"
         const val KEY_BYPASS_LAN = "bypass_lan"
         const val KEY_BLOCK_QUIC = "block_quic"

@@ -97,6 +97,7 @@ fun SingBoxApp(
     onDnsSettings: (String, String) -> Unit,
     onRuntimeMode: (RuntimeMode) -> Unit,
     onTunMode: (TunImplementation) -> Unit,
+    onIpv6: (Boolean) -> Unit,
     openNodesRequested: Boolean,
     onOpenNodesHandled: () -> Unit,
 ) {
@@ -211,6 +212,7 @@ fun SingBoxApp(
                         onDnsSettings = onDnsSettings,
                         onRuntimeMode = onRuntimeMode,
                         onTunMode = onTunMode,
+                        onIpv6 = onIpv6,
                         onOpenNodes = { tab = AppTab.NODES },
                     )
                 }

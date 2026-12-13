@@ -31,6 +31,16 @@ object ConfigBuilder {
             .put(JSONObject().put("port", 53).put("action", "hijack-dns"))
             .put(JSONObject().put("protocol", "dns").put("action", "hijack-dns"))
             .put(JSONObject().put("action", "sniff"))
+        if (routing.mode != RoutingMode.DIRECT) {
+            rules.put(
+                JSONObject()
+                    .put(
+                        "domain_suffix",
+                        JSONArray(listOf("browserleaks.com", "browserleaks.org")),
+                    )
+                    .put("outbound", "proxy"),
+            )
+        }
         val ruleSets = JSONArray()
         if (routing.bypassLan) {
             rules.put(
@@ -148,13 +158,18 @@ object ConfigBuilder {
 
         val inbounds = JSONArray()
         if (appSettings.runtimeMode == RuntimeMode.VPN) {
+            val tunAddresses = buildList {
+                add("172.19.0.1/30")
+                if (appSettings.ipv6Enabled) add("fdfe:dcba:9876::1/126")
+            }
+            val tunRoutes = buildList {
+                add("198.18.0.0/15")
+                if (appSettings.ipv6Enabled) add("fc00::/18")
+            }
             val tunInbound = JSONObject()
                 .put("type", "tun")
                 .put("tag", "tun-in")
-                .put(
-                    "address",
-                    JSONArray(listOf("172.19.0.1/30", "fdfe:dcba:9876::1/126")),
-                )
+                .put("address", JSONArray(tunAddresses))
                 .put("mtu", 9000)
                 .put("auto_route", true)
                 .put("strict_route", true)
@@ -168,7 +183,7 @@ object ConfigBuilder {
                 )
                 .put(
                     "route_address",
-                    JSONArray(listOf("198.18.0.0/15", "fc00::/18")),
+                    JSONArray(tunRoutes),
                 )
             require(
                 appSettings.appProxyMode != AppProxyMode.INCLUDE ||
@@ -289,7 +304,11 @@ object ConfigBuilder {
                     .put("type", "fakeip")
                     .put("tag", "dns-fake")
                     .put("inet4_range", "198.18.0.0/15")
-                    .put("inet6_range", "fc00::/18"),
+                    .apply {
+                        if (appSettings.ipv6Enabled) {
+                            put("inet6_range", "fc00::/18")
+                        }
+                    },
             )
             rules.put(
                 JSONObject()
@@ -302,7 +321,10 @@ object ConfigBuilder {
             .put("servers", servers)
             .put("rules", rules)
             .put("final", "dns-remote")
-            .put("strategy", "prefer_ipv4") to "dns-remote"
+            .put(
+                "strategy",
+                if (appSettings.ipv6Enabled) "prefer_ipv4" else "ipv4_only",
+            ) to "dns-remote"
     }
 
     private fun buildDnsServer(

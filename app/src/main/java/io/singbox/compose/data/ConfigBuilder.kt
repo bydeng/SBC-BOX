@@ -228,7 +228,7 @@ object ConfigBuilder {
                         AppNetworking.MIXED_PROXY_HOST
                     },
                 )
-                .put("listen_port", AppNetworking.MIXED_PROXY_PORT),
+                .put("listen_port", appSettings.proxyPort),
         )
 
         val config = JSONObject()

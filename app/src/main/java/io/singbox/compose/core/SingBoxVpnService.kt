@@ -25,6 +25,7 @@ import io.nekohasekai.libbox.StatusMessage
 import io.nekohasekai.libbox.StringIterator
 import io.nekohasekai.libbox.SystemProxyStatus
 import io.singbox.compose.BuildConfig
+import io.singbox.compose.data.AppNetworking
 import io.singbox.compose.data.AppRepository
 import io.singbox.compose.data.TrafficSnapshot
 import java.io.File
@@ -167,7 +168,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         try {
             ensureSetup()
             Libbox.checkConfig(config)
-            readClashApiConfig(config)
+            readServiceConfig(config)
             val androidPlatform = AndroidPlatform(this)
             platform = androidPlatform
             val server = Libbox.newCommandServer(this, androidPlatform)
@@ -331,6 +332,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         latencyTestJob = null
         clashApiPort = 0
         clashApiSecret = ""
+        AppNetworking.setMixedProxyPort(AppNetworking.DEFAULT_MIXED_PROXY_PORT)
         coreStarted = false
         runCatching { commandClient?.disconnect() }
         commandClient = null
@@ -399,8 +401,9 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         return WifiSsidReader.currentSsid(this)
     }
 
-    private fun readClashApiConfig(config: String) {
-        val clashApi = JSONObject(config)
+    private fun readServiceConfig(config: String) {
+        val root = JSONObject(config)
+        val clashApi = root
             .getJSONObject("experimental")
             .getJSONObject("clash_api")
         clashApiPort = clashApi
@@ -409,6 +412,21 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
             .toIntOrNull()
             ?: 0
         clashApiSecret = clashApi.optString("secret")
+        val inbounds = root.optJSONArray("inbounds")
+        if (inbounds != null) {
+            for (index in 0 until inbounds.length()) {
+                val inbound = inbounds.optJSONObject(index) ?: continue
+                if (inbound.optString("tag") == "mixed-in") {
+                    AppNetworking.setMixedProxyPort(
+                        inbound.optInt(
+                            "listen_port",
+                            AppNetworking.DEFAULT_MIXED_PROXY_PORT,
+                        ),
+                    )
+                    break
+                }
+            }
+        }
     }
 
     private fun startLatencyTest() {

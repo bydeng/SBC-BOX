@@ -1,0 +1,44 @@
+package io.singbox.compose.data
+
+import android.content.Context
+import java.io.File
+
+data class CacheClearResult(
+    val filesRemoved: Int,
+    val bytesFreed: Long,
+)
+
+object CacheManager {
+    fun clear(context: Context): CacheClearResult {
+        val workingDirectory = File(context.filesDir, "singbox/working")
+        val cacheFiles = workingDirectory.listFiles()
+            .orEmpty()
+            .filter { it.isFile && it.name.isKernelCacheFile() }
+
+        var filesRemoved = 0
+        var bytesFreed = 0L
+        cacheFiles.forEach { file ->
+            val size = file.length()
+            if (file.delete()) {
+                filesRemoved++
+                bytesFreed += size
+            }
+        }
+
+        val temporaryDirectory = File(context.cacheDir, "singbox")
+        if (temporaryDirectory.exists()) {
+            filesRemoved += temporaryDirectory.walkTopDown().count { it.isFile }
+            bytesFreed += temporaryDirectory.walkTopDown()
+                .filter { it.isFile }
+                .sumOf { it.length() }
+            temporaryDirectory.deleteRecursively()
+        }
+        return CacheClearResult(filesRemoved, bytesFreed)
+    }
+
+    private fun String.isKernelCacheFile(): Boolean =
+        this == "cache.db" ||
+            startsWith("cache.db-") ||
+            startsWith("fakeip") ||
+            endsWith(".cache")
+}

@@ -27,4 +27,13 @@ class AppNetworkingTest {
         assertFalse(connection.usingProxy())
         connection.disconnect()
     }
+
+    @Test
+    fun followsConfiguredMixedPort() {
+        AppNetworking.setMixedProxyPort(7890)
+
+        assertTrue(AppNetworking.currentMixedProxyPort() == 7890)
+
+        AppNetworking.setMixedProxyPort(AppNetworking.DEFAULT_MIXED_PROXY_PORT)
+    }
 }

@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
@@ -77,11 +78,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import io.nekohasekai.libbox.Libbox
 import io.singbox.compose.BuildConfig
 import io.singbox.compose.core.WifiSsidReader
+import io.singbox.compose.data.AppNetworking
 import io.singbox.compose.data.AppProxyMode
 import io.singbox.compose.data.RuntimeMode
 import io.singbox.compose.data.ThemeMode
@@ -108,6 +111,8 @@ fun SettingsScreen(
     onTunMode: (TunImplementation) -> Unit,
     onIpv6: (Boolean) -> Unit,
     onAllowLan: (Boolean) -> Unit,
+    onProxyPort: (Int) -> Unit,
+    onClearCache: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -116,9 +121,11 @@ fun SettingsScreen(
     var appListPermissionDenied by remember { mutableStateOf(false) }
     var showDns by remember { mutableStateOf(false) }
     var showRuntime by remember { mutableStateOf(false) }
+    var showProxyPort by remember { mutableStateOf(false) }
     var showTun by remember { mutableStateOf(false) }
     var showWifi by remember { mutableStateOf(false) }
     var showKernel by remember { mutableStateOf(false) }
+    var showClearCache by remember { mutableStateOf(false) }
     var showUpdate by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     val appListPermissionLauncher = rememberLauncherForActivityResult(
@@ -170,7 +177,10 @@ fun SettingsScreen(
         SectionCard {
             SettingsRow(
                 title = "运行模式",
-                subtitle = runtimeModeSummary(snapshot.settings.runtimeMode),
+                subtitle = runtimeModeSummary(
+                    snapshot.settings.runtimeMode,
+                    snapshot.settings.proxyPort,
+                ),
                 leading = {
                     Icon(
                         Icons.Rounded.GridView,
@@ -188,6 +198,28 @@ fun SettingsScreen(
                     )
                 },
                 onClick = { showRuntime = true },
+            )
+            SettingsDivider()
+            SettingsRow(
+                title = "代理端口",
+                subtitle = "Mixed 代理 ${snapshot.settings.proxyPort}",
+                leading = {
+                    Icon(
+                        Icons.Rounded.Public,
+                        contentDescription = null,
+                        tint = AppSemanticColors.sand,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                trailing = {
+                    Icon(
+                        Icons.Rounded.ArrowForwardIos,
+                        contentDescription = null,
+                        tint = AppSemanticColors.subtle,
+                        modifier = Modifier.size(15.dp),
+                    )
+                },
+                onClick = { showProxyPort = true },
             )
             SettingsDivider()
             SettingsRow(
@@ -296,9 +328,9 @@ fun SettingsScreen(
             SettingsRow(
                 title = "允许局域网访问",
                 subtitle = if (snapshot.settings.allowLan) {
-                    "其他设备可通过 0.0.0.0:2080 使用代理"
+                    "其他设备可通过 0.0.0.0:${snapshot.settings.proxyPort} 使用代理"
                 } else {
-                    "仅本机 127.0.0.1:2080 可访问"
+                    "仅本机 127.0.0.1:${snapshot.settings.proxyPort} 可访问"
                 },
                 leading = {
                     Icon(
@@ -366,6 +398,28 @@ fun SettingsScreen(
                     )
                 },
                 onClick = { showKernel = true },
+            )
+            SettingsDivider()
+            SettingsRow(
+                title = "清理缓存",
+                subtitle = "DNS、FakeIP 与内核临时缓存",
+                leading = {
+                    Icon(
+                        Icons.Rounded.DeleteOutline,
+                        contentDescription = null,
+                        tint = AppSemanticColors.rose,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                trailing = {
+                    Icon(
+                        Icons.Rounded.ArrowForwardIos,
+                        contentDescription = null,
+                        tint = AppSemanticColors.subtle,
+                        modifier = Modifier.size(15.dp),
+                    )
+                },
+                onClick = { showClearCache = true },
             )
             SettingsDivider()
             SettingsRow(
@@ -455,12 +509,42 @@ fun SettingsScreen(
     if (showRuntime) {
         RuntimeModeDialog(
             selected = snapshot.settings.runtimeMode,
+            proxyPort = snapshot.settings.proxyPort,
             onDismiss = { showRuntime = false },
             onApply = {
                 onRuntimeMode(it)
                 showRuntime = false
             },
         )
+    }
+
+    if (showProxyPort) {
+        ProxyPortDialog(
+            initialPort = snapshot.settings.proxyPort,
+            onDismiss = { showProxyPort = false },
+            onApply = {
+                onProxyPort(it)
+                showProxyPort = false
+            },
+        )
+    }
+
+    if (showClearCache) {
+        UnifiedDialog(
+            title = "清理缓存",
+            onDismissRequest = { showClearCache = false },
+            confirmText = "立即清理",
+            onConfirm = {
+                onClearCache()
+                showClearCache = false
+            },
+        ) {
+            Text(
+                "将清除 DNS 查询缓存、FakeIP 地址映射和内核临时文件。VPN 正在运行时会自动重启连接。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppSemanticColors.muted,
+            )
+        }
     }
 
     if (showTun) {
@@ -1511,8 +1595,55 @@ private fun DnsSettingsDialog(
 }
 
 @Composable
+private fun ProxyPortDialog(
+    initialPort: Int,
+    onDismiss: () -> Unit,
+    onApply: (Int) -> Unit,
+) {
+    var input by remember(initialPort) { mutableStateOf(initialPort.toString()) }
+    val parsedPort = input.toIntOrNull()
+    val valid = parsedPort != null &&
+        parsedPort in AppNetworking.MIN_PROXY_PORT..AppNetworking.MAX_PROXY_PORT
+
+    UnifiedDialog(
+        title = "代理端口",
+        onDismissRequest = onDismiss,
+        confirmText = "保存",
+        confirmEnabled = valid,
+        onConfirm = {
+            parsedPort?.let(onApply)
+        },
+    ) {
+        Text(
+            "Mixed 代理使用此端口，应用更新、订阅和规则下载会自动跟随修改。修改后当前连接将重新启动。",
+            style = MaterialTheme.typography.bodyMedium,
+            color = AppSemanticColors.muted,
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = input,
+            onValueChange = { value ->
+                if (value.length <= 5 && value.all(Char::isDigit)) {
+                    input = value
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("端口") },
+            supportingText = {
+                Text("允许范围 ${AppNetworking.MIN_PROXY_PORT}–${AppNetworking.MAX_PROXY_PORT}")
+            },
+            isError = input.isNotBlank() && !valid,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            shape = RoundedCornerShape(16.dp),
+        )
+    }
+}
+
+@Composable
 private fun RuntimeModeDialog(
     selected: RuntimeMode,
+    proxyPort: Int,
     onDismiss: () -> Unit,
     onApply: (RuntimeMode) -> Unit,
 ) {
@@ -1528,7 +1659,7 @@ private fun RuntimeModeDialog(
             Choice(
                 RuntimeMode.PROXY,
                 "仅代理",
-                "不使用系统 VPN；启动本地 Mixed 代理 127.0.0.1:2080，由应用手动连接。",
+                "不使用系统 VPN；启动本地 Mixed 代理 127.0.0.1:$proxyPort，由应用手动连接。",
             ),
         ),
         onDismiss = onDismiss,
@@ -1625,9 +1756,9 @@ private fun dnsSummary(snapshot: UiSnapshot): String {
     return "直连 ${snapshot.settings.directDns} · 远程 $remote"
 }
 
-private fun runtimeModeSummary(mode: RuntimeMode): String = when (mode) {
+private fun runtimeModeSummary(mode: RuntimeMode, proxyPort: Int): String = when (mode) {
     RuntimeMode.VPN -> "VPN · 接管系统流量"
-    RuntimeMode.PROXY -> "仅代理 · 127.0.0.1:2080"
+    RuntimeMode.PROXY -> "仅代理 · 127.0.0.1:$proxyPort"
 }
 
 private fun tunModeSummary(mode: TunImplementation): String = when (mode) {

@@ -99,12 +99,12 @@ class ConfigBuilderTest {
             ConfigBuilder.build(
                 profile,
                 RoutingSettings(),
-                AppSettings(allowLan = true),
+                AppSettings(allowLan = true, proxyPort = 7890),
             ),
         )
         val mixedInbound = config.getJSONArray("inbounds").getJSONObject(1)
 
         assertEquals("0.0.0.0", mixedInbound.getString("listen"))
-        assertEquals(2080, mixedInbound.getInt("listen_port"))
+        assertEquals(7890, mixedInbound.getInt("listen_port"))
     }
 }

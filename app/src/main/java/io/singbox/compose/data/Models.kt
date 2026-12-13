@@ -123,6 +123,7 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val quickTileRequested: Boolean = false,
     val allowLan: Boolean = false,
+    val proxyPort: Int = AppNetworking.DEFAULT_MIXED_PROXY_PORT,
     val appProxyMode: AppProxyMode = AppProxyMode.ALL,
     val appPackages: Set<String> = emptySet(),
     val appListAccessConfirmed: Boolean = false,

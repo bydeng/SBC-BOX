@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import io.singbox.compose.data.AppRepository
 import io.singbox.compose.data.AppSettings
+import io.singbox.compose.data.AppNetworking
 import io.singbox.compose.data.ConfigBuilder
 import io.singbox.compose.data.CustomRouteRule
 import io.singbox.compose.data.ProxyProfile
@@ -143,6 +144,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAllowLan(enabled: Boolean) {
         updateSettings { it.copy(allowLan = enabled) }
+    }
+
+    fun setProxyPort(port: Int) {
+        updateSettings {
+            it.copy(
+                proxyPort = port.coerceIn(
+                    AppNetworking.MIN_PROXY_PORT,
+                    AppNetworking.MAX_PROXY_PORT,
+                ),
+            )
+        }
     }
 
     fun setRoutingMode(mode: io.singbox.compose.data.RoutingMode) {

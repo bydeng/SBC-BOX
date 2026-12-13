@@ -108,6 +108,8 @@ fun SingBoxApp(
     onTunMode: (TunImplementation) -> Unit,
     onIpv6: (Boolean) -> Unit,
     onAllowLan: (Boolean) -> Unit,
+    onProxyPort: (Int) -> Unit,
+    onClearCache: () -> Unit,
     openNodesRequested: Boolean,
     onOpenNodesHandled: () -> Unit,
 ) {
@@ -239,6 +241,8 @@ fun SingBoxApp(
                             onTunMode = onTunMode,
                             onIpv6 = onIpv6,
                             onAllowLan = onAllowLan,
+                            onProxyPort = onProxyPort,
+                            onClearCache = onClearCache,
                         )
                     }
                 }

@@ -24,13 +24,16 @@ import io.singbox.compose.core.QuickToggleTileService
 import io.singbox.compose.core.ServiceController
 import io.singbox.compose.data.AppProxyMode
 import io.singbox.compose.data.AppRepository
+import io.singbox.compose.data.CacheManager
 import io.singbox.compose.data.RuntimeMode
 import io.singbox.compose.data.SubscriptionDraft
 import io.singbox.compose.data.SubscriptionImporter
 import io.singbox.compose.ui.AppViewModel
 import io.singbox.compose.ui.MorandiTheme
 import io.singbox.compose.ui.SingBoxApp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val viewModel by viewModels<AppViewModel>()
@@ -165,6 +168,11 @@ class MainActivity : ComponentActivity() {
                         viewModel.setAllowLan(it)
                         restartVpnIfActive()
                     },
+                    onProxyPort = {
+                        viewModel.setProxyPort(it)
+                        restartVpnIfActive()
+                    },
+                    onClearCache = ::clearCache,
                     openNodesRequested = openNodesRequested,
                     onOpenNodesHandled = { openNodesRequested = false },
                 )
@@ -268,6 +276,32 @@ class MainActivity : ComponentActivity() {
                 ).show()
             }
             subscriptionUpdateInFlight = false
+        }
+    }
+
+    private fun clearCache() {
+        val status = ConnectionStateBus.state.value.status
+        val shouldRestart = status == io.singbox.compose.core.VpnStatus.CONNECTED ||
+            status == io.singbox.compose.core.VpnStatus.CONNECTING
+        val request = if (shouldRestart) viewModel.buildConfig() else null
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                CacheManager.clear(this@MainActivity)
+            }
+            if (shouldRestart && request != null) {
+                ServiceController.restart(this@MainActivity, request.first, request.second)
+                Toast.makeText(
+                    this@MainActivity,
+                    "缓存已清理，VPN 正在重启",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            } else {
+                Toast.makeText(
+                    this@MainActivity,
+                    "缓存已清理，共删除 ${result.filesRemoved} 个文件",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
         }
     }
 

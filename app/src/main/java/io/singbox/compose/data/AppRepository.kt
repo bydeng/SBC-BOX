@@ -26,6 +26,9 @@ class AppRepository(private val context: Context) {
             ),
             quickTileRequested = preferences.getBoolean(KEY_QUICK_TILE_REQUESTED, false),
             allowLan = preferences.getBoolean(KEY_ALLOW_LAN, false),
+            proxyPort = preferences.getInt(KEY_PROXY_PORT, AppNetworking.DEFAULT_MIXED_PROXY_PORT)
+                .takeIf { it in AppNetworking.MIN_PROXY_PORT..AppNetworking.MAX_PROXY_PORT }
+                ?: AppNetworking.DEFAULT_MIXED_PROXY_PORT,
             appProxyMode = enumValue(
                 preferences.getString(KEY_APP_PROXY_MODE, AppProxyMode.ALL.name),
                 AppProxyMode.ALL,
@@ -128,6 +131,7 @@ class AppRepository(private val context: Context) {
             .putString(KEY_THEME, settings.themeMode.name)
             .putBoolean(KEY_QUICK_TILE_REQUESTED, settings.quickTileRequested)
             .putBoolean(KEY_ALLOW_LAN, settings.allowLan)
+            .putInt(KEY_PROXY_PORT, settings.proxyPort)
             .putString(KEY_APP_PROXY_MODE, settings.appProxyMode.name)
             .putString(KEY_APP_PACKAGES, JSONArray(settings.appPackages.toList()).toString())
             .putBoolean(KEY_APP_LIST_ACCESS_CONFIRMED, settings.appListAccessConfirmed)
@@ -273,6 +277,7 @@ class AppRepository(private val context: Context) {
         const val KEY_THEME = "theme"
         const val KEY_QUICK_TILE_REQUESTED = "quick_tile_requested"
         const val KEY_ALLOW_LAN = "allow_lan"
+        const val KEY_PROXY_PORT = "proxy_port"
         const val KEY_APP_PROXY_MODE = "app_proxy_mode"
         const val KEY_APP_PACKAGES = "app_packages"
         const val KEY_APP_LIST_ACCESS_CONFIRMED = "app_list_access_confirmed"

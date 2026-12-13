@@ -1,6 +1,5 @@
 package io.singbox.compose.data
 
-import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
@@ -13,7 +12,7 @@ object SubscriptionImporter {
         require(uri.scheme.equals("https", ignoreCase = true)) {
             "为保证安全，订阅地址必须使用 HTTPS"
         }
-        val connection = (uri.toURL().openConnection() as HttpURLConnection).apply {
+        val connection = AppNetworking.openConnection(uri.toURL()).apply {
             connectTimeout = 12_000
             readTimeout = 18_000
             instanceFollowRedirects = true

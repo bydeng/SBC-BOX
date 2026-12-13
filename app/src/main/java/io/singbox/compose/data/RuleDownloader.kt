@@ -25,7 +25,7 @@ object RuleDownloader {
         require(uri.scheme.equals("https", ignoreCase = true)) {
             "为保证安全，规则 URL 必须使用 HTTPS"
         }
-        val bytes = fetch(uri.toURL().openConnection() as HttpURLConnection)
+        val bytes = fetch(AppNetworking.openConnection(uri.toURL()))
         val format = detectFormat(bytes)
         val id = UUID.randomUUID().toString()
         val folder = File(context.filesDir, "rules/custom").apply { mkdirs() }
@@ -54,7 +54,7 @@ object RuleDownloader {
         require(uri.scheme.equals("https", ignoreCase = true)) {
             "为保证安全，规则 URL 必须使用 HTTPS"
         }
-        val bytes = fetch(uri.toURL().openConnection() as HttpURLConnection)
+        val bytes = fetch(AppNetworking.openConnection(uri.toURL()))
         val format = detectFormat(bytes)
         val folder = File(context.filesDir, "rules/custom").apply { mkdirs() }
         val safeId = rule.id.replace(Regex("[^a-zA-Z0-9_-]"), "_")

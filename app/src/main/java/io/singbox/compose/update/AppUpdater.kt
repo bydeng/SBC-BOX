@@ -9,6 +9,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import io.singbox.compose.BuildConfig
+import io.singbox.compose.data.AppNetworking
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -190,7 +191,7 @@ class AppUpdater(private val context: Context) {
     private fun openConnection(rawUrl: String): HttpURLConnection {
         var url = URL(rawUrl)
         repeat(MAX_REDIRECTS + 1) { redirect ->
-            val connection = url.openConnection() as HttpURLConnection
+            val connection = AppNetworking.openConnection(url)
             connection.connectTimeout = CONNECT_TIMEOUT_MS
             connection.readTimeout = READ_TIMEOUT_MS
             connection.instanceFollowRedirects = false

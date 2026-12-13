@@ -24,15 +24,21 @@ class ConfigBuilderTest {
         val config = JSONObject(ConfigBuilder.build(profile, RoutingSettings()))
         val route = config.getJSONObject("route")
         val inbound = config.getJSONArray("inbounds").getJSONObject(0)
+        val mixedInbound = config.getJSONArray("inbounds").getJSONObject(1)
 
         assertEquals("proxy", route.getString("final"))
         assertEquals("tun", inbound.getString("type"))
+        assertEquals("mixed", mixedInbound.getString("type"))
+        assertEquals("127.0.0.1", mixedInbound.getString("listen"))
+        assertEquals(2080, mixedInbound.getInt("listen_port"))
         assertTrue(route.getJSONArray("rules").toString().contains("\"ip_is_private\":true"))
         assertTrue(route.getJSONArray("rules").toString().contains("browserleaks.com"))
+        assertTrue(route.getJSONArray("rules").toString().contains("api.github.com"))
         assertTrue(config.getJSONObject("dns").has("servers"))
         assertEquals("ipv4_only", config.getJSONObject("dns").getString("strategy"))
         assertEquals(1, inbound.getJSONArray("address").length())
         assertEquals(1, inbound.getJSONArray("route_address").length())
+        assertTrue(!inbound.getJSONArray("route_address").toString().contains("2000::/3"))
         assertTrue(
             config.getJSONObject("experimental")
                 .getJSONObject("clash_api")
@@ -61,7 +67,8 @@ class ConfigBuilderTest {
         val inbound = config.getJSONArray("inbounds").getJSONObject(0)
 
         assertEquals(2, inbound.getJSONArray("address").length())
-        assertEquals(2, inbound.getJSONArray("route_address").length())
+        assertEquals(3, inbound.getJSONArray("route_address").length())
+        assertTrue(inbound.getJSONArray("route_address").toString().contains("2000::/3"))
         assertEquals("prefer_ipv4", config.getJSONObject("dns").getString("strategy"))
     }
 }

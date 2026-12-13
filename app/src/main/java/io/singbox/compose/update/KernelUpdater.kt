@@ -1,7 +1,7 @@
 package io.singbox.compose.update
 
 import io.singbox.compose.BuildConfig
-import java.net.HttpURLConnection
+import io.singbox.compose.data.AppNetworking
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -17,7 +17,7 @@ data class KernelRelease(
 
 class KernelUpdater {
     suspend fun check(currentVersion: String): KernelRelease = withContext(Dispatchers.IO) {
-        val connection = URL(LATEST_RELEASE_URL).openConnection() as HttpURLConnection
+        val connection = AppNetworking.openConnection(URL(LATEST_RELEASE_URL))
         try {
             connection.connectTimeout = 15_000
             connection.readTimeout = 20_000

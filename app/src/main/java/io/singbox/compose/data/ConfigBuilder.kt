@@ -36,7 +36,15 @@ object ConfigBuilder {
                 JSONObject()
                     .put(
                         "domain_suffix",
-                        JSONArray(listOf("browserleaks.com", "browserleaks.org")),
+                        JSONArray(
+                            listOf(
+                                "browserleaks.com",
+                                "browserleaks.org",
+                                "api.github.com",
+                                "github.com",
+                                "githubusercontent.com",
+                            ),
+                        ),
                     )
                     .put("outbound", "proxy"),
             )
@@ -164,7 +172,12 @@ object ConfigBuilder {
             }
             val tunRoutes = buildList {
                 add("198.18.0.0/15")
-                if (appSettings.ipv6Enabled) add("fc00::/18")
+                if (appSettings.ipv6Enabled) {
+                    add("fc00::/18")
+                    // Route global IPv6 through the tunnel while leaving
+                    // private and link-local IPv6 outside the core.
+                    add("2000::/3")
+                }
             }
             val tunInbound = JSONObject()
                 .put("type", "tun")
@@ -205,15 +218,14 @@ object ConfigBuilder {
                 }
             }
             inbounds.put(tunInbound)
-        } else {
-            inbounds.put(
-                JSONObject()
-                    .put("type", "mixed")
-                    .put("tag", "mixed-in")
-                    .put("listen", "127.0.0.1")
-                    .put("listen_port", 2080),
-            )
         }
+        inbounds.put(
+            JSONObject()
+                .put("type", "mixed")
+                .put("tag", "mixed-in")
+                .put("listen", AppNetworking.MIXED_PROXY_HOST)
+                .put("listen_port", AppNetworking.MIXED_PROXY_PORT),
+        )
 
         val config = JSONObject()
             .put(

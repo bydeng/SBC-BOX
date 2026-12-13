@@ -8,6 +8,8 @@ val ciVersionCode = providers.environmentVariable("SBC_VERSION_CODE")
     .orNull
     ?.toIntOrNull()
 val ciVersionName = providers.environmentVariable("SBC_VERSION_NAME").orNull
+val releaseKeystorePath = providers.environmentVariable("SBC_SIGNING_KEYSTORE").orNull
+val releaseSigningPassword = providers.environmentVariable("SBC_SIGNING_PASSWORD").orNull
 
 android {
     namespace = "io.singbox.compose"
@@ -39,11 +41,23 @@ android {
         buildConfig = true
     }
 
+    signingConfigs {
+        if (!releaseKeystorePath.isNullOrBlank() && !releaseSigningPassword.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(releaseKeystorePath)
+                storePassword = releaseSigningPassword
+                keyAlias = "sbc-box"
+                keyPassword = releaseSigningPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

@@ -23,6 +23,7 @@
 - 首次启动自动请求添加系统快捷设置磁贴
 - MetaCubeX 中文默认分流规则，首次启动使用随包规则集，之后支持远程更新
 - 前台通知、实时网速和快捷设置磁贴
+- 从 GitHub 最新 Release 检查、下载并安装应用更新，安装前校验包名、版本与签名
 
 ## 内核
 
@@ -58,7 +59,12 @@ scripts/update-rule-sets.sh
 app/build/outputs/apk/release/app-release.apk
 ```
 
-当前发布构建使用本机测试签名，便于直接侧载；正式分发前应改用单独的长期发布密钥。
+GitHub Actions 使用长期发布证书签名。仓库需要配置以下 Actions Secrets：
+
+- `SBC_SIGNING_KEYSTORE_BASE64`
+- `SBC_SIGNING_PASSWORD`
+
+所有正式 APK 必须使用同一证书签名，才能连续覆盖升级。
 
 ## 已验证
 

@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -52,6 +53,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -83,6 +85,9 @@ import io.singbox.compose.data.RuntimeMode
 import io.singbox.compose.data.ThemeMode
 import io.singbox.compose.data.TunImplementation
 import io.singbox.compose.data.UiSnapshot
+import io.singbox.compose.update.AppUpdate
+import io.singbox.compose.update.AppUpdater
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -108,6 +113,7 @@ fun SettingsScreen(
     var showRuntime by remember { mutableStateOf(false) }
     var showTun by remember { mutableStateOf(false) }
     var showWifi by remember { mutableStateOf(false) }
+    var showUpdate by remember { mutableStateOf(false) }
     var wifiPermissionDenied by remember { mutableStateOf(false) }
     var pendingWifiNetworks by remember { mutableStateOf<Set<String>?>(null) }
     var showAbout by remember { mutableStateOf(false) }
@@ -315,6 +321,32 @@ fun SettingsScreen(
                 onClick = { showAbout = true },
             )
         }
+        Spacer(Modifier.height(15.dp))
+        SectionHeading("应用更新", AppSemanticColors.blue)
+        Spacer(Modifier.height(8.dp))
+        SectionCard {
+            SettingsRow(
+                title = "检查更新",
+                subtitle = "当前 $appVersion · 从 GitHub 获取最新版本",
+                leading = {
+                    Icon(
+                        Icons.Rounded.SystemUpdate,
+                        contentDescription = null,
+                        tint = AppSemanticColors.blue,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                trailing = {
+                    Icon(
+                        Icons.Rounded.ArrowForwardIos,
+                        contentDescription = null,
+                        tint = AppSemanticColors.subtle,
+                        modifier = Modifier.size(15.dp),
+                    )
+                },
+                onClick = { showUpdate = true },
+            )
+        }
         Spacer(Modifier.height(18.dp))
         Text(
             "SBC-BOX · $appVersion",
@@ -388,6 +420,13 @@ fun SettingsScreen(
             permissionDenied = wifiPermissionDenied,
             onDismiss = { showWifi = false },
             onApply = ::saveWifiRules,
+        )
+    }
+
+    if (showUpdate) {
+        UpdateDialog(
+            currentVersion = appVersion,
+            onDismiss = { showUpdate = false },
         )
     }
 
@@ -726,6 +765,188 @@ private fun AppListAccessDialog(
             style = MaterialTheme.typography.labelSmall,
             color = AppSemanticColors.subtle,
         )
+    }
+}
+
+@Composable
+private fun UpdateDialog(
+    currentVersion: String,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val updater = remember(context.applicationContext) {
+        AppUpdater(context.applicationContext)
+    }
+    val scope = rememberCoroutineScope()
+    var checkRequest by remember { mutableStateOf(0) }
+    var checking by remember { mutableStateOf(true) }
+    var downloading by remember { mutableStateOf(false) }
+    var update by remember { mutableStateOf<AppUpdate?>(null) }
+    var progress by remember { mutableStateOf<Int?>(null) }
+    var downloadedApk by remember { mutableStateOf<File?>(null) }
+    var pendingInstall by remember { mutableStateOf<File?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val installPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        val apk = pendingInstall
+        pendingInstall = null
+        if (apk != null && updater.canInstallPackages()) {
+            context.startActivity(updater.installIntent(apk))
+        } else {
+            error = "请允许 SBC-BOX 安装未知应用后再试"
+        }
+    }
+
+    fun install(apk: File) {
+        error = null
+        if (updater.canInstallPackages()) {
+            context.startActivity(updater.installIntent(apk))
+        } else {
+            pendingInstall = apk
+            installPermissionLauncher.launch(updater.installPermissionIntent())
+        }
+    }
+
+    LaunchedEffect(checkRequest) {
+        checking = true
+        error = null
+        update = null
+        downloadedApk = null
+        runCatching { updater.findLatestUpdate() }
+            .onSuccess { update = it }
+            .onFailure { error = it.message ?: "检查更新失败" }
+        checking = false
+    }
+
+    val confirmText = when {
+        checking -> "检查中"
+        downloading -> "下载中"
+        downloadedApk != null -> "安装更新"
+        update != null -> "下载并安装"
+        else -> "重新检查"
+    }
+    val confirmEnabled = !checking && !downloading
+
+    UnifiedDialog(
+        title = "应用更新",
+        onDismissRequest = {
+            if (!downloading) onDismiss()
+        },
+        confirmText = confirmText,
+        confirmEnabled = confirmEnabled,
+        onConfirm = {
+            val available = update
+            val downloaded = downloadedApk
+            when {
+                downloaded != null -> install(downloaded)
+                available != null -> scope.launch {
+                    downloading = true
+                    progress = null
+                    error = null
+                    runCatching {
+                        updater.download(available) { value ->
+                            withContext(Dispatchers.Main) { progress = value }
+                        }
+                    }.onSuccess {
+                        downloadedApk = it
+                        progress = 100
+                        install(it)
+                    }.onFailure {
+                        error = it.message ?: "下载更新失败"
+                    }
+                    downloading = false
+                }
+                else -> checkRequest += 1
+            }
+        },
+    ) {
+        Text(
+            "当前版本 $currentVersion",
+            style = MaterialTheme.typography.bodyMedium,
+            color = AppSemanticColors.muted,
+        )
+        Spacer(Modifier.height(12.dp))
+        when {
+            checking -> {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(9.dp))
+                Text(
+                    "正在检查 GitHub 最新版本…",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AppSemanticColors.muted,
+                )
+            }
+            downloading -> {
+                LinearProgressIndicator(
+                    progress = { (progress ?: 0) / 100f },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(9.dp))
+                Text(
+                    "正在下载 APK ${progress ?: 0}%",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AppSemanticColors.muted,
+                )
+            }
+            update != null -> {
+                val available = update!!
+                Text(
+                    "发现新版本 ${available.version}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = AppSemanticColors.blue,
+                )
+                Text(
+                    buildString {
+                        append(available.tag)
+                        if (available.apkSize > 0) {
+                            append(" · ")
+                            append(formatTraffic(available.apkSize))
+                        }
+                    },
+                    modifier = Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AppSemanticColors.subtle,
+                )
+                if (available.releaseNotes.isNotBlank()) {
+                    Text(
+                        available.releaseNotes,
+                        modifier = Modifier.padding(top = 10.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = AppSemanticColors.muted,
+                        maxLines = 6,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(
+                    "下载后会校验包名、版本和签名，再打开系统安装界面。",
+                    modifier = Modifier.padding(top = 12.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AppSemanticColors.subtle,
+                )
+            }
+            error == null -> {
+                Text(
+                    "当前已是最新版本。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AppSemanticColors.muted,
+                )
+            }
+        }
+        if (error != null) {
+            Surface(
+                modifier = Modifier.padding(top = 12.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Text(
+                    error.orEmpty(),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+        }
     }
 }
 

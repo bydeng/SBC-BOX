@@ -97,6 +97,11 @@ object ConfigBuilder {
                         .put("path", customRule.localPath),
                 )
             }
+            rules.put(
+                JSONObject()
+                    .put("domain_suffix", JSONArray(bilibiliDomains))
+                    .put("outbound", "direct"),
+            )
             if (routing.blockQuic) {
                 rules.put(
                     JSONObject()
@@ -319,6 +324,13 @@ object ConfigBuilder {
                     .put("server", "dns-remote"),
             )
         }
+        if (routing.mode == RoutingMode.RULES) {
+            rules.put(
+                JSONObject()
+                    .put("domain_suffix", JSONArray(bilibiliDomains))
+                    .put("server", "dns-direct"),
+            )
+        }
         if (routing.mode == RoutingMode.RULES && routing.chinaDomains) {
             rules.put(
                 JSONObject()
@@ -441,6 +453,18 @@ object ConfigBuilder {
         "ggpht.com",
         "gstatic.com",
         "googleusercontent.com",
+    )
+
+    private val bilibiliDomains = listOf(
+        "bilibili.com",
+        "bilibili.tv",
+        "biliapi.net",
+        "biliapi.com",
+        "hdslb.com",
+        "bilivideo.com",
+        "bilivideo.cn",
+        "bstarstatic.com",
+        "b23.tv",
     )
 
     private val localIpv4BypassRoutes = listOf(

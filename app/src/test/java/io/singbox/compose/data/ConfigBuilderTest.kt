@@ -37,6 +37,10 @@ class ConfigBuilderTest {
         assertTrue(route.getJSONArray("rules").toString().contains("gvt1.com"))
         assertTrue(route.getJSONArray("rules").toString().contains("dl.google.com"))
         assertTrue(route.getJSONArray("rules").toString().contains("googleapis.com"))
+        val routeRulesText = route.getJSONArray("rules").toString()
+        val bilibiliRouteIndex = routeRulesText.indexOf("bilibili.com")
+        val quicBlockIndex = routeRulesText.indexOf("\"protocol\":\"quic\"")
+        assertTrue(bilibiliRouteIndex in 0 until quicBlockIndex)
         assertTrue(config.getJSONObject("dns").has("servers"))
         val dnsRules = config.getJSONObject("dns").getJSONArray("rules")
         val forcedDnsRule = (0 until dnsRules.length())
@@ -51,6 +55,11 @@ class ConfigBuilderTest {
         val chinaDnsIndex = dnsRules.toString().indexOf("\"rule_set\":\"cn-domain\"")
         assertTrue(forcedDnsIndex in 0 until chinaDnsIndex)
         assertTrue(dnsRules.toString().indexOf("gvt1.com") in 0 until chinaDnsIndex)
+        val bilibiliDnsRule = (0 until dnsRules.length())
+            .map { dnsRules.getJSONObject(it) }
+            .first { it.toString().contains("bilibili.com") }
+        assertEquals("dns-direct", bilibiliDnsRule.getString("server"))
+        assertTrue(dnsRules.toString().indexOf("bilibili.com") in 0 until chinaDnsIndex)
         assertEquals("ipv4_only", config.getJSONObject("dns").getString("strategy"))
         assertEquals(1, inbound.getJSONArray("address").length())
         assertEquals(1, inbound.getJSONArray("route_address").length())

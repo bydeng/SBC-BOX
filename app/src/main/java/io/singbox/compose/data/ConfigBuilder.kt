@@ -102,13 +102,6 @@ object ConfigBuilder {
                     .put("domain_suffix", JSONArray(bilibiliDomains))
                     .put("outbound", "direct"),
             )
-            if (routing.blockQuic) {
-                rules.put(
-                    JSONObject()
-                        .put("protocol", "quic")
-                        .put("outbound", "block"),
-                )
-            }
             if (routing.blockAds) {
                 rules.put(ruleSetRule("ads", "block"))
                 ruleSets.put(
@@ -144,6 +137,13 @@ object ConfigBuilder {
                         url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/cn.srs",
                         initialFile = "geoip-cn.srs",
                     ),
+                )
+            }
+            if (routing.blockQuic) {
+                rules.put(
+                    JSONObject()
+                        .put("protocol", "quic")
+                        .put("outbound", "block"),
                 )
             }
         }

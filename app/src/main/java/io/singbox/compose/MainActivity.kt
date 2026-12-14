@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
                     onSelectProfile = { id ->
                         val changed = viewModel.snapshot.value.selectedProfileId != id
                         viewModel.selectProfile(id)
-                        if (changed) markRestartRequiredIfActive()
+                        if (changed) restartVpnNow()
                     },
                     onDeleteProfile = {
                         viewModel.deleteProfile(it)

@@ -15,19 +15,19 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,9 +35,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -323,8 +325,8 @@ fun SectionHeading(
 @Composable
 fun ScreenHeader(
     title: String,
-    subtitle: String? = null,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -571,14 +573,30 @@ fun UnifiedDialog(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    SoftIconButton(
+                        onClick = onDismissRequest,
+                        iconRes = R.drawable.ic_close,
+                        contentDescription = "关闭",
+                    )
                     Text(
                         title,
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 10.dp),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontSize = 20.sp,
+                            lineHeight = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    IconButton(onClick = onDismissRequest) {
-                        Icon(painterResource(R.drawable.ic_close), contentDescription = "关闭")
-                    }
+                    HeaderCapsuleButton(
+                        text = confirmText,
+                        onClick = onConfirm,
+                        enabled = confirmEnabled,
+                        primary = true,
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
                 Column(
@@ -596,31 +614,6 @@ fun UnifiedDialog(
                 ) {
                     content()
                 }
-                Spacer(Modifier.height(18.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    TextButton(onClick = onDismissRequest) {
-                        Text("取消", color = AppSemanticColors.muted)
-                    }
-                    Spacer(Modifier.size(8.dp))
-                    Button(
-                        onClick = onConfirm,
-                        enabled = confirmEnabled,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                        ),
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_check),
-                            contentDescription = null,
-                            modifier = Modifier.size(17.dp),
-                        )
-                        Spacer(Modifier.size(6.dp))
-                        Text(confirmText)
-                    }
-                }
             }
         }
     }
@@ -630,6 +623,7 @@ fun UnifiedDialog(
 fun SecondaryDialog(
     title: String,
     onDismissRequest: () -> Unit,
+    infoText: String? = null,
     confirmText: String? = "完成",
     confirmEnabled: Boolean = true,
     backEnabled: Boolean = true,
@@ -637,6 +631,7 @@ fun SecondaryDialog(
     onConfirm: (() -> Unit)? = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    var showInfo by remember { mutableStateOf(false) }
     Dialog(
         onDismissRequest = {
             if (backEnabled) onDismissRequest()
@@ -653,8 +648,8 @@ fun SecondaryDialog(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .imePadding()
                     .padding(horizontal = 18.dp)
                     .padding(bottom = 18.dp),
             ) {
@@ -670,7 +665,9 @@ fun SecondaryDialog(
                     )
                     Text(
                         title,
-                        modifier = Modifier.padding(start = 10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 10.dp),
                         style = MaterialTheme.typography.headlineMedium.copy(
                             fontSize = 24.sp,
                             lineHeight = 30.sp,
@@ -678,7 +675,24 @@ fun SecondaryDialog(
                             letterSpacing = (-0.3).sp,
                         ),
                         color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                    if (infoText != null) {
+                        HeaderCapsuleButton(
+                            text = "说明",
+                            onClick = { showInfo = true },
+                        )
+                    }
+                    if (confirmText != null && onConfirm != null) {
+                        Spacer(Modifier.size(5.dp))
+                        HeaderCapsuleButton(
+                            text = confirmText,
+                            onClick = onConfirm,
+                            enabled = confirmEnabled,
+                            primary = true,
+                        )
+                    }
                 }
                 Spacer(Modifier.height(14.dp))
                 Column(
@@ -694,24 +708,77 @@ fun SecondaryDialog(
                         ),
                     content = content,
                 )
-                if (confirmText != null && onConfirm != null) {
-                    Spacer(Modifier.height(12.dp))
-                    Button(
-                        onClick = onConfirm,
-                        enabled = confirmEnabled,
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                        ),
-                    ) {
-                        Text(
-                            confirmText,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
             }
+        }
+    }
+    if (showInfo && infoText != null) {
+        UnifiedDialog(
+            title = "说明",
+            onDismissRequest = { showInfo = false },
+            confirmText = "知道了",
+            onConfirm = { showInfo = false },
+        ) {
+            Text(
+                infoText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppSemanticColors.muted,
+            )
+        }
+    }
+}
+
+@Composable
+fun HeaderCapsuleButton(
+    text: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    primary: Boolean = false,
+    destructive: Boolean = false,
+    @DrawableRes iconRes: Int? = null,
+) {
+    val container = when {
+        !enabled -> MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)
+        destructive -> AppSemanticColors.roseSoft.copy(alpha = 0.82f)
+        primary -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.surfaceVariant
+    }
+    val content = when {
+        !enabled -> AppSemanticColors.subtle
+        destructive -> AppSemanticColors.rose
+        primary -> MaterialTheme.colorScheme.onPrimary
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.height(34.dp),
+        shape = RoundedCornerShape(50),
+        color = container,
+        contentColor = content,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (iconRes != null) {
+                Icon(
+                    painterResource(iconRes),
+                    contentDescription = null,
+                    modifier = Modifier.size(13.dp),
+                )
+                Spacer(Modifier.size(4.dp))
+            }
+            Text(
+                text,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontSize = 10.5.sp,
+                    lineHeight = 13.sp,
+                ),
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
         }
     }
 }

@@ -70,4 +70,24 @@ class ProxyAppDefaultsTest {
         assertFalse("com.tencent.mm" in selected)
         assertFalse("com.example.domestic.news" in selected)
     }
+
+    @Test
+    fun labelsRecommendedAppCategoriesForTheAppList() {
+        assertEquals(
+            listOf("浏览器"),
+            ProxyAppDefaults.recommendationLabels("com.example.custom.browser", true),
+        )
+        assertEquals(
+            listOf("Google 服务"),
+            ProxyAppDefaults.recommendationLabels("com.google.android.gms", false),
+        )
+        assertEquals(
+            listOf("Google 应用"),
+            ProxyAppDefaults.recommendationLabels("com.google.android.youtube", false),
+        )
+        assertEquals(
+            listOf("国外应用"),
+            ProxyAppDefaults.recommendationLabels("app.revanced.android.youtube", false),
+        )
+    }
 }

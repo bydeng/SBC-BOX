@@ -1,5 +1,6 @@
 package io.singbox.compose.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import java.io.File
 import java.util.UUID
@@ -149,11 +150,11 @@ class AppRepository(private val context: Context) {
     fun saveProfiles(profiles: List<ProxyProfile>) {
         val array = JSONArray()
         profiles.forEach { array.put(it.toJson()) }
-        preferences.edit().putString(KEY_PROFILES, array.toString()).commit()
+        preferences.edit().putString(KEY_PROFILES, array.toString()).apply()
     }
 
     fun saveSelected(id: String?) {
-        preferences.edit().putString(KEY_SELECTED_PROFILE, id).commit()
+        preferences.edit().putString(KEY_SELECTED_PROFILE, id).apply()
     }
 
     fun saveSubscriptionName(name: String) {
@@ -200,17 +201,19 @@ class AppRepository(private val context: Context) {
     fun saveCustomRules(rules: List<CustomRouteRule>) {
         val array = JSONArray()
         rules.forEach { array.put(it.toJson()) }
-        preferences.edit().putString(KEY_CUSTOM_RULES, array.toString()).commit()
+        preferences.edit().putString(KEY_CUSTOM_RULES, array.toString()).apply()
     }
 
     fun loadBlockedWifiSsids(): Set<String> = readStringSet(KEY_BLOCKED_WIFI)
 
+    @SuppressLint("ApplySharedPref")
     fun issueInternalStartToken(): String {
         val token = UUID.randomUUID().toString()
         preferences.edit().putString(KEY_INTERNAL_START_TOKEN, token).commit()
         return token
     }
 
+    @SuppressLint("ApplySharedPref")
     fun consumeInternalStartToken(token: String): Boolean {
         val valid = token.isNotBlank() &&
             preferences.getString(KEY_INTERNAL_START_TOKEN, null) == token

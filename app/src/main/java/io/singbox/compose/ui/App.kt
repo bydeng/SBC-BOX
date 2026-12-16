@@ -29,8 +29,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -309,20 +307,12 @@ private fun RestartConnectionBanner(
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
                     )
                 }
-                Button(
+                HeaderCapsuleButton(
+                    text = "立即重启",
                     onClick = onRestart,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                    ),
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_restart),
-                        contentDescription = null,
-                        modifier = Modifier.size(17.dp),
-                    )
-                    Spacer(Modifier.size(6.dp))
-                    Text("立即重启")
-                }
+                    primary = true,
+                    iconRes = R.drawable.ic_restart,
+                )
             }
         }
     }

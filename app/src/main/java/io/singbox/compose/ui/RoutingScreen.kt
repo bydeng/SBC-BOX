@@ -22,16 +22,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -264,12 +260,11 @@ fun RoutingScreen(
             "自定义规则",
             modifier = Modifier.padding(horizontal = 4.dp),
             trailing = {
-                TextButton(
+                HeaderCapsuleButton(
+                    text = "新建",
                     onClick = { editorRequest = RuleEditorRequest(null) },
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                ) {
-                    Text("＋ 新建")
-                }
+                    iconRes = R.drawable.ic_add,
+                )
             },
         )
         if (updateMessage.isNotBlank()) {
@@ -292,16 +287,15 @@ fun RoutingScreen(
         if (snapshot.customRules.isEmpty()) {
             GroupedCard {
                 Text(
-                    "输入 sing-box .srs 或 source JSON 地址，添加自己的分流规则。",
+                    "暂无自定义规则",
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 15.dp),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = semantic.muted,
+                    color = semantic.subtle,
                 )
             }
         } else {
-            GroupedCard {
-                snapshot.customRules.forEachIndexed { index, rule ->
-                    if (index > 0) CompactDivider()
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                snapshot.customRules.forEach { rule ->
                     CustomRuleCard(
                         rule = rule,
                         target = RouteTargetResolver.targetLabel(
@@ -329,45 +323,68 @@ private fun CustomRuleCard(
     onToggle: (Boolean) -> Unit,
 ) {
     val semantic = AppSemanticColors
+    val dark = LocalIsDarkTheme.current
     val lower = "${rule.id} ${rule.name}".lowercase()
     val style = ruleVisualStyle(lower, semantic)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            1.dp,
+            semantic.line.copy(alpha = if (dark) 0.68f else 0.58f),
+        ),
+        shadowElevation = 2.dp,
+        tonalElevation = 0.dp,
     ) {
-        MiniBadge(
-            tint = style.tint,
-            background = style.background,
-            iconRes = style.iconRes,
-            size = 31.dp,
-            corner = 11.dp,
-        )
-        Text(
-            rule.name,
+        Row(
             modifier = Modifier
-                .weight(1f)
-                .padding(start = 10.dp),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            target,
-            modifier = Modifier.padding(start = 8.dp, end = 8.dp),
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-            color = semantic.muted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        MorandiSwitch(
-            checked = rule.enabled,
-            onCheckedChange = onToggle,
-            enabled = enabled,
-        )
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 6.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MiniBadge(
+                tint = style.tint,
+                background = style.background,
+                iconRes = style.iconRes,
+                size = 32.dp,
+                corner = 11.dp,
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 9.dp),
+            ) {
+                Text(
+                    rule.name,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 13.5.sp,
+                        lineHeight = 17.sp,
+                    ),
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "$target · ${sourceHost(rule.sourceUrl)}",
+                    modifier = Modifier.padding(top = 1.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 9.sp,
+                        lineHeight = 11.sp,
+                        letterSpacing = 0.sp,
+                    ),
+                    color = semantic.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            MorandiSwitch(
+                checked = rule.enabled,
+                onCheckedChange = onToggle,
+                enabled = enabled,
+            )
+        }
     }
 }
 
@@ -431,6 +448,10 @@ private fun ruleVisualStyle(
     }
 }
 
+private fun sourceHost(sourceUrl: String): String = runCatching {
+    URI(sourceUrl).host ?: sourceUrl
+}.getOrDefault(sourceUrl)
+
 @Composable
 private fun CustomRuleEditorPage(
     snapshot: UiSnapshot,
@@ -456,7 +477,7 @@ private fun CustomRuleEditorPage(
     }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val dark = LocalIsDarkTheme.current
+    var showHelp by remember { mutableStateOf(false) }
     val normalizedName = name.trim()
     val normalizedUrl = sourceUrl.trim()
     val sourceChanged = existing != null && normalizedUrl != existing.sourceUrl.trim()
@@ -515,7 +536,9 @@ private fun CustomRuleEditorPage(
             )
             Text(
                 if (existing == null) "新建规则" else "编辑规则",
-                modifier = Modifier.padding(start = 10.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 10.dp),
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontSize = 24.sp,
                     lineHeight = 30.sp,
@@ -523,6 +546,24 @@ private fun CustomRuleEditorPage(
                     letterSpacing = (-0.3).sp,
                 ),
                 color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            HeaderCapsuleButton(
+                text = "说明",
+                onClick = { showHelp = true },
+            )
+            Spacer(Modifier.size(5.dp))
+            HeaderCapsuleButton(
+                text = when {
+                    loading -> "正在保存"
+                    existing == null -> "下载并添加"
+                    sourceChanged -> "保存并更新"
+                    else -> "保存修改"
+                },
+                onClick = ::save,
+                enabled = valid,
+                primary = true,
             )
         }
         Spacer(Modifier.height(14.dp))
@@ -553,19 +594,6 @@ private fun CustomRuleEditorPage(
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
         )
-        if (existing == null || sourceChanged) {
-            Text(
-                if (existing == null) {
-                    "保存时会下载并校验规则文件。"
-                } else {
-                    "规则地址已修改，保存时会重新下载并替换旧规则文件。"
-                },
-                modifier = Modifier.padding(start = 4.dp, top = 6.dp),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                color = AppSemanticColors.muted,
-                letterSpacing = 0.sp,
-            )
-        }
         Spacer(Modifier.height(13.dp))
         SectionLabel("目标节点", modifier = Modifier.padding(horizontal = 4.dp))
         Spacer(Modifier.height(6.dp))
@@ -582,43 +610,36 @@ private fun CustomRuleEditorPage(
                 color = AppSemanticColors.rose,
             )
         }
-        Spacer(Modifier.height(15.dp))
-        Button(
-            onClick = ::save,
-            enabled = valid,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (dark) MaterialTheme.colorScheme.primary else Color(0xFF416B58),
-                contentColor = if (dark) MaterialTheme.colorScheme.onPrimary else Color.White,
-            ),
-        ) {
-            if (loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(19.dp),
-                    strokeWidth = 2.dp,
-                    color = if (dark) MaterialTheme.colorScheme.onPrimary else Color.White,
-                )
-                Text(" 正在保存")
-            } else {
-                Text(
-                    when {
-                        existing == null -> "下载并添加"
-                        sourceChanged -> "保存并更新规则"
-                        else -> "保存修改"
-                    },
-                    fontWeight = FontWeight.SemiBold,
+        if (existing != null && onDelete != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                HeaderCapsuleButton(
+                    text = "删除规则",
+                    onClick = onDelete,
+                    enabled = !loading,
+                    destructive = true,
+                    iconRes = R.drawable.ic_delete,
                 )
             }
         }
-        if (existing != null && onDelete != null) {
-            TextButton(
-                onClick = { if (!loading) onDelete() },
-                enabled = !loading,
-                modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
-            ) {
-                Text("删除这条规则", color = AppSemanticColors.rose)
-            }
+    }
+    if (showHelp) {
+        UnifiedDialog(
+            title = "规则编辑说明",
+            onDismissRequest = { showHelp = false },
+            confirmText = "知道了",
+            onConfirm = { showHelp = false },
+        ) {
+            Text(
+                "保存时会下载并校验规则文件；修改规则地址后会重新下载并替换旧规则。" +
+                    "目标节点可选择跟随主节点，也可以固定到具体节点。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppSemanticColors.muted,
+            )
         }
     }
 }
@@ -885,10 +906,6 @@ private fun TargetCheck(selected: Boolean) {
         )
     }
 }
-
-private fun sourceHost(sourceUrl: String): String = runCatching {
-    URI(sourceUrl).host ?: sourceUrl
-}.getOrDefault(sourceUrl)
 
 @Composable
 private fun RoutingModeCard(mode: RoutingMode, onMode: (RoutingMode) -> Unit) {

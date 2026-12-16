@@ -58,8 +58,8 @@ private enum class ConnectionGroupTab {
 @Composable
 fun ConnectionsScreen(
     connection: VpnConnectionState,
-    customRules: List<CustomRouteRule> = emptyList(),
     modifier: Modifier = Modifier,
+    customRules: List<CustomRouteRule> = emptyList(),
 ) {
     val context = LocalContext.current
     val snapshot by ConnectionsBus.state.collectAsStateWithLifecycle()
@@ -210,17 +210,6 @@ fun ConnectionsScreen(
                         VirtualizedConnectionRow(
                             connection = item,
                             customRuleNames = customRuleNames,
-                        )
-                    }
-                    item(key = "closed-footer") {
-                        Text(
-                            "保留本次会话最近 50 条已断开连接",
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp)
-                                .padding(top = 4.dp),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
-                            color = AppSemanticColors.subtle,
                         )
                     }
                 }

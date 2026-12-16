@@ -23,7 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -141,19 +140,20 @@ fun HomeScreen(
             text = "常用节点",
             modifier = Modifier.padding(horizontal = 4.dp),
             trailing = {
-                TextButton(onClick = onOpenNodes) {
-                    Text("管理", color = MaterialTheme.colorScheme.primary)
-                }
+                HeaderCapsuleButton(
+                    text = "管理",
+                    onClick = onOpenNodes,
+                )
             },
         )
         Spacer(Modifier.height(3.dp))
         if (favorites.isEmpty()) {
             GroupedCard {
                 Text(
-                    "收藏其他节点后，可在这里快速切换。",
+                    "暂无常用节点",
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 16.dp),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = semantic.muted,
+                    color = semantic.subtle,
                 )
             }
         } else {

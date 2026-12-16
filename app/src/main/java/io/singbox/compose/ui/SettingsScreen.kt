@@ -18,6 +18,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,7 +36,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -48,10 +48,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -78,6 +78,7 @@ import io.singbox.compose.data.AppNetworking
 import io.singbox.compose.data.AppProxyMode
 import io.singbox.compose.data.ConfigBuilder
 import io.singbox.compose.data.DnsDefaults
+import io.singbox.compose.data.ProxyAppDefaults
 import io.singbox.compose.data.RuntimeMode
 import io.singbox.compose.data.ThemeMode
 import io.singbox.compose.data.TunImplementation
@@ -488,6 +489,7 @@ fun SettingsScreen(
         SecondaryDialog(
             title = "关于 SBC-BOX",
             onDismissRequest = { showAbout = false },
+            infoText = "本应用直接绑定 Sagernet 官方 libbox，并使用独立的应用包名与数据目录。",
             confirmText = "知道了",
             contentScrollable = true,
             onConfirm = { showAbout = false },
@@ -497,24 +499,15 @@ fun SettingsScreen(
             InfoLine("内核架构", "arm64-v8a")
             InfoLine("内核提交", BuildConfig.CORE_COMMIT.take(12))
             InfoLine("内核 SHA-256", BuildConfig.CORE_SHA256.take(16) + "…")
-            Text(
-                "本应用直接绑定 Sagernet 官方 libbox，并使用独立的应用包名与数据目录。",
-                modifier = Modifier.padding(top = 12.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = AppSemanticColors.muted,
-            )
-            TextButton(
+            Spacer(Modifier.height(12.dp))
+            HeaderCapsuleButton(
+                text = "检查内核更新",
                 onClick = {
                     showAbout = false
                     showKernel = true
                 },
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                    horizontal = 0.dp,
-                    vertical = 6.dp,
-                ),
-            ) {
-                Text("检查官方内核更新")
-            }
+                iconRes = R.drawable.ic_sync,
+            )
         }
     }
 }
@@ -633,108 +626,129 @@ private fun AppProxyDialog(
     SecondaryDialog(
         title = "应用代理",
         onDismissRequest = onDismiss,
+        infoText = when (mode) {
+            AppProxyMode.ALL -> "所有应用都经过 VPN。"
+            AppProxyMode.INCLUDE ->
+                "仅勾选的应用进入 VPN；未勾选的应用直接使用系统网络。应用后会立即重建当前 VPN。\n\n" +
+                    "默认会勾选浏览器、Google 服务组件和常见国外应用，可继续按需调整。"
+            AppProxyMode.EXCLUDE -> "勾选的应用不经过 VPN，其余应用正常代理。"
+        },
         confirmText = "应用",
         confirmEnabled = mode != AppProxyMode.INCLUDE || selected.isNotEmpty(),
         onConfirm = { onApply(mode, selected) },
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            listOf(
-                AppProxyMode.ALL to "全部",
-                AppProxyMode.INCLUDE to "白名单",
-                AppProxyMode.EXCLUDE to "黑名单",
-            ).forEach { (value, label) ->
-                FilterChip(
-                    selected = mode == value,
-                    onClick = { mode = value },
-                    label = { Text(label) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = AppSemanticColors.sageSoft,
-                        selectedLabelColor = AppSemanticColors.sage,
-                    ),
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            contentPadding = PaddingValues(bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            item(key = "controls") {
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    listOf(
+                        AppProxyMode.ALL to "全部",
+                        AppProxyMode.INCLUDE to "白名单",
+                        AppProxyMode.EXCLUDE to "黑名单",
+                    ).forEach { (value, label) ->
+                        FilterChip(
+                            selected = mode == value,
+                            onClick = { mode = value },
+                            label = { Text(label) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = AppSemanticColors.sageSoft,
+                                selectedLabelColor = AppSemanticColors.sage,
+                            ),
+                        )
+                    }
+                }
+                if (permissionDenied) {
+                    Surface(
+                        modifier = Modifier.padding(top = 8.dp),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
+                            Text(
+                                "未获得应用列表权限，暂时无法读取已安装应用。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                            HeaderCapsuleButton(
+                                text = "打开应用权限",
+                                onClick = onOpenAppSettings,
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    placeholder = { Text("搜索应用") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
                 )
-            }
-        }
-        Text(
-            when (mode) {
-                AppProxyMode.ALL -> "所有应用都经过 VPN。"
-                AppProxyMode.INCLUDE -> "仅勾选的应用进入 VPN；未勾选的应用直接使用系统网络。应用后会立即重建当前 VPN。"
-                AppProxyMode.EXCLUDE -> "勾选的应用不经过 VPN，其余应用正常代理。"
-            },
-            modifier = Modifier.padding(top = 8.dp, bottom = 9.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = AppSemanticColors.muted,
-        )
-        if (mode == AppProxyMode.INCLUDE) {
-            Text(
-                "默认会勾选浏览器、Google 服务组件和常见国外应用，可继续按需调整。",
-                modifier = Modifier.padding(bottom = 9.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = AppSemanticColors.subtle,
-            )
-        }
-        if (permissionDenied) {
-            Surface(
-                modifier = Modifier.padding(bottom = 9.dp),
-                color = MaterialTheme.colorScheme.errorContainer,
-                shape = RoundedCornerShape(12.dp),
-            ) {
-                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
-                    Text(
-                        "未获得应用列表权限，暂时无法读取已安装应用。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                    )
-                    TextButton(onClick = onOpenAppSettings) {
-                        Text("打开 SBC-BOX 应用权限")
+                if (!loading) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "已选 ${selected.size} 个",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = AppSemanticColors.sage,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            "显示 ${filtered.size}/${apps.size}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = AppSemanticColors.subtle,
+                        )
                     }
                 }
             }
-        }
-        OutlinedTextField(
-            value = search,
-            onValueChange = { search = it },
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("搜索应用") },
-            singleLine = true,
-            shape = RoundedCornerShape(16.dp),
-        )
-        Spacer(Modifier.height(8.dp))
-        when {
-            loading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 120.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                }
-            }
-            apps.isEmpty() -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        "没有读取到应用列表。请在系统应用设置中允许 SBC-BOX 读取应用列表后重试。",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = AppSemanticColors.muted,
-                    )
-                    TextButton(onClick = { openApplicationSettings(context) }) {
-                        Text("打开系统应用设置")
+            when {
+                loading -> {
+                    item(key = "loading") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 120.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                        }
                     }
                 }
-            }
-            else -> {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                ) {
+                apps.isEmpty() -> {
+                    item(key = "empty") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                "没有读取到应用列表。请在系统应用设置中允许 SBC-BOX 读取应用列表后重试。",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = AppSemanticColors.muted,
+                            )
+                            HeaderCapsuleButton(
+                                text = "打开系统设置",
+                                onClick = { openApplicationSettings(context) },
+                            )
+                        }
+                    }
+                }
+                else -> {
                     if (filtered.isEmpty()) {
-                        item {
+                        item(key = "no-match") {
                             Text(
                                 "没有匹配的应用",
                                 modifier = Modifier.padding(vertical = 18.dp),
@@ -744,61 +758,148 @@ private fun AppProxyDialog(
                         }
                     }
                     items(filtered, key = { it.packageName }) { app ->
-                        val checked = app.packageName in selected
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    selected = if (checked) {
-                                        selected - app.packageName
-                                    } else {
-                                        selected + app.packageName
-                                    }
+                        AppProxyAppRow(
+                            app = app,
+                            checked = app.packageName in selected,
+                            onCheckedChange = { checked ->
+                                selected = if (checked) {
+                                    selected + app.packageName
+                                } else {
+                                    selected - app.packageName
                                 }
-                                .padding(vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Image(
-                                bitmap = app.icon,
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                            )
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(start = 10.dp),
-                            ) {
-                                Text(
-                                    app.label,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    maxLines = 1,
-                                )
-                                Text(
-                                    app.packageName,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = AppSemanticColors.subtle,
-                                    maxLines = 1,
-                                )
-                            }
-                            Checkbox(
-                                checked = checked,
-                                onCheckedChange = { value ->
-                                    selected = if (value) {
-                                        selected + app.packageName
-                                    } else {
-                                        selected - app.packageName
-                                    }
-                                },
-                            )
-                        }
+                            },
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AppProxyAppRow(
+    app: InstalledApp,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val semantic = AppSemanticColors
+    val dark = LocalIsDarkTheme.current
+    val shape = RoundedCornerShape(15.dp)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = shape,
+        color = if (checked) {
+            semantic.sageSoft.copy(alpha = if (dark) 0.82f else 0.72f)
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (checked) {
+                if (dark) MaterialTheme.colorScheme.primary else semantic.sage
+            } else {
+                semantic.line.copy(alpha = if (dark) 0.62f else 0.52f)
+            },
+        ),
+        shadowElevation = if (checked) 0.dp else 1.dp,
+        tonalElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onCheckedChange(!checked) }
+                .padding(start = 7.dp, top = 6.dp, bottom = 6.dp, end = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(
+                bitmap = app.icon,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(35.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 9.dp),
+            ) {
+                Text(
+                    app.label,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 13.sp,
+                        lineHeight = 16.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    app.packageName,
+                    modifier = Modifier.padding(top = 1.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 8.6.sp,
+                        lineHeight = 11.sp,
+                        letterSpacing = 0.sp,
+                    ),
+                    color = AppSemanticColors.subtle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (checked || app.categoryLabels.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (checked) {
+                            AppProxyTag("已选", semantic.sage)
+                        }
+                        app.categoryLabels.forEach { label ->
+                            val tint = when (label) {
+                                "浏览器" -> semantic.blue
+                                "Google 服务" -> semantic.sage
+                                "Google 应用" -> semantic.sand
+                                else -> semantic.rose
+                            }
+                            AppProxyTag(label, tint)
+                        }
+                    }
+                }
+            }
+            Checkbox(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                modifier = Modifier.size(42.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppProxyTag(
+    text: String,
+    tint: Color,
+) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = tint.copy(alpha = 0.14f),
+        tonalElevation = 0.dp,
+    ) {
+        Text(
+            text,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 8.5.sp,
+                lineHeight = 10.sp,
+                letterSpacing = 0.sp,
+            ),
+            color = tint,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
     }
 }
 
@@ -809,7 +910,7 @@ private fun KernelDialog(
     onDismiss: () -> Unit,
 ) {
     val updater = remember { KernelUpdater() }
-    var checkRequest by remember { mutableStateOf(0) }
+    var checkRequest by remember { mutableIntStateOf(0) }
     var checking by remember { mutableStateOf(true) }
     var release by remember { mutableStateOf<KernelRelease?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -946,7 +1047,7 @@ private fun UpdateDialog(
     var customAccelerators by remember {
         mutableStateOf(initialCustomAccelerators)
     }
-    var checkRequest by remember { mutableStateOf(0) }
+    var checkRequest by remember { mutableIntStateOf(0) }
     var probeRequest by remember { mutableStateOf<Int?>(null) }
     var checking by remember { mutableStateOf(true) }
     var probing by remember { mutableStateOf(true) }
@@ -1021,7 +1122,7 @@ private fun UpdateDialog(
                 val apkEndpoints = updater.probeEndpoints(outcome.update.apkUrl, candidates)
                 endpointResults = apkEndpoints
                 if (apkEndpoints.none { it.available }) {
-                    error = "没有可用的下载线路，请重新测速或添加其他加速地址"
+                    error = "没有可用的下载线路，请重新检测延迟或添加其他加速地址"
                 }
             }
         } catch (cancelled: CancellationException) {
@@ -1044,12 +1145,12 @@ private fun UpdateDialog(
             val probed = updater.probeEndpoints(probeTargetUrl, candidates)
             endpointResults = probed
             if (update != null && probed.none { it.available }) {
-                error = "没有可用的下载线路，请重新测速或添加其他加速地址"
+                error = "没有可用的下载线路，请重新检测延迟或添加其他加速地址"
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            error = failure.message ?: "测速失败"
+            error = failure.message ?: "延迟检测失败"
         } finally {
             probing = false
         }
@@ -1060,7 +1161,7 @@ private fun UpdateDialog(
         checking -> "检查中"
         downloading -> "下载中"
         downloadedApk != null -> "安装更新"
-        update != null && probing -> "测速中"
+        update != null && probing -> "检测中"
         update != null && availableEndpointCount > 0 -> "下载并安装"
         update != null -> "暂无可用线路"
         else -> "重新检查"
@@ -1072,9 +1173,9 @@ private fun UpdateDialog(
         else -> !probing
     }
     val cardCaption = when {
-        update != null -> "按 APK 下载延迟从低到高排序，失败时自动换线。"
-        checking -> "正在测速版本接口，延迟越低越靠前。"
-        else -> "按版本接口延迟排序；下载前会针对 APK 重新测速。"
+        update != null -> "按 APK 线路延迟从低到高排序，失败时自动换线。"
+        checking -> "正在检测线路延迟，延迟越低越靠前。"
+        else -> "按版本接口延迟排序；下载前会重新检测 APK 线路延迟。"
     }
     val displayedEndpoints = endpointResults.ifEmpty {
         updateEndpointCandidates(customAccelerators).map { UpdateEndpointResult(it) }
@@ -1097,7 +1198,7 @@ private fun UpdateDialog(
                         .sortedBy { it.latencyMs ?: Long.MAX_VALUE }
                         .map { it.accelerator }
                     if (orderedAccelerators.isEmpty()) {
-                        error = "没有可用的下载线路，请先重新测速"
+                        error = "没有可用的下载线路，请先重新检测延迟"
                         return@launch
                     }
                     downloading = true
@@ -1283,6 +1384,7 @@ private fun UpdateAcceleratorsCard(
 ) {
     var input by remember { mutableStateOf("") }
     var addError by remember { mutableStateOf<String?>(null) }
+    var showHelp by remember { mutableStateOf(false) }
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -1295,33 +1397,24 @@ private fun UpdateAcceleratorsCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        "更新线路",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        caption,
-                        modifier = Modifier.padding(top = 2.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AppSemanticColors.subtle,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                TextButton(
+                Text(
+                    "更新线路",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                HeaderCapsuleButton(
+                    text = "说明",
+                    onClick = { showHelp = true },
+                )
+                Spacer(Modifier.size(5.dp))
+                HeaderCapsuleButton(
+                    text = if (probing) "检测中" else "重新检测",
                     onClick = onRefresh,
                     enabled = controlsEnabled,
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_speed),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.size(4.dp))
-                    Text(if (probing) "测速中" else "重新测速")
-                }
+                    primary = true,
+                    iconRes = R.drawable.ic_sync,
+                )
             }
             Spacer(Modifier.height(7.dp))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1364,7 +1457,8 @@ private fun UpdateAcceleratorsCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
             ) {
-                Button(
+                HeaderCapsuleButton(
+                    text = "添加",
                     onClick = {
                         val validationError = onAdd(input)
                         if (validationError == null) {
@@ -1375,21 +1469,24 @@ private fun UpdateAcceleratorsCard(
                         }
                     },
                     enabled = controlsEnabled && input.isNotBlank(),
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_add),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.size(5.dp))
-                    Text("添加")
-                }
+                    primary = true,
+                    iconRes = R.drawable.ic_add,
+                )
             }
+        }
+    }
+    if (showHelp) {
+        UnifiedDialog(
+            title = "更新线路说明",
+            onDismissRequest = { showHelp = false },
+            confirmText = "知道了",
+            onConfirm = { showHelp = false },
+        ) {
             Text(
-                "前缀会自动补 /；也可使用含 {url} 的模板，最多 $MAX_CUSTOM_UPDATE_ACCELERATORS 个。",
-                modifier = Modifier.padding(top = 4.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = AppSemanticColors.subtle,
+                "$caption\n\n前缀会自动补 /；也可使用含 {url} 的模板，" +
+                    "最多 $MAX_CUSTOM_UPDATE_ACCELERATORS 个。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppSemanticColors.muted,
             )
         }
     }
@@ -1404,7 +1501,7 @@ private fun UpdateEndpointRow(
     onDelete: (UpdateAccelerator) -> Unit,
 ) {
     val latencyText = when {
-        probing -> "测速中…"
+        probing -> "检测中…"
         result.latencyMs != null -> "${result.latencyMs} ms"
         else -> "不可用"
     }
@@ -1425,6 +1522,12 @@ private fun UpdateEndpointRow(
             .heightIn(min = 46.dp),
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(14.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            AppSemanticColors.line.copy(alpha = 0.52f),
+        ),
+        shadowElevation = 1.dp,
+        tonalElevation = 0.dp,
     ) {
         Row(
             modifier = Modifier
@@ -1585,17 +1688,13 @@ private fun WifiFilterDialog(
     SecondaryDialog(
         title = "Wi-Fi 自动断开",
         onDismissRequest = onDismiss,
+        infoText = "VPN 已连接时，只要检测到列表中的 Wi-Fi，就会自动停止连接。" +
+            "打开此页面时只读取一次当前 Wi-Fi。",
         confirmText = "保存",
         contentScrollable = true,
         onConfirm = ::save,
     ) {
-        Text(
-            "VPN 已连接时，只要检测到列表中的 Wi-Fi，就会自动停止连接。打开此页面时只读取一次当前 Wi-Fi。",
-            style = MaterialTheme.typography.bodyMedium,
-            color = AppSemanticColors.muted,
-        )
         if (permissionDenied) {
-            Spacer(Modifier.height(9.dp))
             Surface(
                 color = MaterialTheme.colorScheme.errorContainer,
                 shape = RoundedCornerShape(12.dp),
@@ -1607,8 +1706,8 @@ private fun WifiFilterDialog(
                     color = MaterialTheme.colorScheme.onErrorContainer,
                 )
             }
+            Spacer(Modifier.height(9.dp))
         }
-        Spacer(Modifier.height(11.dp))
         Surface(
             color = MaterialTheme.colorScheme.surfaceVariant,
             shape = RoundedCornerShape(14.dp),
@@ -1648,12 +1747,13 @@ private fun WifiFilterDialog(
                 }
                 val ssid = currentSsid
                 if (!scanning && ssid != null) {
-                    TextButton(
+                    HeaderCapsuleButton(
+                        text = if (ssid in networks) "已加入" else "加入",
                         onClick = { networks = networks + ssid },
                         enabled = ssid !in networks,
-                    ) {
-                        Text(if (ssid in networks) "已加入" else "加入")
-                    }
+                        primary = ssid !in networks,
+                        iconRes = if (ssid !in networks) R.drawable.ic_add else null,
+                    )
                 }
             }
         }
@@ -1669,31 +1769,39 @@ private fun WifiFilterDialog(
                 color = AppSemanticColors.subtle,
             )
             if (locationDisabled) {
-                TextButton(onClick = { openLocationSettings(context) }) {
-                    Text("打开定位设置")
-                }
+                HeaderCapsuleButton(
+                    text = "打开定位设置",
+                    onClick = { openLocationSettings(context) },
+                )
             }
         }
-        Spacer(Modifier.height(11.dp))
-        OutlinedTextField(
-            value = input,
-            onValueChange = { input = it },
+        Spacer(Modifier.height(10.dp))
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("输入 Wi-Fi 名称（SSID）") },
-            singleLine = true,
-            shape = RoundedCornerShape(16.dp),
-        )
-        Button(
-            onClick = {
-                val value = input.trim()
-                if (value.isNotBlank()) {
-                    networks = networks + value
-                    input = ""
-                }
-            },
-            enabled = input.isNotBlank(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("添加")
+            OutlinedTextField(
+                value = input,
+                onValueChange = { input = it },
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("输入 Wi-Fi 名称（SSID）") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+            )
+            Spacer(Modifier.size(7.dp))
+            HeaderCapsuleButton(
+                text = "添加",
+                onClick = {
+                    val value = input.trim()
+                    if (value.isNotBlank()) {
+                        networks = networks + value
+                        input = ""
+                    }
+                },
+                enabled = input.isNotBlank(),
+                primary = true,
+                iconRes = R.drawable.ic_add,
+            )
         }
         Spacer(Modifier.height(9.dp))
         if (networks.isEmpty()) {
@@ -1703,37 +1811,77 @@ private fun WifiFilterDialog(
                 color = AppSemanticColors.subtle,
             )
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 networks.forEach { ssid ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .padding(start = 12.dp, top = 7.dp, bottom = 7.dp, end = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    val dark = LocalIsDarkTheme.current
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(15.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            AppSemanticColors.line.copy(alpha = if (dark) 0.62f else 0.52f),
+                        ),
+                        shadowElevation = 1.dp,
+                        tonalElevation = 0.dp,
                     ) {
-                        Icon(
-                            painterResource(R.drawable.ic_wifi),
-                            contentDescription = null,
-                            tint = AppSemanticColors.blue,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            ssid,
+                        Row(
                             modifier = Modifier
-                                .weight(1f)
-                                .padding(start = 8.dp),
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                        )
-                        IconButton(onClick = { networks = networks - ssid }) {
-                            Icon(
-                                painterResource(R.drawable.ic_delete),
-                                contentDescription = "删除",
-                                tint = AppSemanticColors.rose,
-                                modifier = Modifier.size(18.dp),
-                            )
+                                .fillMaxWidth()
+                                .padding(start = 7.dp, top = 6.dp, bottom = 6.dp, end = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(35.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(AppSemanticColors.blueSoft),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    painterResource(R.drawable.ic_wifi),
+                                    contentDescription = null,
+                                    tint = AppSemanticColors.blue,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(start = 9.dp),
+                            ) {
+                                Text(
+                                    ssid,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontSize = 13.sp,
+                                        lineHeight = 16.sp,
+                                    ),
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    "命中后自动断开 VPN",
+                                    modifier = Modifier.padding(top = 1.dp),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 9.sp,
+                                        lineHeight = 11.sp,
+                                        letterSpacing = 0.sp,
+                                    ),
+                                    color = AppSemanticColors.muted,
+                                )
+                            }
+                            IconButton(
+                                onClick = { networks = networks - ssid },
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Icon(
+                                    painterResource(R.drawable.ic_delete),
+                                    contentDescription = "删除",
+                                    tint = AppSemanticColors.rose,
+                                    modifier = Modifier.size(17.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -1792,20 +1940,11 @@ private fun InfoLine(label: String, value: String) {
     }
 }
 
-@Composable
-private fun SettingsDivider() {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(AppSemanticColors.line.copy(alpha = 0.7f)),
-    )
-}
-
 private data class InstalledApp(
     val packageName: String,
     val label: String,
     val icon: androidx.compose.ui.graphics.ImageBitmap,
+    val categoryLabels: List<String>,
 )
 
 private fun openApplicationSettings(context: Context) {
@@ -1861,7 +2000,9 @@ private fun requiresVendorInstalledAppsPermission(): Boolean {
 }
 
 private fun loadInstalledApps(context: Context): List<InstalledApp> {
-    return context.packageManager
+    val packageManager = context.packageManager
+    val browserPackages = ProxyAppDefaults.browserCategoryPackages(packageManager)
+    return packageManager
         .getInstalledApplications(PackageManager.GET_META_DATA)
         .asSequence()
         .filter { it.packageName != context.packageName }
@@ -1871,6 +2012,10 @@ private fun loadInstalledApps(context: Context): List<InstalledApp> {
                 it.packageName,
                 it.loadLabel(context.packageManager).toString(),
                 drawableToImageBitmap(it.loadIcon(context.packageManager)),
+                ProxyAppDefaults.recommendationLabels(
+                    packageName = it.packageName,
+                    browserCategory = it.packageName in browserPackages,
+                ),
             )
         }
         .sortedBy { it.label.lowercase() }
@@ -1914,16 +2059,12 @@ private fun DnsSettingsDialog(
     SecondaryDialog(
         title = "DNS 设置",
         onDismissRequest = onDismiss,
+        infoText = "国内域名与本地域名走直连 DNS，国外域名走远程 DNS；VPN 运行时使用 FakeDNS 优化分流。\n\n" +
+            "直连 DNS 默认使用阿里 DoH；远程 DNS 默认使用 Google DoH 并通过当前节点访问。",
         confirmEnabled = directDnsError == null && remoteDnsError == null,
         contentScrollable = true,
         onConfirm = { onApply(directDns, remoteDns) },
     ) {
-        Text(
-            "国内域名与本地域名走直连 DNS，国外域名走远程 DNS；VPN 运行时使用 FakeDNS 优化分流。",
-            style = MaterialTheme.typography.bodyMedium,
-            color = AppSemanticColors.muted,
-        )
-        Spacer(Modifier.height(11.dp))
         OutlinedTextField(
             value = directDns,
             onValueChange = { directDns = it },
@@ -1955,12 +2096,6 @@ private fun DnsSettingsDialog(
                 null
             },
         )
-        Text(
-            "直连 DNS 默认使用阿里 DoH；远程 DNS 默认使用 Google DoH 并通过当前节点访问。",
-            modifier = Modifier.padding(top = 8.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = AppSemanticColors.subtle,
-        )
     }
 }
 
@@ -1978,6 +2113,8 @@ private fun ProxyPortDialog(
     SecondaryDialog(
         title = "代理端口",
         onDismissRequest = onDismiss,
+        infoText = "Mixed 代理使用此端口，应用更新、订阅和规则下载会自动跟随修改。" +
+            "修改后请按页面提示手动重启当前连接。",
         confirmText = "保存",
         confirmEnabled = valid,
         contentScrollable = true,
@@ -1985,12 +2122,6 @@ private fun ProxyPortDialog(
             parsedPort?.let(onApply)
         },
     ) {
-        Text(
-            "Mixed 代理使用此端口，应用更新、订阅和规则下载会自动跟随修改。修改后请按页面提示手动重启当前连接。",
-            style = MaterialTheme.typography.bodyMedium,
-            color = AppSemanticColors.muted,
-        )
-        Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = input,
             onValueChange = { value ->
@@ -2119,15 +2250,6 @@ private fun <T> ChoiceDialog(
     }
 }
 
-private fun dnsSummary(snapshot: UiSnapshot): String {
-    val remote = when {
-        snapshot.settings.remoteDns.contains("8.8.8.8") -> "Google DoH"
-        snapshot.settings.remoteDns.contains("1.1.1.1") -> "Cloudflare DoH"
-        else -> snapshot.settings.remoteDns
-    }
-    return "直连 ${snapshot.settings.directDns} · 远程 $remote"
-}
-
 private fun dnsCompactSummary(snapshot: UiSnapshot): String {
     val direct = when {
         snapshot.settings.directDns.contains("223.5.5.5") -> "AliDNS"
@@ -2140,17 +2262,6 @@ private fun dnsCompactSummary(snapshot: UiSnapshot): String {
         else -> "远程 DNS"
     }
     return "$direct · $remote"
-}
-
-private fun runtimeModeSummary(mode: RuntimeMode, proxyPort: Int): String = when (mode) {
-    RuntimeMode.VPN -> "VPN · 接管系统流量"
-    RuntimeMode.PROXY -> "仅代理 · 127.0.0.1:$proxyPort"
-}
-
-private fun tunModeSummary(mode: TunImplementation): String = when (mode) {
-    TunImplementation.GVISOR -> "gVisor · 用户态网络栈"
-    TunImplementation.SYSTEM -> "System · 系统网络栈"
-    TunImplementation.MIXED -> "Mixed · 混合网络栈"
 }
 
 private fun coreVersion(): String = runCatching { Libbox.version() }

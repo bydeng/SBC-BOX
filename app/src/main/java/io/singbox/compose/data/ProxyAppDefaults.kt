@@ -230,6 +230,16 @@ object ProxyAppDefaults {
             packageName in googleAppPackages ||
             packageName in foreignAppPackages
 
+    internal fun recommendationLabels(
+        packageName: String,
+        browserCategory: Boolean,
+    ): List<String> = buildList {
+        if (browserCategory || packageName in browserPackages) add("浏览器")
+        if (packageName in googleServicePackages) add("Google 服务")
+        if (packageName in googleAppPackages) add("Google 应用")
+        if (packageName in foreignAppPackages) add("国外应用")
+    }
+
     internal fun resolveDefaultPackages(
         installedPackages: Set<String>,
         browserCategoryPackages: Set<String>,
@@ -239,6 +249,18 @@ object ProxyAppDefaults {
             packageName in browserCategoryPackages || isRecommendedPackage(packageName)
         }
         .toSet()
+
+    internal fun browserCategoryPackages(
+        packageManager: PackageManager,
+    ): Set<String> {
+        val browserIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER)
+        return runCatching {
+            packageManager.queryIntentActivities(browserIntent, PackageManager.MATCH_ALL)
+                .asSequence()
+                .map { it.activityInfo.packageName }
+                .toSet()
+        }.getOrDefault(emptySet())
+    }
 
     fun resolveInstalledDefaults(context: Context): Set<String> {
         val packageManager = context.packageManager
@@ -253,15 +275,9 @@ object ProxyAppDefaults {
         }
         if (installedPackages.isEmpty()) return fallbackPackages
 
-        val browserIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER)
-        val browserCategoryPackages = runCatching {
-            packageManager.queryIntentActivities(browserIntent, PackageManager.MATCH_ALL)
-                .asSequence()
-                .map { it.activityInfo.packageName }
-                .toSet()
-        }.getOrDefault(emptySet())
+        val browserApps = browserCategoryPackages(packageManager)
 
-        return resolveDefaultPackages(installedPackages, browserCategoryPackages)
+        return resolveDefaultPackages(installedPackages, browserApps)
             .ifEmpty { fallbackPackages }
     }
 }

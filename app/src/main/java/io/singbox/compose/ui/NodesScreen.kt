@@ -27,7 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -37,7 +36,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -337,15 +335,15 @@ fun NodesScreen(
                 color = AppSemanticColors.muted,
             )
             Spacer(Modifier.height(14.dp))
-            TextButton(
+            HeaderCapsuleButton(
+                text = "删除节点",
                 onClick = {
                     onDelete(profile.id)
                     detailProfile = null
                 },
-                contentPadding = PaddingValues(0.dp),
-            ) {
-                Text("删除这个节点", color = AppSemanticColors.rose)
-            }
+                destructive = true,
+                iconRes = R.drawable.ic_delete,
+            )
         }
     }
 
@@ -469,6 +467,8 @@ private fun NodeSearchDialog(
     SecondaryDialog(
         title = "搜索节点",
         onDismissRequest = onDismiss,
+        infoText = "支持中文、英文、地区缩写和拼音，输入时实时匹配节点名与地区。\n\n" +
+            "例如：香港、Hong Kong、HK、HKG、xianggang，其他地区同样支持。",
         confirmText = null,
         onConfirm = null,
     ) {
@@ -477,24 +477,14 @@ private fun NodeSearchDialog(
             onValueChange = { query = it },
             focusRequester = focusRequester,
         )
-        Text(
-            "支持中文、英文、地区缩写和拼音，输入时实时匹配节点名与地区。",
-            modifier = Modifier.padding(top = 8.dp),
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 9.5.sp,
-                lineHeight = 14.sp,
-                letterSpacing = 0.sp,
-            ),
-            color = AppSemanticColors.muted,
-        )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 if (query.isBlank()) {
-                    "输入关键词搜索全部节点"
+                    "实时搜索全部节点"
                 } else {
                     "找到 ${results.size} 个节点"
                 },
@@ -519,12 +509,7 @@ private fun NodeSearchDialog(
         Spacer(Modifier.height(7.dp))
         when {
             query.isBlank() -> {
-                Text(
-                    "例如：香港、Hong Kong、HK、HKG、xianggang，其他地区同样支持。",
-                    modifier = Modifier.padding(vertical = 6.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = AppSemanticColors.muted,
-                )
+                Unit
             }
             results.isEmpty() -> {
                 Text(
@@ -1128,6 +1113,11 @@ private fun ImportNodesDialog(
     SecondaryDialog(
         title = "导入订阅或节点",
         onDismissRequest = onDismiss,
+        infoText = if (isSubscription) {
+            "输入 HTTPS 订阅地址，导入后会创建独立的订阅分组。"
+        } else {
+            "粘贴节点分享链接或 Base64 节点列表，导入后统一归入“本地节点”分组。"
+        },
         confirmText = when {
             loading -> "正在导入"
             isSubscription -> "导入订阅"
@@ -1210,16 +1200,6 @@ private fun ImportNodesDialog(
             }
         }
         Spacer(Modifier.height(11.dp))
-        Text(
-            if (isSubscription) {
-                "输入 HTTPS 订阅地址，导入后会创建独立的订阅分组。"
-            } else {
-                "粘贴节点分享链接或 Base64 节点列表，导入后统一归入“本地节点”分组。"
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = AppSemanticColors.muted,
-        )
-        Spacer(Modifier.height(11.dp))
         OutlinedTextField(
             value = content,
             onValueChange = {
@@ -1259,19 +1239,14 @@ private fun ImportNodesDialog(
             modifier = Modifier.fillMaxWidth().padding(top = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(
+            HeaderCapsuleButton(
+                text = "从剪贴板粘贴",
                 onClick = {
                     clipboard.getText()?.text?.let { content = it }
                     error = null
                 },
-            ) {
-                Icon(
-                    painterResource(R.drawable.ic_paste),
-                    contentDescription = null,
-                    modifier = Modifier.size(17.dp),
-                )
-                Text(" 从剪贴板粘贴")
-            }
+                iconRes = R.drawable.ic_paste,
+            )
             Spacer(Modifier.weight(1f))
             if (loading) {
                 CircularProgressIndicator(modifier = Modifier.size(21.dp), strokeWidth = 2.dp)

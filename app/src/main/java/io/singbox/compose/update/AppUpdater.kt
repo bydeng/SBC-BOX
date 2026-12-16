@@ -120,7 +120,7 @@ class AppUpdater(private val context: Context) {
         onProgress: suspend (Int?) -> Unit,
     ): File = withContext(Dispatchers.IO) {
         if (accelerators.isEmpty()) {
-            error("没有可用的下载线路，请先重新测速")
+            error("没有可用的下载线路，请先重新检测延迟")
         }
         val directory = File(context.cacheDir, UPDATE_DIRECTORY).apply { mkdirs() }
         val target = File(directory, "SBC-BOX-${update.version}.apk")

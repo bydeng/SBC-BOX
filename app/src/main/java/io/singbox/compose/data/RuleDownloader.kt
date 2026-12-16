@@ -102,7 +102,10 @@ object RuleDownloader {
             require(code in 200..299) { "规则下载失败：HTTP $code" }
             require(connection.contentLengthLong <= MAX_RULE_SIZE) { "规则文件超过 32 MB" }
             return connection.inputStream.use { input ->
-                val output = java.io.ByteArrayOutputStream()
+                val initialCapacity = connection.contentLengthLong
+                    .toInt()
+                    .coerceIn(16 * 1024, MAX_RULE_SIZE)
+                val output = java.io.ByteArrayOutputStream(initialCapacity)
                 val buffer = ByteArray(16 * 1024)
                 while (true) {
                     val count = input.read(buffer)

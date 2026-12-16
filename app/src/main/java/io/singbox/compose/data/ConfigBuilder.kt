@@ -18,7 +18,7 @@ object ConfigBuilder {
         val proxy = OutboundSanitizer.sanitize(JSONObject(profile.outbound))
             .outbound
             .put("tag", "proxy")
-            .put("domain_resolver", "dns-local")
+            .put("domain_resolver", "dns-bootstrap")
         val outbounds = JSONArray()
             .put(proxy)
             .put(JSONObject().put("type", "direct").put("tag", "direct"))
@@ -29,7 +29,7 @@ object ConfigBuilder {
                 OutboundSanitizer.sanitize(JSONObject(node.outbound))
                     .outbound
                     .put("tag", tag)
-                    .put("domain_resolver", "dns-local")
+                    .put("domain_resolver", "dns-bootstrap")
             }.getOrNull() ?: return@forEach
             profileTags[node.id] = tag
             outbounds.put(outbound)
@@ -425,20 +425,27 @@ object ConfigBuilder {
             .put("type", "local")
             .put("tag", "dns-local")
             .put("prefer_go", true)
+        val bootstrapServer = buildDnsServer(
+            value = "https://223.5.5.5/dns-query",
+            tag = "dns-bootstrap",
+            detour = null,
+            bootstrapResolver = "dns-local",
+        )
         val directServer = buildDnsServer(
             value = appSettings.directDns,
             tag = "dns-direct",
             detour = null,
-            bootstrapResolver = "dns-local",
+            bootstrapResolver = "dns-bootstrap",
         )
         val remoteServer = buildDnsServer(
             value = appSettings.remoteDns,
             tag = "dns-remote",
             detour = if (routing.mode == RoutingMode.DIRECT) null else "proxy",
-            bootstrapResolver = "dns-local",
+            bootstrapResolver = "dns-bootstrap",
         )
         val servers = JSONArray()
             .put(localServer)
+            .put(bootstrapServer)
             .put(directServer)
             .put(remoteServer)
         if (fakeIpEnabled) {

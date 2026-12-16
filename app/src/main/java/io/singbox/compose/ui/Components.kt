@@ -397,17 +397,20 @@ fun HeaderIconButton(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     primary: Boolean = false,
+    destructive: Boolean = false,
     enabled: Boolean = true,
 ) {
     val dark = LocalIsDarkTheme.current
     val semantic = AppSemanticColors
     val container = when {
         !enabled -> MaterialTheme.colorScheme.surface.copy(alpha = 0.62f)
+        destructive -> semantic.roseSoft.copy(alpha = 0.82f)
         primary -> if (dark) MaterialTheme.colorScheme.primary else Color(0xFF416B58)
         else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
     }
     val content = when {
         !enabled -> semantic.subtle.copy(alpha = 0.6f)
+        destructive -> semantic.rose
         primary -> if (dark) MaterialTheme.colorScheme.onPrimary else Color.White
         else -> semantic.muted
     }
@@ -418,10 +421,10 @@ fun HeaderIconButton(
             .clickable(enabled = enabled, onClick = onClick),
         shape = CircleShape,
         color = container,
-        border = if (primary) {
-            null
-        } else {
-            BorderStroke(1.dp, semantic.line.copy(alpha = 0.85f))
+        border = when {
+            primary -> null
+            destructive -> BorderStroke(1.dp, semantic.rose.copy(alpha = 0.22f))
+            else -> BorderStroke(1.dp, semantic.line.copy(alpha = 0.85f))
         },
         tonalElevation = 0.dp,
     ) {

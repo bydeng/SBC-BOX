@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -593,6 +594,16 @@ private fun CustomRuleEditorPage(
                 text = "说明",
                 onClick = { showHelp = true },
             )
+            if (existing != null && onDelete != null) {
+                Spacer(Modifier.size(5.dp))
+                HeaderIconButton(
+                    onClick = onDelete,
+                    iconRes = R.drawable.ic_delete,
+                    contentDescription = "删除规则",
+                    enabled = !loading,
+                    destructive = true,
+                )
+            }
             Spacer(Modifier.size(5.dp))
             HeaderCapsuleButton(
                 text = when {
@@ -650,22 +661,6 @@ private fun CustomRuleEditorPage(
                 color = AppSemanticColors.rose,
             )
         }
-        if (existing != null && onDelete != null) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                HeaderCapsuleButton(
-                    text = "删除规则",
-                    onClick = onDelete,
-                    enabled = !loading,
-                    destructive = true,
-                    iconRes = R.drawable.ic_delete,
-                )
-            }
-        }
     }
     if (showHelp) {
         UnifiedDialog(
@@ -690,13 +685,26 @@ private fun TargetNodePicker(
     selectedNodeId: String?,
     onSelect: (String?) -> Unit,
 ) {
-    val groups = remember(snapshot.subscriptions, snapshot.profiles) {
+    val sortedProfiles = remember(snapshot.profiles, snapshot.settings.nodeSortOrder) {
+        sortNodeProfiles(snapshot.profiles, snapshot.settings.nodeSortOrder)
+    }
+    val groups = remember(snapshot.subscriptions, sortedProfiles) {
         buildList {
             val subscriptionIds = snapshot.subscriptions.mapTo(mutableSetOf()) { it.id }
+            if (sortedProfiles.isNotEmpty()) {
+                add(
+                    TargetNodeGroup(
+                        id = "__target_all__",
+                        name = "全部节点",
+                        iconRes = R.drawable.ic_nav_nodes,
+                        profiles = sortedProfiles,
+                    ),
+                )
+            }
             snapshot.subscriptions
                 .sortedByDescending { it.updatedAt }
                 .forEach { subscription ->
-                    val profiles = snapshot.profiles.filter {
+                    val profiles = sortedProfiles.filter {
                         it.subscriptionId == subscription.id
                     }
                     if (profiles.isNotEmpty()) {
@@ -710,13 +718,13 @@ private fun TargetNodePicker(
                         )
                     }
                 }
-            val localProfiles = snapshot.profiles.filter { profile ->
+            val localProfiles = sortedProfiles.filter { profile ->
                 profile.subscriptionId == null || profile.subscriptionId !in subscriptionIds
             }
             if (localProfiles.isNotEmpty()) {
                 add(
                     TargetNodeGroup(
-                        id = "__local__",
+                        id = "__target_local__",
                         name = "本地节点",
                         iconRes = R.drawable.ic_nav_nodes,
                         profiles = localProfiles,
@@ -725,49 +733,67 @@ private fun TargetNodePicker(
             }
         }
     }
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(336.dp),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        tonalElevation = 0.dp,
-    ) {
-        LazyColumn {
+    var selectedGroupId by remember { mutableStateOf("__target_all__") }
+    val activeGroup = groups.firstOrNull { it.id == selectedGroupId } ?: groups.firstOrNull()
+    val activeProfiles = activeGroup?.profiles.orEmpty()
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            groups.forEach { group ->
+                SubscriptionChip(
+                    iconRes = group.iconRes,
+                    text = "${group.name} ${group.profiles.size}",
+                    selected = group.id == activeGroup?.id,
+                    onClick = { selectedGroupId = group.id },
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(360.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            contentPadding = PaddingValues(vertical = 2.dp),
+        ) {
             item(key = "automatic") {
                 TargetAutoRow(
                     selected = selectedNodeId == null,
                     onClick = { onSelect(null) },
                 )
             }
-            groups.forEach { group ->
-                item(key = "group-${group.id}") {
-                    Column {
-                        CompactDivider()
-                        TargetGroupHeader(group)
-                    }
-                }
-                itemsIndexed(
-                    items = group.profiles,
-                    key = { _, profile -> "target-${profile.id}" },
-                ) { index, profile ->
-                    Column {
-                        if (index > 0) CompactDivider()
-                        TargetProfileRow(
-                            profile = profile,
-                            selected = selectedNodeId == profile.id,
-                            onClick = { onSelect(profile.id) },
-                        )
-                    }
-                }
+            items(
+                items = activeProfiles,
+                key = { profile -> "target-${profile.id}" },
+            ) { profile ->
+                TargetProfileRow(
+                    profile = profile,
+                    selected = selectedNodeId == profile.id,
+                    onClick = { onSelect(profile.id) },
+                )
             }
-            if (groups.isEmpty()) {
+            if (activeProfiles.isEmpty()) {
                 item(key = "empty") {
-                    Column {
-                        CompactDivider()
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            1.dp,
+                            AppSemanticColors.line.copy(
+                                alpha = if (LocalIsDarkTheme.current) 0.68f else 0.58f,
+                            ),
+                        ),
+                        shadowElevation = 2.dp,
+                        tonalElevation = 0.dp,
+                    ) {
                         Text(
                             "还没有可选择的目标节点",
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 18.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
                             style = MaterialTheme.typography.bodyMedium,
                             color = AppSemanticColors.muted,
                         )
@@ -779,88 +805,73 @@ private fun TargetNodePicker(
 }
 
 @Composable
-private fun TargetGroupHeader(group: TargetNodeGroup) {
-    val semantic = AppSemanticColors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
-            .padding(horizontal = 11.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            painterResource(group.iconRes),
-            contentDescription = null,
-            tint = semantic.subtle,
-            modifier = Modifier.size(14.dp),
-        )
-        Text(
-            group.name,
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 6.dp),
-            style = MaterialTheme.typography.labelLarge,
-            color = semantic.muted,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            "${group.profiles.size} 个节点",
-            modifier = Modifier.padding(start = 8.dp),
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
-            color = semantic.subtle,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
 private fun TargetAutoRow(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
     val semantic = AppSemanticColors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                if (selected) {
-                    semantic.sageSoft.copy(alpha = if (LocalIsDarkTheme.current) 0.72f else 0.72f)
-                } else {
-                    Color.Transparent
-                },
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val dark = LocalIsDarkTheme.current
+    val selectedBorder = if (dark) MaterialTheme.colorScheme.primary else semantic.sage
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = if (selected) {
+            semantic.sageSoft.copy(alpha = if (dark) 0.82f else 0.72f)
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        border = BorderStroke(
+            1.dp,
+            if (selected) selectedBorder else semantic.line.copy(alpha = if (dark) 0.68f else 0.58f),
+        ),
+        shadowElevation = 2.dp,
+        tonalElevation = 0.dp,
     ) {
-        MiniBadge(
-            tint = semantic.sage,
-            background = semantic.sageSoft,
-            iconRes = R.drawable.ic_nav_nodes,
-            size = 36.dp,
-            corner = 12.dp,
-        )
-        Column(
+        Row(
             modifier = Modifier
-                .weight(1f)
-                .padding(start = 10.dp),
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                "跟随主节点",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+            MiniBadge(
+                tint = semantic.sage,
+                background = semantic.sageSoft,
+                iconRes = R.drawable.ic_nav_nodes,
+                size = 31.dp,
+                corner = 10.dp,
             )
-            Text(
-                "随软件当前默认节点自动切换",
-                modifier = Modifier.padding(top = 1.dp),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                color = semantic.muted,
-                letterSpacing = 0.sp,
-            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 8.dp),
+            ) {
+                Text(
+                    "跟随主节点",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 13.5.sp,
+                        lineHeight = 17.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "随软件当前默认节点自动切换",
+                    modifier = Modifier.padding(top = 1.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 9.sp,
+                        lineHeight = 11.sp,
+                    ),
+                    color = semantic.muted,
+                    letterSpacing = 0.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            TargetCheck(selected)
         }
-        TargetCheck(selected)
     }
 }
 
@@ -871,56 +882,88 @@ private fun TargetProfileRow(
     onClick: () -> Unit,
 ) {
     val semantic = AppSemanticColors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                if (selected) semantic.sageSoft.copy(alpha = 0.58f) else Color.Transparent,
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val dark = LocalIsDarkTheme.current
+    val selectedBorder = if (dark) MaterialTheme.colorScheme.primary else semantic.sage
+    val latency = profile.latencyMs
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = if (selected) {
+            semantic.sageSoft.copy(alpha = if (dark) 0.82f else 0.72f)
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        border = BorderStroke(
+            1.dp,
+            if (selected) selectedBorder else semantic.line.copy(alpha = if (dark) 0.68f else 0.58f),
+        ),
+        shadowElevation = 2.dp,
+        tonalElevation = 0.dp,
     ) {
-        RegionBadge(
-            name = profile.name,
-            size = 36.dp,
-            corner = 12.dp,
-            fontSize = 13.sp,
-        )
-        Column(
+        Row(
             modifier = Modifier
-                .weight(1f)
-                .padding(start = 10.dp),
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                profile.compactDisplayName(),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            RegionBadge(
+                name = profile.name,
+                size = 31.dp,
+                corner = 10.dp,
+                fontSize = 12.sp,
             )
-            Text(
-                buildString {
-                    append(profile.type.label)
-                    profile.latencyMs?.let { append(" · $it ms") }
-                },
-                modifier = Modifier.padding(top = 1.dp),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                color = semantic.muted,
-                letterSpacing = 0.sp,
-                maxLines = 1,
-            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 8.dp),
+            ) {
+                Text(
+                    profile.compactDisplayName(),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 13.5.sp,
+                        lineHeight = 17.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    profile.type.label,
+                    modifier = Modifier.padding(top = 1.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 9.sp,
+                        lineHeight = 11.sp,
+                    ),
+                    color = semantic.muted,
+                    letterSpacing = 0.sp,
+                    maxLines = 1,
+                )
+            }
+            if (selected) {
+                TargetCheck(true)
+                if (latency != null) Spacer(Modifier.size(4.dp))
+            }
+            if (latency != null) {
+                Text(
+                    "$latency ms",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = 11.5.sp,
+                        lineHeight = 15.sp,
+                    ),
+                    color = latencyColor(latency),
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
         }
-        TargetCheck(selected)
     }
 }
 
 @Composable
 private fun TargetCheck(selected: Boolean) {
-    if (!selected) {
-        Spacer(Modifier.size(24.dp))
-        return
-    }
+    if (!selected) return
     val background = if (LocalIsDarkTheme.current) {
         MaterialTheme.colorScheme.primary
     } else {
@@ -933,7 +976,7 @@ private fun TargetCheck(selected: Boolean) {
     }
     Box(
         modifier = Modifier
-            .size(24.dp)
+            .size(17.dp)
             .clip(RoundedCornerShape(50))
             .background(background),
         contentAlignment = Alignment.Center,
@@ -942,7 +985,7 @@ private fun TargetCheck(selected: Boolean) {
             painterResource(R.drawable.ic_check),
             contentDescription = "已选择",
             tint = foreground,
-            modifier = Modifier.size(15.dp),
+            modifier = Modifier.size(10.dp),
         )
     }
 }

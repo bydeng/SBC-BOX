@@ -894,7 +894,7 @@ private fun NodeSearchField(
 }
 
 @Composable
-private fun SubscriptionChip(
+internal fun SubscriptionChip(
     @androidx.annotation.DrawableRes iconRes: Int,
     text: String,
     selected: Boolean,

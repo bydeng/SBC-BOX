@@ -18,7 +18,7 @@ object ConfigBuilder {
         val proxy = OutboundSanitizer.sanitize(JSONObject(profile.outbound))
             .outbound
             .put("tag", "proxy")
-            .put("domain_resolver", "dns-direct")
+            .put("domain_resolver", "dns-local")
         val outbounds = JSONArray()
             .put(proxy)
             .put(JSONObject().put("type", "direct").put("tag", "direct"))
@@ -29,7 +29,7 @@ object ConfigBuilder {
                 OutboundSanitizer.sanitize(JSONObject(node.outbound))
                     .outbound
                     .put("tag", tag)
-                    .put("domain_resolver", "dns-direct")
+                    .put("domain_resolver", "dns-local")
             }.getOrNull() ?: return@forEach
             profileTags[node.id] = tag
             outbounds.put(outbound)
@@ -435,7 +435,7 @@ object ConfigBuilder {
             value = appSettings.remoteDns,
             tag = "dns-remote",
             detour = if (routing.mode == RoutingMode.DIRECT) null else "proxy",
-            bootstrapResolver = "dns-direct",
+            bootstrapResolver = "dns-local",
         )
         val servers = JSONArray()
             .put(localServer)

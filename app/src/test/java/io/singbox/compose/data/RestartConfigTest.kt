@@ -53,7 +53,7 @@ class RestartConfigTest {
             ),
         )
         assertEquals("dns-local", dnsServer(domainDns, "dns-direct").getString("domain_resolver"))
-        assertEquals("dns-direct", dnsServer(domainDns, "dns-remote").getString("domain_resolver"))
+        assertEquals("dns-local", dnsServer(domainDns, "dns-remote").getString("domain_resolver"))
 
         val proxyOnly = JSONObject(
             ConfigBuilder.build(

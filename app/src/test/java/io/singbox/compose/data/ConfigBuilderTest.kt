@@ -21,7 +21,7 @@ class ConfigBuilderTest {
         assertEquals("proxy", route.getString("final"))
         assertEquals("dns-remote", route.getString("default_domain_resolver"))
         assertEquals(
-            "dns-direct",
+            "dns-local",
             config.getJSONArray("outbounds").objects()
                 .first { it.getString("tag") == "proxy" }
                 .getString("domain_resolver"),
@@ -373,11 +373,11 @@ class ConfigBuilderTest {
         ).getJSONArray("outbounds").objects()
 
         assertEquals(
-            "dns-direct",
+            "dns-local",
             outbounds.first { it.getString("tag") == "proxy" }.getString("domain_resolver"),
         )
         assertEquals(
-            "dns-direct",
+            "dns-local",
             outbounds.first { it.getString("tag") == "node-node-2" }
                 .getString("domain_resolver"),
         )

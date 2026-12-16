@@ -76,6 +76,7 @@ private enum class AppTab(
 ) {
     HOME("首页", R.drawable.ic_nav_home),
     NODES("节点", R.drawable.ic_nav_nodes),
+    CONNECTIONS("连接", R.drawable.ic_nav_connections),
     ROUTING("分流", R.drawable.ic_nav_routing),
     SETTINGS("设置", R.drawable.ic_nav_settings),
 }
@@ -91,6 +92,7 @@ fun SingBoxApp(
     onFavorite: (String, Boolean) -> Unit,
     onImport: (List<ProxyProfile>, SubscriptionDraft?) -> Unit,
     onUpdateSubscription: (String) -> Unit,
+    onUpdateAllSubscriptions: () -> Unit,
     onTheme: (ThemeMode) -> Unit,
     onRoutingMode: (RoutingMode) -> Unit,
     onBypassLan: (Boolean) -> Unit,
@@ -205,7 +207,7 @@ fun SingBoxApp(
                             onOpenRouting = { tab = AppTab.ROUTING },
                             onSelectProfile = onSelectProfile,
                             onFavorite = onFavorite,
-                            onUpdateSubscription = onUpdateSubscription,
+                            onUpdateAllSubscriptions = onUpdateAllSubscriptions,
                         )
                         AppTab.NODES -> NodesScreen(
                             snapshot = snapshot,
@@ -227,6 +229,9 @@ fun SingBoxApp(
                                     }
                                 }
                             },
+                        )
+                        AppTab.CONNECTIONS -> ConnectionsScreen(
+                            connection = connection,
                         )
                         AppTab.ROUTING -> RoutingScreen(
                             snapshot = snapshot,

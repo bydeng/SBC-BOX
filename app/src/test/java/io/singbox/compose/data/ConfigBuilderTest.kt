@@ -193,6 +193,11 @@ class ConfigBuilderTest {
             },
         )
         assertTrue(urls.none { "/sing/" in it || "/refs/heads/" in it })
+        assertTrue(
+            ruleSets.all {
+                it.getString("initial_path").startsWith("rules/")
+            },
+        )
         assertEquals(
             "source",
             ruleSets.first { it.getString("tag") == "dns-fake-cn" }.getString("format"),
@@ -200,6 +205,14 @@ class ConfigBuilderTest {
         assertEquals(
             "source",
             ruleSets.first { it.getString("tag") == "dns-fake-foreign" }.getString("format"),
+        )
+        assertEquals(
+            "rules/fakeipfilter-cn.json",
+            ruleSets.first { it.getString("tag") == "dns-fake-cn" }.getString("initial_path"),
+        )
+        assertEquals(
+            "rules/fakeipfilter-!cn.json",
+            ruleSets.first { it.getString("tag") == "dns-fake-foreign" }.getString("initial_path"),
         )
     }
 

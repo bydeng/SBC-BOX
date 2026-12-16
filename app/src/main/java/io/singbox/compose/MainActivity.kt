@@ -29,6 +29,7 @@ import io.singbox.compose.data.AppProxyMode
 import io.singbox.compose.data.AppRepository
 import io.singbox.compose.data.RuntimeMode
 import io.singbox.compose.data.SubscriptionDraft
+import io.singbox.compose.data.SubscriptionGroup
 import io.singbox.compose.data.SubscriptionImporter
 import io.singbox.compose.ui.AppViewModel
 import io.singbox.compose.ui.MorandiTheme
@@ -97,6 +98,7 @@ class MainActivity : ComponentActivity() {
                     onFavorite = viewModel::setFavorite,
                     onImport = viewModel::importProfiles,
                     onUpdateSubscription = ::updateSubscription,
+                    onUpdateAllSubscriptions = ::updateAllSubscriptions,
                     onTheme = viewModel::updateTheme,
                     onRoutingMode = {
                         viewModel.setRoutingMode(it)
@@ -272,16 +274,12 @@ class MainActivity : ComponentActivity() {
         Toast.makeText(this, "正在更新 ${subscription.name}", Toast.LENGTH_SHORT).show()
         lifecycleScope.launch {
             runCatching {
-                SubscriptionImporter.fetch(subscription.url)
-            }.onSuccess { profiles ->
-                viewModel.importProfiles(
-                    profiles,
-                    SubscriptionDraft(subscription.name, subscription.url),
-                )
+                fetchAndMergeSubscription(subscription)
+            }.onSuccess { nodeCount ->
                 markRestartRequiredIfActive()
                 Toast.makeText(
                     this@MainActivity,
-                    "订阅已更新：${profiles.size} 个节点",
+                    "订阅已更新：$nodeCount 个节点",
                     Toast.LENGTH_SHORT,
                 ).show()
             }.onFailure {
@@ -293,6 +291,64 @@ class MainActivity : ComponentActivity() {
             }
             subscriptionUpdateInFlight = false
         }
+    }
+
+    private fun updateAllSubscriptions() {
+        if (subscriptionUpdateInFlight) {
+            Toast.makeText(this, "订阅正在更新", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val subscriptions = viewModel.snapshot.value.subscriptions
+        if (subscriptions.isEmpty()) {
+            Toast.makeText(this, "还没有可更新的订阅", Toast.LENGTH_SHORT).show()
+            return
+        }
+        subscriptionUpdateInFlight = true
+        lifecycleScope.launch {
+            var succeeded = 0
+            var failed = 0
+            var totalNodes = 0
+            var firstError = ""
+            subscriptions.forEachIndexed { index, subscription ->
+                Toast.makeText(
+                    this@MainActivity,
+                    "正在更新订阅 ${index + 1}/${subscriptions.size}：${subscription.name}",
+                    Toast.LENGTH_SHORT,
+                ).show()
+                runCatching {
+                    fetchAndMergeSubscription(subscription)
+                }.onSuccess { nodeCount ->
+                    succeeded++
+                    totalNodes += nodeCount
+                }.onFailure { error ->
+                    failed++
+                    if (firstError.isBlank()) {
+                        firstError = error.message ?: "网络错误"
+                    }
+                }
+            }
+            if (succeeded > 0) markRestartRequiredIfActive()
+            subscriptionUpdateInFlight = false
+            val message = when {
+                failed == 0 -> "已更新 $succeeded 个订阅，共 $totalNodes 个节点"
+                succeeded == 0 -> "全部订阅更新失败：$firstError"
+                else -> "已更新 $succeeded 个订阅，$failed 个失败"
+            }
+            Toast.makeText(
+                this@MainActivity,
+                message,
+                if (failed == 0) Toast.LENGTH_SHORT else Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
+    private suspend fun fetchAndMergeSubscription(subscription: SubscriptionGroup): Int {
+        val profiles = SubscriptionImporter.fetch(subscription.url)
+        viewModel.importProfiles(
+            profiles,
+            SubscriptionDraft(subscription.name, subscription.url),
+        )
+        return profiles.size
     }
 
     private fun clearCache() {

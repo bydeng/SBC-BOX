@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -66,6 +66,13 @@ private data class RuleVisualStyle(
     val background: Color,
     val tint: Color,
     val iconRes: Int,
+)
+
+private data class TargetNodeGroup(
+    val id: String,
+    val name: String,
+    val iconRes: Int,
+    val profiles: List<ProxyProfile>,
 )
 
 @Composable
@@ -622,54 +629,69 @@ private fun TargetNodePicker(
     selectedNodeId: String?,
     onSelect: (String?) -> Unit,
 ) {
-    var query by remember { mutableStateOf("") }
-    val filtered = remember(snapshot.profiles, query) {
-        val keyword = query.trim()
-        if (keyword.isBlank()) {
-            snapshot.profiles
-        } else {
-            snapshot.profiles.filter { profile ->
-                profile.name.contains(keyword, ignoreCase = true) ||
-                    profile.host.contains(keyword, ignoreCase = true) ||
-                    profile.type.label.contains(keyword, ignoreCase = true)
+    val groups = remember(snapshot.subscriptions, snapshot.profiles) {
+        buildList {
+            val subscriptionIds = snapshot.subscriptions.mapTo(mutableSetOf()) { it.id }
+            snapshot.subscriptions
+                .sortedByDescending { it.updatedAt }
+                .forEach { subscription ->
+                    val profiles = snapshot.profiles.filter {
+                        it.subscriptionId == subscription.id
+                    }
+                    if (profiles.isNotEmpty()) {
+                        add(
+                            TargetNodeGroup(
+                                id = subscription.id,
+                                name = subscription.name,
+                                iconRes = R.drawable.ic_airport,
+                                profiles = profiles,
+                            ),
+                        )
+                    }
+                }
+            val localProfiles = snapshot.profiles.filter { profile ->
+                profile.subscriptionId == null || profile.subscriptionId !in subscriptionIds
+            }
+            if (localProfiles.isNotEmpty()) {
+                add(
+                    TargetNodeGroup(
+                        id = "__local__",
+                        name = "本地节点",
+                        iconRes = R.drawable.ic_nav_nodes,
+                        profiles = localProfiles,
+                    ),
+                )
             }
         }
     }
-    Column {
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(),
-            leadingIcon = {
-                Icon(
-                    painterResource(R.drawable.ic_search),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(336.dp),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        tonalElevation = 0.dp,
+    ) {
+        LazyColumn {
+            item(key = "automatic") {
+                TargetAutoRow(
+                    selected = selectedNodeId == null,
+                    onClick = { onSelect(null) },
                 )
-            },
-            placeholder = { Text("搜索名称、地区或协议") },
-            singleLine = true,
-            shape = RoundedCornerShape(16.dp),
-        )
-        Spacer(Modifier.height(8.dp))
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(278.dp),
-            shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            tonalElevation = 0.dp,
-        ) {
-            LazyColumn {
-                item(key = "automatic") {
-                    TargetAutoRow(
-                        selected = selectedNodeId == null,
-                        onClick = { onSelect(null) },
-                    )
-                }
-                items(filtered, key = { it.id }) { profile ->
+            }
+            groups.forEach { group ->
+                item(key = "group-${group.id}") {
                     Column {
                         CompactDivider()
+                        TargetGroupHeader(group)
+                    }
+                }
+                itemsIndexed(
+                    items = group.profiles,
+                    key = { _, profile -> "target-${profile.id}" },
+                ) { index, profile ->
+                    Column {
+                        if (index > 0) CompactDivider()
                         TargetProfileRow(
                             profile = profile,
                             selected = selectedNodeId == profile.id,
@@ -677,21 +699,58 @@ private fun TargetNodePicker(
                         )
                     }
                 }
-                if (filtered.isEmpty()) {
-                    item(key = "empty") {
-                        Column {
-                            CompactDivider()
-                            Text(
-                                "没有匹配的节点",
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 18.dp),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = AppSemanticColors.muted,
-                            )
-                        }
+            }
+            if (groups.isEmpty()) {
+                item(key = "empty") {
+                    Column {
+                        CompactDivider()
+                        Text(
+                            "还没有可选择的目标节点",
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 18.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = AppSemanticColors.muted,
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TargetGroupHeader(group: TargetNodeGroup) {
+    val semantic = AppSemanticColors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
+            .padding(horizontal = 11.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painterResource(group.iconRes),
+            contentDescription = null,
+            tint = semantic.subtle,
+            modifier = Modifier.size(14.dp),
+        )
+        Text(
+            group.name,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 6.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = semantic.muted,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            "${group.profiles.size} 个节点",
+            modifier = Modifier.padding(start = 8.dp),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+            color = semantic.subtle,
+            maxLines = 1,
+        )
     }
 }
 

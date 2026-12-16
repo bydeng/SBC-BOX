@@ -188,7 +188,7 @@ fun SettingsScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Image(
-                        painterResource(R.drawable.ic_app_proxy),
+                        painterResource(R.drawable.ic_settings_brand),
                         contentDescription = null,
                         modifier = Modifier.size(31.dp),
                     )

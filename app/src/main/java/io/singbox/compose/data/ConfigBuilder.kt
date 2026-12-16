@@ -129,17 +129,43 @@ object ConfigBuilder {
                 url = RuleSources.chinaIp,
                 initialFile = "geoip-cn.srs",
             )
-            addRemoteRuleSet("dns-private", RuleSources.privateDomains)
-            addRemoteRuleSet("dns-ms-cn", RuleSources.microsoftCn)
-            addRemoteRuleSet("dns-apple-cn", RuleSources.appleCn)
-            addRemoteRuleSet("dns-steam-cn", RuleSources.steamCn)
-            addRemoteRuleSet("dns-fake-cn", RuleSources.fakeIpFilterCn, format = "source")
+            addRemoteRuleSet(
+                "dns-private",
+                RuleSources.privateDomains,
+                initialFile = "geosite-private.srs",
+            )
+            addRemoteRuleSet(
+                "dns-ms-cn",
+                RuleSources.microsoftCn,
+                initialFile = "geosite-microsoft@cn.srs",
+            )
+            addRemoteRuleSet(
+                "dns-apple-cn",
+                RuleSources.appleCn,
+                initialFile = "geosite-apple@cn.srs",
+            )
+            addRemoteRuleSet(
+                "dns-steam-cn",
+                RuleSources.steamCn,
+                initialFile = "geosite-steam@cn.srs",
+            )
+            addRemoteRuleSet(
+                "dns-fake-cn",
+                RuleSources.fakeIpFilterCn,
+                format = "source",
+                initialFile = "fakeipfilter-cn.json",
+            )
             addRemoteRuleSet(
                 "dns-fake-foreign",
                 RuleSources.fakeIpFilterNotCn,
                 format = "source",
+                initialFile = "fakeipfilter-!cn.json",
             )
-            addRemoteRuleSet("dns-not-cn", RuleSources.geolocationNotCn)
+            addRemoteRuleSet(
+                "dns-not-cn",
+                RuleSources.geolocationNotCn,
+                initialFile = "geosite-geolocation-!cn.srs",
+            )
 
             if (routing.chinaDomains) {
                 // Reference-profile CN exceptions must win over the broader

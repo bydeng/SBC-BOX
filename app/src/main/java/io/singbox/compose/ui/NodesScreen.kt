@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Button
@@ -579,35 +580,35 @@ internal fun NodeCard(
     latencyError: String? = null,
 ) {
     val semantic = AppSemanticColors
+    val dark = LocalIsDarkTheme.current
+    val shape = RoundedCornerShape(17.dp)
+    val selectedBackground = semantic.sageSoft.copy(alpha = if (dark) 0.82f else 0.72f)
+    val selectedBorder = if (dark) MaterialTheme.colorScheme.primary else semantic.sage
+    val checkBackground = if (dark) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color(0xFF416B58)
+    val checkForeground = if (dark) MaterialTheme.colorScheme.onPrimary else androidx.compose.ui.graphics.Color.White
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 2.dp)
+            .clip(shape)
             .background(
                 if (selected) {
-                    semantic.sageSoft.copy(alpha = if (LocalIsDarkTheme.current) 0.72f else 0.62f)
+                    selectedBackground
                 } else {
                     MaterialTheme.colorScheme.surface
                 },
             )
+            .then(
+                if (selected) {
+                    Modifier.border(1.dp, selectedBorder, shape)
+                } else {
+                    Modifier
+                },
+            )
             .combinedClickable(onClick = onClick, onLongClick = onMore)
-            .padding(horizontal = 11.dp, vertical = 7.dp),
+            .padding(horizontal = 7.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (selected) {
-            Box(
-                Modifier
-                    .size(width = 3.dp, height = 32.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(
-                        if (LocalIsDarkTheme.current) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            androidx.compose.ui.graphics.Color(0xFF416B58)
-                        },
-                    ),
-            )
-            Spacer(Modifier.size(6.dp))
-        }
         RegionBadge(
             name = profile.name,
             size = 36.dp,
@@ -637,6 +638,23 @@ internal fun NodeCard(
                 letterSpacing = 0.sp,
                 maxLines = 1,
             )
+        }
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .background(checkBackground),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_check),
+                    contentDescription = "当前节点",
+                    tint = checkForeground,
+                    modifier = Modifier.size(11.dp),
+                )
+            }
+            Spacer(Modifier.size(5.dp))
         }
         when {
             latencyError != null -> Column(horizontalAlignment = Alignment.End) {

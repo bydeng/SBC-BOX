@@ -31,6 +31,7 @@ import io.singbox.compose.BuildConfig
 import io.singbox.compose.data.AppNetworking
 import io.singbox.compose.data.AppRepository
 import io.singbox.compose.data.CacheManager
+import io.singbox.compose.data.ConfigBuilder
 import io.singbox.compose.data.TrafficSnapshot
 import java.io.File
 import java.net.HttpURLConnection
@@ -76,6 +77,9 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
     private var statusReconnectJob: kotlinx.coroutines.Job? = null
     private var clashApiPort = 0
     private var clashApiSecret = ""
+    private val connectionEvents = ConnectionEventTracker()
+    @Volatile
+    private var profileNamesByTag: Map<String, String> = emptyMap()
 
     override fun onCreate() {
         super.onCreate()
@@ -157,6 +161,8 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
     private fun queueStart(config: String, nodeName: String, restart: Boolean) {
         desiredRunning.set(true)
         stopping.set(false)
+        ConnectionsBus.clear()
+        connectionEvents.clear()
         repository.saveActiveService(config, nodeName)
         ConnectionStateBus.setConnecting(nodeName)
         startInForeground()
@@ -180,6 +186,11 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
             ensureSetup()
             Libbox.checkConfig(config)
             readServiceConfig(config)
+            profileNamesByTag = runCatching {
+                repository.load().profiles.associate {
+                    ConfigBuilder.profileNodeTag(it.id) to it.name
+                }
+            }.getOrDefault(emptyMap())
             val androidPlatform = AndroidPlatform(this)
             platform = androidPlatform
             val server = Libbox.newCommandServer(this, androidPlatform)
@@ -241,6 +252,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         val options = CommandClientOptions().apply {
             statusInterval = interval * 1_000_000L
             addCommand(Libbox.CommandStatus)
+            addCommand(Libbox.CommandConnections)
         }
         val client = Libbox.newCommandClient(handler, options)
         commandClient = client
@@ -272,9 +284,15 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
             "geosite-category-ads-all.srs",
             "geosite-cn.srs",
             "geoip-cn.srs",
+            "geosite-private.srs",
+            "geosite-microsoft@cn.srs",
+            "geosite-apple@cn.srs",
+            "geosite-steam@cn.srs",
+            "geosite-geolocation-!cn.srs",
+            "fakeipfilter-cn.json",
+            "fakeipfilter-!cn.json",
         ).forEach { name ->
             val target = File(rules, name)
-            if (target.exists() && target.length() > 0) return@forEach
             assets.open("rules/$name").use { input ->
                 target.outputStream().use(input::copyTo)
             }
@@ -365,6 +383,9 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         platform = null
         activeConfig = ""
         activeNodeName = ""
+        profileNamesByTag = emptyMap()
+        connectionEvents.clear()
+        ConnectionsBus.clear()
     }
 
     private fun handleClearCache(intent: Intent) {
@@ -503,6 +524,89 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         }
     }
 
+    private fun handleConnectionEvents(
+        events: io.nekohasekai.libbox.ConnectionEvents,
+    ) {
+        if (!coreStarted || stopping.get()) return
+        if (events.reset) connectionEvents.resetActive()
+        val iterator = events.iterator()
+        while (iterator.hasNext()) {
+            val event = iterator.next()
+            val eventType = event.type.toLong()
+            val rawConnection = event.connection
+            val id = event.id.orEmpty().trim()
+                .ifBlank { rawConnection?.id.orEmpty().trim() }
+            if (id.isEmpty()) continue
+            when (eventType) {
+                Libbox.ConnectionEventNew,
+                Libbox.ConnectionEventUpdate -> {
+                    val connection = rawConnection ?: continue
+                    connectionEvents.upsert(
+                        buildConnectionInfo(
+                            connection = connection,
+                            id = id,
+                            connected = true,
+                            closedAt = 0,
+                        ),
+                    )
+                }
+                Libbox.ConnectionEventClosed -> {
+                    connectionEvents.close(
+                        id = id,
+                        closing = rawConnection?.let {
+                            buildConnectionInfo(
+                                connection = it,
+                                id = id,
+                                connected = false,
+                                closedAt = event.closedAt,
+                            )
+                        },
+                        closedAt = event.closedAt,
+                    )
+                }
+            }
+        }
+        ConnectionsBus.update(connectionEvents.snapshot())
+    }
+
+    private fun buildConnectionInfo(
+        connection: io.nekohasekai.libbox.Connection,
+        id: String,
+        connected: Boolean,
+        closedAt: Long,
+    ): ConnectionInfo {
+        val chain = runCatching {
+            buildList {
+                val iterator = connection.chain()
+                while (iterator.hasNext()) add(iterator.next())
+            }
+        }.getOrDefault(emptyList())
+        val domain = connection.domain.orEmpty().trim()
+        val destination = connection.destination.orEmpty().trim()
+        val uploadTotal = connection.uplinkTotal.coerceAtLeast(0)
+        val downloadTotal = connection.downlinkTotal.coerceAtLeast(0)
+        return ConnectionInfo(
+            id = id,
+            host = domain.ifBlank { destination }.ifBlank { "未知目标" },
+            destination = destination,
+            network = connection.network.orEmpty().trim(),
+            protocol = connection.protocol.orEmpty().trim(),
+            nodeName = ConnectionLabels.nodeName(
+                outbound = connection.outbound.orEmpty(),
+                chain = chain,
+                activeNodeName = activeNodeName,
+                profileNamesByTag = profileNamesByTag,
+            ),
+            uploadBytes = uploadTotal.takeIf { it > 0 }
+                ?: connection.uplink.coerceAtLeast(0),
+            downloadBytes = downloadTotal.takeIf { it > 0 }
+                ?: connection.downlink.coerceAtLeast(0),
+            createdAt = connection.createdAt,
+            connected = connected,
+            closedAt = closedAt.takeIf { it > 0 } ?: connection.closedAt,
+        )
+    }
+
     private fun startLatencyTest() {
         val testState = LatencyTestBus.state.value
         val runId = testState.runId
@@ -632,7 +736,10 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
 
         override fun writeOutbounds(message: OutboundGroupItemIterator) = Unit
 
-        override fun writeConnectionEvents(events: io.nekohasekai.libbox.ConnectionEvents) = Unit
+        override fun writeConnectionEvents(events: io.nekohasekai.libbox.ConnectionEvents) {
+            if (statusHandler !== this || stopping.get() || !coreStarted) return
+            handleConnectionEvents(events)
+        }
     }
 
     private companion object {

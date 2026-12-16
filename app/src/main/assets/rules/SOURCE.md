@@ -38,9 +38,11 @@ Direct-only reference rules stay in the built-in routing policy rather than
 appearing as node-selectable custom rules: private domains, Microsoft CN,
 Apple CN, Steam CN, `geolocation-!cn`, and China IP.
 
-## Pinned runtime rule sets
+## Bundled runtime rule sets
 
-The routing and DNS policy also loads these rule sets from immutable commits:
+The routing and DNS policy loads these rule sets from immutable commits. Each
+file is bundled as an offline `initial_path`, so VPN startup never depends on
+downloading a rule set through the proxy first:
 
 - `geo/geosite/private.srs`
 - `geo/geosite/microsoft@cn.srs`

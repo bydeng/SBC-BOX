@@ -60,14 +60,12 @@ fun HomeScreen(
     onOpenRouting: () -> Unit,
     onSelectProfile: (String) -> Unit,
     onFavorite: (String, Boolean) -> Unit,
-    onUpdateSubscription: (String) -> Unit,
+    onUpdateAllSubscriptions: () -> Unit,
 ) {
     val selected = snapshot.selectedProfile
     val favorites = snapshot.profiles.filter { it.favorite && it.id != selected?.id }
-    val activeSubscription = selected?.subscriptionId
-        ?.let { id -> snapshot.subscriptions.firstOrNull { it.id == id } }
-        ?: snapshot.subscriptions.maxByOrNull { it.updatedAt }
     val semantic = AppSemanticColors
+    val updateTint = if (LocalIsDarkTheme.current) semantic.blue else semantic.muted
 
     Column(
         modifier = Modifier
@@ -94,9 +92,10 @@ fun HomeScreen(
             Surface(
                 modifier = Modifier
                     .clip(RoundedCornerShape(13.dp))
-                    .clickable(enabled = activeSubscription != null) {
-                        activeSubscription?.let { onUpdateSubscription(it.id) }
-                    },
+                    .clickable(
+                        enabled = snapshot.subscriptions.isNotEmpty(),
+                        onClick = onUpdateAllSubscriptions,
+                    ),
                 shape = RoundedCornerShape(13.dp),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
                 border = BorderStroke(1.dp, semantic.line.copy(alpha = 0.85f)),
@@ -111,11 +110,12 @@ fun HomeScreen(
                         painterResource(R.drawable.ic_sync),
                         contentDescription = null,
                         modifier = Modifier.size(15.dp),
+                        tint = updateTint,
                     )
                     Text(
-                        "更新订阅",
+                        "更新全部订阅",
                         style = MaterialTheme.typography.labelLarge,
-                        color = semantic.muted,
+                        color = updateTint,
                     )
                 }
             }

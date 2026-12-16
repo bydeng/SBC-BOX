@@ -15,10 +15,13 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -616,6 +619,96 @@ fun UnifiedDialog(
                         )
                         Spacer(Modifier.size(6.dp))
                         Text(confirmText)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SecondaryDialog(
+    title: String,
+    onDismissRequest: () -> Unit,
+    confirmText: String? = "完成",
+    confirmEnabled: Boolean = true,
+    backEnabled: Boolean = true,
+    contentScrollable: Boolean = false,
+    onConfirm: (() -> Unit)? = {},
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Dialog(
+        onDismissRequest = {
+            if (backEnabled) onDismissRequest()
+        },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 18.dp)
+                    .padding(bottom = 18.dp),
+            ) {
+                Spacer(Modifier.height(9.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SoftIconButton(
+                        onClick = { if (backEnabled) onDismissRequest() },
+                        iconRes = R.drawable.ic_arrow_back,
+                        contentDescription = "返回",
+                    )
+                    Text(
+                        title,
+                        modifier = Modifier.padding(start = 10.dp),
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontSize = 24.sp,
+                            lineHeight = 30.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.3).sp,
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .then(
+                            if (contentScrollable) {
+                                Modifier.verticalScroll(rememberScrollState())
+                            } else {
+                                Modifier
+                            },
+                        ),
+                    content = content,
+                )
+                if (confirmText != null && onConfirm != null) {
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = onConfirm,
+                        enabled = confirmEnabled,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                        ),
+                    ) {
+                        Text(
+                            confirmText,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
                 }
             }

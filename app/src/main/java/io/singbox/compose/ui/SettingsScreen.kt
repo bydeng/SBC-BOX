@@ -485,10 +485,11 @@ fun SettingsScreen(
     }
 
     if (showAbout) {
-        UnifiedDialog(
+        SecondaryDialog(
             title = "关于 SBC-BOX",
             onDismissRequest = { showAbout = false },
             confirmText = "知道了",
+            contentScrollable = true,
             onConfirm = { showAbout = false },
         ) {
             InfoLine("应用版本", appVersion)
@@ -614,15 +615,22 @@ private fun AppProxyDialog(
             loading = false
         }
     }
-    val filtered = remember(apps, search) {
-        apps.filter {
-            search.isBlank() ||
-                it.label.contains(search, ignoreCase = true) ||
-                it.packageName.contains(search, ignoreCase = true)
-        }
+    val filtered = remember(apps, search, selected) {
+        apps.asSequence()
+            .filter {
+                search.isBlank() ||
+                    it.label.contains(search, ignoreCase = true) ||
+                    it.packageName.contains(search, ignoreCase = true)
+            }
+            .sortedWith(
+                compareByDescending<InstalledApp> { it.packageName in selected }
+                    .thenBy { it.label.lowercase() }
+                    .thenBy { it.packageName },
+            )
+            .toList()
     }
 
-    UnifiedDialog(
+    SecondaryDialog(
         title = "应用代理",
         onDismissRequest = onDismiss,
         confirmText = "应用",
@@ -656,6 +664,14 @@ private fun AppProxyDialog(
             style = MaterialTheme.typography.bodyMedium,
             color = AppSemanticColors.muted,
         )
+        if (mode == AppProxyMode.INCLUDE) {
+            Text(
+                "默认会勾选浏览器、Google 服务组件和常见国外应用，可继续按需调整。",
+                modifier = Modifier.padding(bottom = 9.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = AppSemanticColors.subtle,
+            )
+        }
         if (permissionDenied) {
             Surface(
                 modifier = Modifier.padding(bottom = 9.dp),
@@ -715,7 +731,7 @@ private fun AppProxyDialog(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 330.dp),
+                        .weight(1f),
                 ) {
                     if (filtered.isEmpty()) {
                         item {
@@ -813,11 +829,12 @@ private fun KernelDialog(
         release?.updateAvailable == true -> "检查应用更新"
         else -> "重新检测"
     }
-    UnifiedDialog(
+    SecondaryDialog(
         title = "官方 sing-box 内核",
         onDismissRequest = onDismiss,
         confirmText = confirmText,
         confirmEnabled = !checking,
+        contentScrollable = true,
         onConfirm = {
             if (release?.updateAvailable == true) {
                 onOpenAppUpdate()
@@ -1063,7 +1080,7 @@ private fun UpdateDialog(
         updateEndpointCandidates(customAccelerators).map { UpdateEndpointResult(it) }
     }
 
-    UnifiedDialog(
+    SecondaryDialog(
         title = "应用更新",
         onDismissRequest = onDismiss,
         confirmText = confirmText,
@@ -1565,10 +1582,11 @@ private fun WifiFilterDialog(
         scanCurrentWifiOnce()
     }
 
-    UnifiedDialog(
+    SecondaryDialog(
         title = "Wi-Fi 自动断开",
         onDismissRequest = onDismiss,
         confirmText = "保存",
+        contentScrollable = true,
         onConfirm = ::save,
     ) {
         Text(
@@ -1893,10 +1911,11 @@ private fun DnsSettingsDialog(
     } else {
         ConfigBuilder.dnsValidationError(remoteDns)
     }
-    UnifiedDialog(
+    SecondaryDialog(
         title = "DNS 设置",
         onDismissRequest = onDismiss,
         confirmEnabled = directDnsError == null && remoteDnsError == null,
+        contentScrollable = true,
         onConfirm = { onApply(directDns, remoteDns) },
     ) {
         Text(
@@ -1956,11 +1975,12 @@ private fun ProxyPortDialog(
     val valid = parsedPort != null &&
         parsedPort in AppNetworking.MIN_PROXY_PORT..AppNetworking.MAX_PROXY_PORT
 
-    UnifiedDialog(
+    SecondaryDialog(
         title = "代理端口",
         onDismissRequest = onDismiss,
         confirmText = "保存",
         confirmEnabled = valid,
+        contentScrollable = true,
         onConfirm = {
             parsedPort?.let(onApply)
         },
@@ -2064,9 +2084,10 @@ private fun <T> ChoiceDialog(
     onApply: (T) -> Unit,
 ) {
     var value by remember(selected) { mutableStateOf(selected) }
-    UnifiedDialog(
+    SecondaryDialog(
         title = title,
         onDismissRequest = onDismiss,
+        contentScrollable = true,
         onConfirm = { onApply(value) },
     ) {
         options.forEach { option ->

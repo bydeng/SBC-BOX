@@ -32,7 +32,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -61,8 +60,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.singbox.compose.core.LatencyTestBus
 import io.singbox.compose.core.LatencyTestState
@@ -325,7 +322,7 @@ fun NodesScreen(
     }
 
     detailProfile?.let { profile ->
-        UnifiedDialog(
+        SecondaryDialog(
             title = profile.name.ifBlank { "节点详情" },
             onDismissRequest = { detailProfile = null },
             confirmText = "选择",
@@ -469,130 +466,90 @@ private fun NodeSearchDialog(
         runCatching { focusRequester.requestFocus() }
     }
 
-    Dialog(
+    SecondaryDialog(
+        title = "搜索节点",
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        confirmText = null,
+        onConfirm = null,
     ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp,
-                AppSemanticColors.line.copy(alpha = 0.78f),
+        NodeSearchField(
+            value = query,
+            onValueChange = { query = it },
+            focusRequester = focusRequester,
+        )
+        Text(
+            "支持中文、英文、地区缩写和拼音，输入时实时匹配节点名与地区。",
+            modifier = Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 9.5.sp,
+                lineHeight = 14.sp,
+                letterSpacing = 0.sp,
             ),
-            shadowElevation = 18.dp,
+            color = AppSemanticColors.muted,
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "搜索节点",
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 17.sp,
-                            lineHeight = 22.sp,
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.size(32.dp),
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_close),
-                            contentDescription = "关闭搜索",
-                            tint = AppSemanticColors.muted,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                NodeSearchField(
-                    value = query,
-                    onValueChange = { query = it },
-                    focusRequester = focusRequester,
-                )
+            Text(
+                if (query.isBlank()) {
+                    "输入关键词搜索全部节点"
+                } else {
+                    "找到 ${results.size} 个节点"
+                },
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 10.5.sp,
+                    lineHeight = 14.sp,
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                "全部节点 · 实时更新",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 9.sp,
+                    lineHeight = 12.sp,
+                    letterSpacing = 0.sp,
+                ),
+                color = AppSemanticColors.muted,
+            )
+        }
+        Spacer(Modifier.height(7.dp))
+        when {
+            query.isBlank() -> {
                 Text(
-                    "支持中文、英文、地区缩写和拼音，输入时实时匹配节点名与地区。",
-                    modifier = Modifier.padding(top = 8.dp),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 9.5.sp,
-                        lineHeight = 14.sp,
-                        letterSpacing = 0.sp,
-                    ),
+                    "例如：香港、Hong Kong、HK、HKG、xianggang，其他地区同样支持。",
+                    modifier = Modifier.padding(vertical = 6.dp),
+                    style = MaterialTheme.typography.bodyMedium,
                     color = AppSemanticColors.muted,
                 )
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
+            }
+            results.isEmpty() -> {
+                Text(
+                    "没有匹配的节点，试试地区缩写或英文名称。",
+                    modifier = Modifier.padding(vertical = 10.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AppSemanticColors.muted,
+                )
+            }
+            else -> {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text(
-                        if (query.isBlank()) {
-                            "输入关键词搜索全部节点"
-                        } else {
-                            "找到 ${results.size} 个节点"
-                        },
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontSize = 10.5.sp,
-                            lineHeight = 14.sp,
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        "全部节点 · 实时更新",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 9.sp,
-                            lineHeight = 12.sp,
-                            letterSpacing = 0.sp,
-                        ),
-                        color = AppSemanticColors.muted,
-                    )
-                }
-                Spacer(Modifier.height(7.dp))
-                when {
-                    query.isBlank() -> {
-                        Text(
-                            "例如：香港、Hong Kong、HK、HKG、xianggang，其他地区同样支持。",
-                            modifier = Modifier.padding(vertical = 6.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = AppSemanticColors.muted,
+                    items(
+                        items = results,
+                        key = { it.id },
+                    ) { profile ->
+                        NodeSearchResultRow(
+                            profile = profile,
+                            selected = profile.id == selectedProfileId,
+                            onClick = { onSelect(profile.id) },
                         )
-                    }
-                    results.isEmpty() -> {
-                        Text(
-                            "没有匹配的节点，试试地区缩写或英文名称。",
-                            modifier = Modifier.padding(vertical = 10.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = AppSemanticColors.muted,
-                        )
-                    }
-                    else -> {
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 400.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            items(
-                                items = results,
-                                key = { it.id },
-                            ) { profile ->
-                                NodeSearchResultRow(
-                                    profile = profile,
-                                    selected = profile.id == selectedProfileId,
-                                    onClick = { onSelect(profile.id) },
-                                )
-                            }
-                        }
                     }
                 }
             }
@@ -1168,7 +1125,7 @@ private fun ImportNodesDialog(
         content.isNotBlank()
     }
 
-    UnifiedDialog(
+    SecondaryDialog(
         title = "导入订阅或节点",
         onDismissRequest = onDismiss,
         confirmText = when {
@@ -1177,6 +1134,7 @@ private fun ImportNodesDialog(
             else -> "导入到本地节点"
         },
         confirmEnabled = sourceValid && !loading,
+        contentScrollable = true,
         onConfirm = {
             scope.launch {
                 loading = true

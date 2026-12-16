@@ -41,6 +41,26 @@ class AppRepository(private val context: Context) {
                 .putInt(KEY_DNS_POLICY_VERSION, DnsDefaults.POLICY_VERSION)
                 .apply()
         }
+        var appProxyMode = enumValue(
+            preferences.getString(KEY_APP_PROXY_MODE, AppProxyMode.INCLUDE.name),
+            AppProxyMode.INCLUDE,
+        )
+        var appPackages = readStringSet(KEY_APP_PACKAGES)
+        val appProxyPolicyVersion = preferences.getInt(KEY_APP_PROXY_POLICY_VERSION, 0)
+        if (appProxyPolicyVersion < ProxyAppDefaults.POLICY_VERSION) {
+            if (
+                appPackages.isEmpty() &&
+                (appProxyMode == AppProxyMode.ALL || appProxyMode == AppProxyMode.INCLUDE)
+            ) {
+                appProxyMode = AppProxyMode.INCLUDE
+                appPackages = ProxyAppDefaults.resolveInstalledDefaults(context)
+            }
+            preferences.edit()
+                .putString(KEY_APP_PROXY_MODE, appProxyMode.name)
+                .putString(KEY_APP_PACKAGES, JSONArray(appPackages.toList()).toString())
+                .putInt(KEY_APP_PROXY_POLICY_VERSION, ProxyAppDefaults.POLICY_VERSION)
+                .apply()
+        }
         val settings = AppSettings(
             themeMode = enumValue(
                 preferences.getString(KEY_THEME, ThemeMode.SYSTEM.name),
@@ -51,11 +71,8 @@ class AppRepository(private val context: Context) {
             proxyPort = preferences.getInt(KEY_PROXY_PORT, AppNetworking.DEFAULT_MIXED_PROXY_PORT)
                 .takeIf { it in AppNetworking.MIN_PROXY_PORT..AppNetworking.MAX_PROXY_PORT }
                 ?: AppNetworking.DEFAULT_MIXED_PROXY_PORT,
-            appProxyMode = enumValue(
-                preferences.getString(KEY_APP_PROXY_MODE, AppProxyMode.ALL.name),
-                AppProxyMode.ALL,
-            ),
-            appPackages = readStringSet(KEY_APP_PACKAGES),
+            appProxyMode = appProxyMode,
+            appPackages = appPackages,
             appListAccessConfirmed = preferences.getBoolean(KEY_APP_LIST_ACCESS_CONFIRMED, false),
             blockedWifiSsids = readStringSet(KEY_BLOCKED_WIFI),
             directDns = storedDirectDns ?: DnsDefaults.DIRECT_DNS,
@@ -272,6 +289,7 @@ class AppRepository(private val context: Context) {
         const val KEY_PROXY_PORT = "proxy_port"
         const val KEY_APP_PROXY_MODE = "app_proxy_mode"
         const val KEY_APP_PACKAGES = "app_packages"
+        const val KEY_APP_PROXY_POLICY_VERSION = "app_proxy_policy_version"
         const val KEY_APP_LIST_ACCESS_CONFIRMED = "app_list_access_confirmed"
         const val KEY_BLOCKED_WIFI = "blocked_wifi"
         const val KEY_DIRECT_DNS = "direct_dns"

@@ -389,7 +389,7 @@ private fun BottomBar(
                             tint = labelColor,
                             modifier = Modifier
                                 .size(21.dp)
-                                .alpha(if (active) 1f else 0.68f),
+                                .alpha(if (active) 1f else 0.82f),
                         )
                         Spacer(Modifier.size(3.dp))
                         Text(

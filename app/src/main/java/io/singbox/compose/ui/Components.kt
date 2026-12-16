@@ -233,7 +233,11 @@ fun MorandiSwitch(
         onCheckedChange = onCheckedChange,
         enabled = enabled,
         colors = SwitchDefaults.colors(
-            checkedThumbColor = Color(0xFFF4F8FB),
+            checkedThumbColor = if (LocalIsDarkTheme.current) {
+                MaterialTheme.colorScheme.onPrimary
+            } else {
+                Color.White
+            },
             checkedTrackColor = MaterialTheme.colorScheme.primary,
             uncheckedThumbColor = AppSemanticColors.muted,
             uncheckedTrackColor = if (LocalIsDarkTheme.current) {
@@ -242,9 +246,9 @@ fun MorandiSwitch(
                 MaterialTheme.colorScheme.surfaceVariant
             },
             uncheckedBorderColor = if (LocalIsDarkTheme.current) {
-                AppSemanticColors.line.copy(alpha = 0.8f)
+                MaterialTheme.colorScheme.outline
             } else {
-                Color.Transparent
+                MaterialTheme.colorScheme.outline
             },
         ),
     )

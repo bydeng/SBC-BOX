@@ -53,12 +53,47 @@ class ConfigBuilderTest {
         val foreignProxyIndex = routeRules.indexOfFirst {
             it.optString("rule_set") == "dns-not-cn" && it.optString("outbound") == "proxy"
         }
+        val googlePlayIndex = routeRules.indexOfFirst {
+            it.optJSONArray("domain_suffix")?.strings()?.contains("gvt1.com") == true &&
+                it.optString("outbound") == "proxy"
+        }
+        val forcedProxyIndex = routeRules.indexOfFirst {
+            it.optJSONArray("domain_suffix")?.strings()?.contains("browserleaks.com") == true &&
+                it.optString("outbound") == "proxy"
+        }
+        val privateIndex = routeRules.indexOfFirst { it.optBoolean("ip_is_private") }
+        val privateDomainIndex = routeRules.indexOfFirst {
+            it.optString("rule_set") == "dns-private" && it.optString("outbound") == "direct"
+        }
+        val chinaIpIndex = routeRules.indexOfFirst {
+            it.optString("rule_set") == "cn-ip" && it.optString("outbound") == "direct"
+        }
+        val microsoftCnIndex = routeRules.indexOfFirst {
+            it.optString("rule_set") == "dns-ms-cn" && it.optString("outbound") == "direct"
+        }
+        val appleCnIndex = routeRules.indexOfFirst {
+            it.optString("rule_set") == "dns-apple-cn" && it.optString("outbound") == "direct"
+        }
+        val steamCnIndex = routeRules.indexOfFirst {
+            it.optString("rule_set") == "dns-steam-cn" && it.optString("outbound") == "direct"
+        }
+        assertTrue(privateIndex in 0 until blockIndex)
         assertTrue(bilibiliIndex in 0 until blockIndex)
         assertTrue(chinaDomainIndex in 0 until blockIndex)
+        assertTrue(privateDomainIndex in 0 until blockIndex)
+        assertTrue(chinaIpIndex in 0 until blockIndex)
+        assertTrue(microsoftCnIndex in 0 until blockIndex)
+        assertTrue(appleCnIndex in 0 until blockIndex)
+        assertTrue(steamCnIndex in 0 until blockIndex)
+        assertTrue(blockIndex in 0 until googlePlayIndex)
+        assertTrue(blockIndex in 0 until forcedProxyIndex)
         assertTrue(blockIndex in 0 until foreignProxyIndex)
-        assertTrue(routeRules.any { it.optString("rule_set") == "dns-ms-cn" && it.optString("outbound") == "direct" })
-        assertTrue(routeRules.any { it.optString("rule_set") == "dns-apple-cn" && it.optString("outbound") == "direct" })
-        assertTrue(routeRules.any { it.optString("rule_set") == "dns-steam-cn" && it.optString("outbound") == "direct" })
+        val adsRule = routeRules.first { it.optString("rule_set") == "ads" }
+        assertEquals("reject", adsRule.getString("action"))
+        assertTrue(
+            config.getJSONArray("outbounds").objects()
+                .none { it.getString("tag") == "block" },
+        )
         assertTrue(
             routeRules.any {
                 it.optJSONArray("inbound")?.optString(0) == "mixed-in" &&
@@ -369,13 +404,19 @@ class ConfigBuilderTest {
         val route = config.getJSONObject("route")
         val routeRules = route.getJSONArray("rules").objects()
         val routeRuleSets = route.getJSONArray("rule_set").objects()
+        val blockIndex = routeRules.indexOfFirst {
+            it.optString("action") == "reject" && it.optBoolean("no_drop")
+        }
+        assertTrue(blockIndex >= 0)
 
         BuiltInRuleCatalog.definitions.forEach { definition ->
             val tag = "custom-${definition.id.replace("-", "")}"
+            val customIndex = routeRules.indexOfFirst {
+                it.optString("rule_set") == tag && it.optString("outbound") == "proxy"
+            }
+            assertTrue(blockIndex < customIndex)
             assertTrue(
-                routeRules.any {
-                    it.optString("rule_set") == tag && it.optString("outbound") == "proxy"
-                },
+                customIndex >= 0,
             )
             assertTrue(
                 routeRuleSets.any {

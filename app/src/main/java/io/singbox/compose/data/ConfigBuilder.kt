@@ -22,7 +22,6 @@ object ConfigBuilder {
         val outbounds = JSONArray()
             .put(proxy)
             .put(JSONObject().put("type", "direct").put("tag", "direct"))
-            .put(JSONObject().put("type", "block").put("tag", "block"))
         val profileTags = mutableMapOf<String, String>()
         profiles.distinctBy { it.id }.forEach { node ->
             val tag = profileNodeTag(node.id)
@@ -70,7 +69,7 @@ object ConfigBuilder {
                     .put("action", "reject"),
             )
         }
-        if (routing.mode != RoutingMode.DIRECT) {
+        if (routing.mode == RoutingMode.GLOBAL) {
             rules.put(
                 JSONObject()
                     .put(
@@ -179,6 +178,56 @@ object ConfigBuilder {
                 rules.put(ruleSetRule("dns-steam-cn", "direct"))
             }
 
+            rules.put(
+                JSONObject()
+                    .put("domain_suffix", JSONArray(bilibiliDomains))
+                    .put("outbound", "direct"),
+            )
+            if (routing.blockAds) {
+                rules.put(
+                    JSONObject()
+                        .put("rule_set", "ads")
+                        .put("action", "reject"),
+                )
+                addRemoteRuleSet(
+                    tag = "ads",
+                    url = RuleSources.ads,
+                    initialFile = "geosite-category-ads-all.srs",
+                )
+            }
+            if (routing.chinaDomains) {
+                rules.put(ruleSetRule("cn-domain", "direct"))
+            }
+            rules.put(
+                JSONObject()
+                    .put("inbound", JSONArray(listOf("mixed-in")))
+                    .put("action", "resolve"),
+            )
+            if (routing.chinaIp) {
+                rules.put(ruleSetRule("cn-ip", "direct"))
+            }
+            // All explicit domestic/direct rules above intentionally bypass
+            // this guard. Remaining QUIC/STUN/DoT traffic is proxy-bound.
+            if (routing.blockQuic) {
+                rules.put(
+                    JSONObject()
+                        .put("type", "logical")
+                        .put("mode", "or")
+                        .put(
+                            "rules",
+                            JSONArray()
+                                .put(JSONObject().put("port", 853))
+                                .put(JSONObject().put("protocol", JSONArray(listOf("stun", "quic")))),
+                        )
+                        .put("action", "reject")
+                        .put("no_drop", true),
+                )
+            }
+            rules.put(
+                JSONObject()
+                    .put("domain_suffix", JSONArray(forcedProxyDomains))
+                    .put("outbound", "proxy"),
+            )
             customRules.filter { it.enabled }.forEach { customRule ->
                 val target = RouteTargetResolver.resolve(customRule, profiles, profile) ?: profile
                 val outboundTag = if (target.id == profile.id) {
@@ -203,50 +252,11 @@ object ConfigBuilder {
                         .put("path", customRule.localPath),
                 )
             }
-            rules.put(
-                JSONObject()
-                    .put("domain_suffix", JSONArray(bilibiliDomains))
-                    .put("outbound", "direct"),
-            )
-            if (routing.blockAds) {
-                rules.put(ruleSetRule("ads", "block"))
-                addRemoteRuleSet(
-                    tag = "ads",
-                    url = RuleSources.ads,
-                    initialFile = "geosite-category-ads-all.srs",
-                )
-            }
             if (routing.googlePlay) {
                 rules.put(
                     JSONObject()
                         .put("domain_suffix", JSONArray(googlePlayDomains))
                         .put("outbound", "proxy"),
-                )
-            }
-            if (routing.chinaDomains) {
-                rules.put(ruleSetRule("cn-domain", "direct"))
-            }
-            rules.put(
-                JSONObject()
-                    .put("inbound", JSONArray(listOf("mixed-in")))
-                    .put("action", "resolve"),
-            )
-            if (routing.chinaIp) {
-                rules.put(ruleSetRule("cn-ip", "direct"))
-            }
-            if (routing.blockQuic) {
-                rules.put(
-                    JSONObject()
-                        .put("type", "logical")
-                        .put("mode", "or")
-                        .put(
-                            "rules",
-                            JSONArray()
-                                .put(JSONObject().put("port", 853))
-                                .put(JSONObject().put("protocol", JSONArray(listOf("stun", "quic")))),
-                        )
-                        .put("action", "reject")
-                        .put("no_drop", true),
                 )
             }
             rules.put(ruleSetRule("dns-not-cn", "proxy"))

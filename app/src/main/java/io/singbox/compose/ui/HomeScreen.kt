@@ -262,12 +262,16 @@ private fun ConnectionHero(
                         Brush.linearGradient(
                             if (connected) {
                                 if (dark) {
-                                    listOf(Color(0xFF83AECB), Color(0xFF3B6683))
+                                    listOf(Color(0xFF6288A3), Color(0xFF365E79))
                                 } else {
                                     listOf(Color(0xFF628D78), Color(0xFF345F4E))
                                 }
                             } else {
-                                listOf(semantic.warmGray, semantic.muted)
+                                if (dark) {
+                                    listOf(Color(0xFF667788), Color(0xFF4B5E73))
+                                } else {
+                                    listOf(semantic.warmGray, semantic.muted)
+                                }
                             },
                         ),
                     )

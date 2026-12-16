@@ -197,7 +197,7 @@ fun RoutingScreen(
             CompactSettingRow(
                 iconRes = R.drawable.ic_block,
                 iconTint = semantic.rose,
-                title = "阻止 QUIC / STUN / DoT",
+                title = "阻止国外 QUIC / STUN / DoT",
                 trailing = {
                     MorandiSwitch(
                         checked = routing.blockQuic,

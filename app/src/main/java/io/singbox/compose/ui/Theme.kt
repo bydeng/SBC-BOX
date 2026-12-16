@@ -21,11 +21,11 @@ import androidx.core.view.WindowCompat
 import io.singbox.compose.data.ThemeMode
 
 object MorandiPalette {
-    val Sage = Color(0xFF8FA99A)
-    val Rose = Color(0xFFB79B97)
-    val Blue = Color(0xFF8FA5B5)
-    val Sand = Color(0xFFC3A77E)
-    val WarmGray = Color(0xFFA89A8B)
+    val Sage = Color(0xFF4F6B5C)
+    val Rose = Color(0xFF80545A)
+    val Blue = Color(0xFF49667F)
+    val Sand = Color(0xFF7B6038)
+    val WarmGray = Color(0xFF695E52)
 }
 
 data class SemanticColors(
@@ -45,24 +45,41 @@ data class SemanticColors(
     val heroEnd: Color,
 )
 
-val LocalSemanticColors = staticCompositionLocalOf {
-    SemanticColors(
-        sage = MorandiPalette.Sage,
-        sageSoft = Color(0xFFDCE7DF),
-        rose = MorandiPalette.Rose,
-        roseSoft = Color(0xFFE9DCDA),
-        blue = MorandiPalette.Blue,
-        blueSoft = Color(0xFFDCE4E9),
-        sand = MorandiPalette.Sand,
-        sandSoft = Color(0xFFEEE3D2),
-        warmGray = MorandiPalette.WarmGray,
-        line = Color(0xFFD1C9BE),
-        muted = Color(0xFF6D736E),
-        subtle = Color(0xFF969A94),
-        heroStart = Color(0xFFE2EBE4),
-        heroEnd = Color(0xFFD5E2D9),
-    )
-}
+internal val LightSemanticColors = SemanticColors(
+    sage = MorandiPalette.Sage,
+    sageSoft = Color(0xFFDCE7DF),
+    rose = MorandiPalette.Rose,
+    roseSoft = Color(0xFFE9DCDA),
+    blue = MorandiPalette.Blue,
+    blueSoft = Color(0xFFDCE4E9),
+    sand = MorandiPalette.Sand,
+    sandSoft = Color(0xFFEEE3D2),
+    warmGray = MorandiPalette.WarmGray,
+    line = Color(0xFFD1C9BE),
+    muted = Color(0xFF56615B),
+    subtle = Color(0xFF5F6862),
+    heroStart = Color(0xFFE2EBE4),
+    heroEnd = Color(0xFFD5E2D9),
+)
+
+internal val DarkSemanticColors = SemanticColors(
+    sage = Color(0xFFA7C1D7),
+    sageSoft = Color(0xFF294357),
+    rose = Color(0xFFD0A9B0),
+    roseSoft = Color(0xFF3F3037),
+    blue = Color(0xFF9FC4E2),
+    blueSoft = Color(0xFF273F54),
+    sand = Color(0xFFD2BD9F),
+    sandSoft = Color(0xFF42392E),
+    warmGray = Color(0xFFB9C1CA),
+    line = Color(0xFF3B4D5F),
+    muted = Color(0xFFABB9C8),
+    subtle = Color(0xFF8B9CAE),
+    heroStart = Color(0xFF21394D),
+    heroEnd = Color(0xFF172735),
+)
+
+val LocalSemanticColors = staticCompositionLocalOf { LightSemanticColors }
 
 val LocalIsDarkTheme = staticCompositionLocalOf { false }
 
@@ -83,8 +100,8 @@ private val LightColors = lightColorScheme(
     surface = Color(0xFFF8F5F0),
     onSurface = Color(0xFF373C38),
     surfaceVariant = Color(0xFFEEE9E1),
-    onSurfaceVariant = Color(0xFF6D736E),
-    outline = Color(0xFFD1C9BE),
+    onSurfaceVariant = Color(0xFF56615B),
+    outline = Color(0xFF858078),
     error = MorandiPalette.Rose,
     onError = Color.White,
 )
@@ -105,7 +122,7 @@ private val DarkColors = darkColorScheme(
     onSurface = Color(0xFFE7EDF3),
     surfaceVariant = Color(0xFF263442),
     onSurfaceVariant = Color(0xFFADBCCB),
-    outline = Color(0xFF405163),
+    outline = Color(0xFF587087),
     error = Color(0xFFD6A8B0),
     errorContainer = Color(0xFF4D3038),
     onError = Color(0xFF2B161B),
@@ -173,26 +190,7 @@ fun MorandiTheme(themeMode: ThemeMode, content: @Composable () -> Unit) {
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    val semantic = if (dark) {
-        SemanticColors(
-            sage = Color(0xFFA7C1D7),
-            sageSoft = Color(0xFF294357),
-            rose = Color(0xFFD0A9B0),
-            roseSoft = Color(0xFF3F3037),
-            blue = Color(0xFF9FC4E2),
-            blueSoft = Color(0xFF273F54),
-            sand = Color(0xFFD2BD9F),
-            sandSoft = Color(0xFF42392E),
-            warmGray = Color(0xFFB9C1CA),
-            line = Color(0xFF3B4D5F),
-            muted = Color(0xFFABB9C8),
-            subtle = Color(0xFF8192A4),
-            heroStart = Color(0xFF21394D),
-            heroEnd = Color(0xFF172735),
-        )
-    } else {
-        LocalSemanticColors.current
-    }
+    val semantic = if (dark) DarkSemanticColors else LightSemanticColors
 
     CompositionLocalProvider(
         LocalSemanticColors provides semantic,

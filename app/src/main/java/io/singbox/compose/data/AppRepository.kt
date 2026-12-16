@@ -93,7 +93,7 @@ class AppRepository(private val context: Context) {
                 }
             }
         }.getOrDefault(emptyList())
-        val customRules = migrateBuiltInRuleSources(seedBuiltInRules(storedCustomRules))
+        val customRules = reconcileBuiltInRules(storedCustomRules)
         val subscriptions = runCatching {
             val array = JSONArray(preferences.getString(KEY_SUBSCRIPTIONS, "[]"))
             buildList {
@@ -128,11 +128,11 @@ class AppRepository(private val context: Context) {
     fun saveProfiles(profiles: List<ProxyProfile>) {
         val array = JSONArray()
         profiles.forEach { array.put(it.toJson()) }
-        preferences.edit().putString(KEY_PROFILES, array.toString()).apply()
+        preferences.edit().putString(KEY_PROFILES, array.toString()).commit()
     }
 
     fun saveSelected(id: String?) {
-        preferences.edit().putString(KEY_SELECTED_PROFILE, id).apply()
+        preferences.edit().putString(KEY_SELECTED_PROFILE, id).commit()
     }
 
     fun saveSubscriptionName(name: String) {
@@ -178,7 +178,7 @@ class AppRepository(private val context: Context) {
     fun saveCustomRules(rules: List<CustomRouteRule>) {
         val array = JSONArray()
         rules.forEach { array.put(it.toJson()) }
-        preferences.edit().putString(KEY_CUSTOM_RULES, array.toString()).apply()
+        preferences.edit().putString(KEY_CUSTOM_RULES, array.toString()).commit()
     }
 
     fun loadBlockedWifiSsids(): Set<String> = readStringSet(KEY_BLOCKED_WIFI)
@@ -220,80 +220,27 @@ class AppRepository(private val context: Context) {
             .apply()
     }
 
-    private fun seedBuiltInRules(stored: List<CustomRouteRule>): List<CustomRouteRule> {
-        val builtIns = createBuiltInRules()
-        if (preferences.getBoolean(KEY_BUILTIN_RULES_INITIALIZED, false)) return stored
-        val existingIds = stored.mapTo(mutableSetOf()) { it.id }
-        val merged = stored + builtIns.filter { existingIds.add(it.id) }
-        val array = JSONArray()
-        merged.forEach { array.put(it.toJson()) }
-        preferences.edit()
-            .putString(KEY_CUSTOM_RULES, array.toString())
-            .putBoolean(KEY_BUILTIN_RULES_INITIALIZED, true)
-            .apply()
-        return merged
-    }
-
-    private fun createBuiltInRules(): List<CustomRouteRule> {
-        val folder = File(context.filesDir, "rules/custom").apply { mkdirs() }
-        val definitions = listOf(
-            Triple(
-                "builtin-ai",
-                "AI",
-                "category-ai-not-cn.srs" to RuleSources.ai,
-            ),
-            Triple(
-                "builtin-youtube",
-                "YouTube",
-                "youtube.srs" to RuleSources.youtube,
-            ),
-            Triple(
-                "builtin-telegram",
-                "Telegram",
-                "telegram.srs" to RuleSources.telegram,
-            ),
-        )
-        return definitions.map { (id, name, definition) ->
-            val (assetName, sourceUrl) = definition
-            val target = File(folder, "$id.srs")
-            if (!target.exists() || target.length() == 0L) {
-                context.assets.open("rules/builtin/$assetName").use { input ->
-                    target.outputStream().use(input::copyTo)
-                }
-            }
-            CustomRouteRule(
-                id = id,
-                name = name,
-                sourceUrl = sourceUrl,
-                localPath = target.absolutePath,
-                format = RuleSetFormat.BINARY,
-                targetProfileId = null,
-                enabled = true,
-            )
-        }
-    }
-
-    private fun migrateBuiltInRuleSources(
+    private fun reconcileBuiltInRules(
         stored: List<CustomRouteRule>,
     ): List<CustomRouteRule> {
-        val pinnedSources = mapOf(
-            "builtin-ai" to RuleSources.ai,
-            "builtin-youtube" to RuleSources.youtube,
-            "builtin-telegram" to RuleSources.telegram,
-        )
-        val migrated = stored.map { rule ->
-            pinnedSources[rule.id]?.let { sourceUrl ->
-                val legacyMutableSource =
-                    "MetaCubeX/meta-rules-dat" in rule.sourceUrl &&
-                        ("/sing/" in rule.sourceUrl || "/raw/refs/heads/sing/" in rule.sourceUrl)
-                if (legacyMutableSource) rule.copy(sourceUrl = sourceUrl) else rule
-            } ?: rule
+        val installedVersion = preferences.getInt(KEY_BUILTIN_RULES_VERSION, 0)
+        if (installedVersion >= BuiltInRuleCatalog.VERSION) return stored
+        val folder = File(context.filesDir, "rules/custom").apply { mkdirs() }
+        val localPaths = BuiltInRuleCatalog.definitions.associate { definition ->
+            val target = File(folder, "${definition.id}.srs")
+            context.assets.open("rules/builtin/${definition.assetName}").use { input ->
+                target.outputStream().use(input::copyTo)
+            }
+            definition.id to target.absolutePath
         }
-        if (migrated != stored) {
-            val array = JSONArray()
-            migrated.forEach { array.put(it.toJson()) }
-            preferences.edit().putString(KEY_CUSTOM_RULES, array.toString()).apply()
-        }
+        val migrated = BuiltInRuleCatalog.migrate(stored, localPaths)
+        val array = JSONArray()
+        migrated.forEach { array.put(it.toJson()) }
+        preferences.edit()
+            .putString(KEY_CUSTOM_RULES, array.toString())
+            .putInt(KEY_BUILTIN_RULES_VERSION, BuiltInRuleCatalog.VERSION)
+            .remove(KEY_BUILTIN_RULES_INITIALIZED)
+            .apply()
         return migrated
     }
 
@@ -337,6 +284,7 @@ class AppRepository(private val context: Context) {
         const val KEY_CHINA_IP = "china_ip"
         const val KEY_CUSTOM_RULES = "custom_rules"
         const val KEY_BUILTIN_RULES_INITIALIZED = "builtin_rules_initialized"
+        const val KEY_BUILTIN_RULES_VERSION = "builtin_rules_version"
         const val KEY_INTERNAL_START_TOKEN = "internal_start_token"
         const val KEY_ACTIVE_SERVICE_CONFIG = "active_service_config"
         const val KEY_ACTIVE_SERVICE_NODE = "active_service_node"

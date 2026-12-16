@@ -33,21 +33,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.ArrowForwardIos
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Contrast
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -243,7 +228,7 @@ fun SettingsScreen(
                     )
                 }
                 Icon(
-                    Icons.Rounded.ArrowForwardIos,
+                    painterResource(R.drawable.ic_arrow_forward),
                     contentDescription = null,
                     modifier = Modifier.padding(start = 4.dp).size(14.dp),
                     tint = AppSemanticColors.subtle,
@@ -527,9 +512,9 @@ fun SettingsScreen(
 @Composable
 private fun ThemeSelector(selected: ThemeMode, onSelected: (ThemeMode) -> Unit) {
     val themes = listOf(
-        Triple(ThemeMode.SYSTEM, "跟随系统", Icons.Rounded.Contrast),
-        Triple(ThemeMode.LIGHT, "浅色", Icons.Rounded.LightMode),
-        Triple(ThemeMode.DARK, "深色", Icons.Rounded.DarkMode),
+        Triple(ThemeMode.SYSTEM, "跟随系统", R.drawable.ic_theme_auto),
+        Triple(ThemeMode.LIGHT, "浅色", R.drawable.ic_theme_light),
+        Triple(ThemeMode.DARK, "深色", R.drawable.ic_theme_dark),
     )
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -545,7 +530,7 @@ private fun ThemeSelector(selected: ThemeMode, onSelected: (ThemeMode) -> Unit) 
             modifier = Modifier.padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            themes.forEach { (mode, label, icon) ->
+            themes.forEach { (mode, label, iconRes) ->
                 val active = selected == mode
                 val dark = LocalIsDarkTheme.current
                 Row(
@@ -569,7 +554,7 @@ private fun ThemeSelector(selected: ThemeMode, onSelected: (ThemeMode) -> Unit) 
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        icon,
+                        painterResource(iconRes),
                         contentDescription = null,
                         tint = if (active) {
                             if (dark) MaterialTheme.colorScheme.primary else AppSemanticColors.sage
@@ -1208,7 +1193,7 @@ private fun WifiFilterDialog(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    Icons.Rounded.Wifi,
+                    painterResource(R.drawable.ic_wifi),
                     contentDescription = null,
                     tint = AppSemanticColors.blue,
                     modifier = Modifier.size(18.dp),
@@ -1302,7 +1287,7 @@ private fun WifiFilterDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            Icons.Rounded.Wifi,
+                            painterResource(R.drawable.ic_wifi),
                             contentDescription = null,
                             tint = AppSemanticColors.blue,
                             modifier = Modifier.size(18.dp),
@@ -1317,7 +1302,7 @@ private fun WifiFilterDialog(
                         )
                         IconButton(onClick = { networks = networks - ssid }) {
                             Icon(
-                                Icons.Rounded.DeleteOutline,
+                                painterResource(R.drawable.ic_delete),
                                 contentDescription = "删除",
                                 tint = AppSemanticColors.rose,
                                 modifier = Modifier.size(18.dp),

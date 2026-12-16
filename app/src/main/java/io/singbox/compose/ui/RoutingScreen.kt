@@ -22,20 +22,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountTree
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Block
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Send
-import androidx.compose.material.icons.rounded.Storefront
-import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -57,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,6 +60,12 @@ import kotlinx.coroutines.launch
 
 private data class RuleEditorRequest(
     val existing: CustomRouteRule?,
+)
+
+private data class RuleVisualStyle(
+    val background: Color,
+    val tint: Color,
+    val iconRes: Int,
 )
 
 @Composable
@@ -330,17 +323,7 @@ private fun CustomRuleCard(
 ) {
     val semantic = AppSemanticColors
     val lower = "${rule.id} ${rule.name}".lowercase()
-    val background = when {
-        "youtube" in lower -> semantic.roseSoft
-        "telegram" in lower || "youtube" in lower -> semantic.blueSoft
-        "ai" in lower -> semantic.blueSoft
-        else -> semantic.sageSoft
-    }
-    val tint = when {
-        "youtube" in lower -> semantic.rose
-        "telegram" in lower || "ai" in lower -> semantic.blue
-        else -> semantic.sage
-    }
+    val style = ruleVisualStyle(lower, semantic)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -348,36 +331,13 @@ private fun CustomRuleCard(
             .padding(horizontal = 11.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        when {
-            "youtube" in lower -> MiniBadge(
-                tint = tint,
-                background = background,
-                iconRes = R.drawable.ic_play,
-                size = 31.dp,
-                corner = 11.dp,
-            )
-            "telegram" in lower -> MiniBadge(
-                tint = semantic.blue,
-                background = semantic.blueSoft,
-                iconRes = R.drawable.ic_mail,
-                size = 31.dp,
-                corner = 11.dp,
-            )
-            "ai" in lower -> MiniBadge(
-                tint = semantic.blue,
-                background = semantic.blueSoft,
-                iconRes = R.drawable.ic_rocket,
-                size = 31.dp,
-                corner = 11.dp,
-            )
-            else -> MiniBadge(
-                tint = tint,
-                background = background,
-                iconRes = R.drawable.ic_globe,
-                size = 31.dp,
-                corner = 11.dp,
-            )
-        }
+        MiniBadge(
+            tint = style.tint,
+            background = style.background,
+            iconRes = style.iconRes,
+            size = 31.dp,
+            corner = 11.dp,
+        )
         Text(
             rule.name,
             modifier = Modifier
@@ -404,6 +364,66 @@ private fun CustomRuleCard(
     }
 }
 
+private fun ruleVisualStyle(
+    key: String,
+    semantic: SemanticColors,
+): RuleVisualStyle {
+    val isAiCategory =
+        Regex("(^|[^a-z0-9])ai([^a-z0-9]|$)").containsMatchIn(key)
+    return when {
+        "youtube" in key -> RuleVisualStyle(
+            semantic.roseSoft,
+            semantic.rose,
+            R.drawable.ic_play,
+        )
+        "telegram" in key -> RuleVisualStyle(
+            semantic.blueSoft,
+            semantic.blue,
+            R.drawable.ic_service_telegram,
+        )
+        "google" in key -> RuleVisualStyle(
+            semantic.sandSoft,
+            semantic.sand,
+            R.drawable.ic_service_google,
+        )
+        "github" in key -> RuleVisualStyle(
+            semantic.line.copy(alpha = 0.28f),
+            semantic.warmGray,
+            R.drawable.ic_service_github,
+        )
+        "onedrive" in key -> RuleVisualStyle(
+            semantic.blueSoft,
+            semantic.blue,
+            R.drawable.ic_service_onedrive,
+        )
+        "microsoft" in key || "微软" in key -> RuleVisualStyle(
+            semantic.sageSoft,
+            semantic.sage,
+            R.drawable.ic_service_microsoft,
+        )
+        "apple" in key || "苹果" in key -> RuleVisualStyle(
+            semantic.roseSoft,
+            semantic.rose,
+            R.drawable.ic_service_apple,
+        )
+        "steam" in key -> RuleVisualStyle(
+            semantic.blueSoft,
+            semantic.blue,
+            R.drawable.ic_service_steam,
+        )
+        isAiCategory -> RuleVisualStyle(
+            semantic.blueSoft,
+            semantic.blue,
+            R.drawable.ic_rocket,
+        )
+        else -> RuleVisualStyle(
+            semantic.sageSoft,
+            semantic.sage,
+            R.drawable.ic_rule_default,
+        )
+    }
+}
+
 @Composable
 private fun CustomRuleEditorPage(
     snapshot: UiSnapshot,
@@ -421,7 +441,11 @@ private fun CustomRuleEditorPage(
         mutableStateOf(existing?.sourceUrl.orEmpty())
     }
     var selectedNodeId by remember(existing?.id) {
-        mutableStateOf(existing?.targetProfileId)
+        mutableStateOf(
+            existing?.targetProfileId?.takeIf { targetId ->
+                snapshot.profiles.any { it.id == targetId }
+            },
+        )
     }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -479,7 +503,7 @@ private fun CustomRuleEditorPage(
         ) {
             SoftIconButton(
                 onClick = { if (!loading) onBack() },
-                icon = Icons.Rounded.ArrowBack,
+                iconRes = R.drawable.ic_arrow_back,
                 contentDescription = "返回分流",
             )
             Text(
@@ -618,7 +642,7 @@ private fun TargetNodePicker(
             modifier = Modifier.fillMaxWidth(),
             leadingIcon = {
                 Icon(
-                    Icons.Rounded.Search,
+                    painterResource(R.drawable.ic_search),
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                 )
@@ -694,7 +718,7 @@ private fun TargetAutoRow(
         MiniBadge(
             tint = semantic.sage,
             background = semantic.sageSoft,
-            iconRes = R.drawable.ic_globe,
+            iconRes = R.drawable.ic_nav_nodes,
             size = 36.dp,
             corner = 12.dp,
         )
@@ -704,12 +728,12 @@ private fun TargetAutoRow(
                 .padding(start = 10.dp),
         ) {
             Text(
-                "自动匹配",
+                "跟随主节点",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                "按规则名称和 URL 识别地区节点",
+                "随软件当前默认节点自动切换",
                 modifier = Modifier.padding(top = 1.dp),
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
                 color = semantic.muted,
@@ -795,7 +819,7 @@ private fun TargetCheck(selected: Boolean) {
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            Icons.Rounded.Check,
+            painterResource(R.drawable.ic_check),
             contentDescription = "已选择",
             tint = foreground,
             modifier = Modifier.size(15.dp),

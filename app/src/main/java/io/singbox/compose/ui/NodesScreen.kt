@@ -25,13 +25,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -193,7 +186,7 @@ fun NodesScreen(
                         )
                         SoftIconButton(
                             onClick = { showImport = true },
-                            icon = Icons.Rounded.Add,
+                            iconRes = R.drawable.ic_add,
                             contentDescription = "导入订阅或节点",
                             primary = true,
                         )
@@ -261,7 +254,7 @@ fun NodesScreen(
                                 color = AppSemanticColors.subtle,
                             )
                             Icon(
-                                Icons.Rounded.Sync,
+                                painterResource(R.drawable.ic_sync),
                                 contentDescription = "更新当前订阅",
                                 tint = AppSemanticColors.subtle,
                                 modifier = Modifier.size(13.dp),
@@ -489,7 +482,7 @@ private fun NodeSearchField(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                Icons.Rounded.Search,
+                painterResource(R.drawable.ic_search),
                 contentDescription = null,
                 tint = AppSemanticColors.subtle,
                 modifier = Modifier.size(17.dp),
@@ -674,7 +667,9 @@ internal fun NodeCard(
             modifier = Modifier.size(34.dp),
         ) {
             Icon(
-                if (profile.favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                painterResource(
+                    if (profile.favorite) R.drawable.ic_star else R.drawable.ic_star_outline,
+                ),
                 contentDescription = if (profile.favorite) "取消收藏" else "收藏",
                 tint = if (profile.favorite) semantic.sand else semantic.subtle,
                 modifier = Modifier.size(18.dp),
@@ -848,7 +843,7 @@ private fun ImportNodesDialog(
                 },
             ) {
                 Icon(
-                    Icons.Rounded.ContentPaste,
+                    painterResource(R.drawable.ic_paste),
                     contentDescription = null,
                     modifier = Modifier.size(17.dp),
                 )

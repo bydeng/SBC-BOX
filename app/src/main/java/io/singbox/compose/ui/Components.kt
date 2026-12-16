@@ -21,11 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ArrowForwardIos
-import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -46,7 +41,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.annotation.DrawableRes
+import io.singbox.compose.R
 import java.util.Locale
 
 @Composable
@@ -104,7 +99,7 @@ fun BrandHeader(
         }
         if (onMore != null) {
             RoundIconButton(onClick = onMore) {
-                Icon(Icons.Rounded.MoreHoriz, contentDescription = "更多")
+                Icon(painterResource(R.drawable.ic_more), contentDescription = "更多")
             }
         }
     }
@@ -384,7 +379,6 @@ fun MiniBadge(
     tint: Color,
     background: Color,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
     @DrawableRes iconRes: Int? = null,
     label: String? = null,
     size: Dp = 30.dp,
@@ -404,56 +398,12 @@ fun MiniBadge(
                 tint = tint,
                 modifier = Modifier.size(size * 0.58f),
             )
-        } else if (icon != null) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(size * 0.52f),
-            )
         } else if (!label.isNullOrBlank()) {
             Text(
                 label,
                 color = tint,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-            )
-        }
-    }
-}
-
-@Composable
-fun SoftIconButton(
-    onClick: () -> Unit,
-    icon: ImageVector,
-    contentDescription: String?,
-    modifier: Modifier = Modifier,
-    primary: Boolean = false,
-) {
-    Surface(
-        modifier = modifier
-            .size(34.dp)
-            .clip(RoundedCornerShape(13.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(13.dp),
-        color = if (primary) {
-            if (LocalIsDarkTheme.current) MaterialTheme.colorScheme.primary else Color(0xFF416B58)
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
-        border = if (primary) null else BorderStroke(1.dp, AppSemanticColors.line.copy(alpha = 0.8f)),
-        shadowElevation = 0.dp,
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                icon,
-                contentDescription = contentDescription,
-                tint = if (primary) {
-                    if (LocalIsDarkTheme.current) MaterialTheme.colorScheme.onPrimary else Color.White
-                } else {
-                    AppSemanticColors.muted
-                },
-                modifier = Modifier.size(17.dp),
             )
         }
     }
@@ -524,7 +474,6 @@ fun GroupedCard(
 
 @Composable
 fun CompactSettingRow(
-    icon: ImageVector? = null,
     @DrawableRes iconRes: Int? = null,
     iconTint: Color,
     title: String,
@@ -543,7 +492,6 @@ fun CompactSettingRow(
         MiniBadge(
             tint = iconTint,
             background = iconTint.copy(alpha = 0.13f),
-            icon = icon,
             iconRes = iconRes,
             size = 29.dp,
             corner = 10.dp,
@@ -577,7 +525,7 @@ fun CompactSettingRow(
             onClick != null -> {
                 Spacer(Modifier.size(4.dp))
                 Icon(
-                    Icons.Rounded.ArrowForwardIos,
+                    painterResource(R.drawable.ic_arrow_forward),
                     contentDescription = null,
                     tint = AppSemanticColors.subtle,
                     modifier = Modifier.size(13.dp),
@@ -619,7 +567,7 @@ fun UnifiedDialog(
                         style = MaterialTheme.typography.titleLarge,
                     )
                     IconButton(onClick = onDismissRequest) {
-                        Icon(Icons.Rounded.Close, contentDescription = "关闭")
+                        Icon(painterResource(R.drawable.ic_close), contentDescription = "关闭")
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -640,7 +588,11 @@ fun UnifiedDialog(
                             containerColor = MaterialTheme.colorScheme.primary,
                         ),
                     ) {
-                        Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Icon(
+                            painterResource(R.drawable.ic_check),
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp),
+                        )
                         Spacer(Modifier.size(6.dp))
                         Text(confirmText)
                     }

@@ -1,5 +1,6 @@
 package io.singbox.compose.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -18,12 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowForwardIos
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -113,7 +108,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(
-                        Icons.Rounded.Sync,
+                        painterResource(R.drawable.ic_sync),
                         contentDescription = null,
                         modifier = Modifier.size(15.dp),
                     )
@@ -280,7 +275,7 @@ private fun ConnectionHero(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Rounded.PowerSettingsNew,
+                    painterResource(R.drawable.ic_power),
                     contentDescription = if (connected || connection.status == VpnStatus.CONNECTING) {
                         "断开连接"
                     } else {
@@ -336,7 +331,7 @@ private fun TrafficPanel() {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TrafficValue(
-            icon = Icons.Rounded.ArrowUpward,
+            iconRes = R.drawable.ic_arrow_up,
             value = formatRate(traffic.uplink),
             label = "上传",
             modifier = Modifier.weight(1f),
@@ -347,7 +342,7 @@ private fun TrafficPanel() {
                 .background(AppSemanticColors.sage.copy(alpha = 0.18f)),
         )
         TrafficValue(
-            icon = Icons.Rounded.ArrowDownward,
+            iconRes = R.drawable.ic_arrow_down,
             value = formatRate(traffic.downlink),
             label = "下载",
             modifier = Modifier.weight(1f),
@@ -357,7 +352,7 @@ private fun TrafficPanel() {
 
 @Composable
 private fun TrafficValue(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    @DrawableRes iconRes: Int,
     value: String,
     label: String,
     modifier: Modifier = Modifier,
@@ -368,7 +363,7 @@ private fun TrafficValue(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            icon,
+            painterResource(iconRes),
             contentDescription = null,
             tint = AppSemanticColors.sage,
             modifier = Modifier.size(15.dp),
@@ -468,7 +463,7 @@ private fun CurrentLineCard(
                 )
             }
             Icon(
-                Icons.Rounded.ArrowForwardIos,
+                painterResource(R.drawable.ic_arrow_forward),
                 contentDescription = null,
                 modifier = Modifier
                     .padding(start = 5.dp)

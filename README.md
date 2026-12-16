@@ -16,7 +16,7 @@
 - 全部节点真实链路测速，实时显示完成数量、进度、成功/失败和剩余数量
 - 紧凑节点列表，单屏可显示更多节点
 - Wi-Fi 过滤：连接指定 SSID 时自动停止 VPN
-- 自定义路由规则：下载 `.srs`/JSON 规则源，可指定节点、自动匹配地区并一键更新
+- 自定义路由规则：内置参考配置的 AI、YouTube、Google、GitHub、OneDrive、Microsoft、Apple、Telegram、Steam 分类，可指定节点并一键更新
 - 智能 DNS：默认阿里 DoH 直连、Google DoH 代理、FakeDNS 与响应 IP 评估，仍可自定义地址
 - 运行模式：VPN、仅代理；TUN 支持 gVisor、System、Mixed
 - IPv6 开关：默认仅使用 IPv4 并在 TUN 内拦截 IPv6 旁路，可按需开启 IPv4/IPv6 双栈

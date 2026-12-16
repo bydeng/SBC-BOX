@@ -300,6 +300,87 @@ class ConfigBuilderTest {
         assertFalse("node-obsolete" in tags)
     }
 
+    @Test
+    fun includesEveryReferenceCategoryAsARoutableCustomRule() {
+        val rules = BuiltInRuleCatalog.definitions.map { definition ->
+            CustomRouteRule(
+                id = definition.id,
+                name = definition.name,
+                sourceUrl = definition.sourceUrl,
+                localPath = "files/${definition.id}.srs",
+                format = RuleSetFormat.BINARY,
+            )
+        }
+        val config = JSONObject(
+            ConfigBuilder.build(
+                sampleProfile(),
+                RoutingSettings(),
+                customRules = rules,
+            ),
+        )
+        val route = config.getJSONObject("route")
+        val routeRules = route.getJSONArray("rules").objects()
+        val routeRuleSets = route.getJSONArray("rule_set").objects()
+
+        BuiltInRuleCatalog.definitions.forEach { definition ->
+            val tag = "custom-${definition.id.replace("-", "")}"
+            assertTrue(
+                routeRules.any {
+                    it.optString("rule_set") == tag && it.optString("outbound") == "proxy"
+                },
+            )
+            assertTrue(
+                routeRuleSets.any {
+                    it.optString("type") == "local" &&
+                        it.optString("tag") == tag &&
+                        it.optString("path") == "files/${definition.id}.srs"
+                },
+            )
+        }
+    }
+
+    @Test
+    fun referenceDomesticExceptionsPrecedeBroaderCustomCategories() {
+        val names = listOf(
+            "builtin-microsoft" to RuleSources.microsoft,
+            "builtin-apple" to RuleSources.apple,
+            "builtin-steam" to RuleSources.steam,
+        )
+        val rules = names.map { (id, sourceUrl) ->
+            CustomRouteRule(
+                id = id,
+                name = id.removePrefix("builtin-"),
+                sourceUrl = sourceUrl,
+                localPath = "files/$id.srs",
+                format = RuleSetFormat.BINARY,
+            )
+        }
+        val routeRules = JSONObject(
+            ConfigBuilder.build(
+                sampleProfile(),
+                RoutingSettings(),
+                customRules = rules,
+            ),
+        ).getJSONObject("route").getJSONArray("rules").objects()
+
+        listOf(
+            "dns-ms-cn" to "custom-builtinmicrosoft",
+            "dns-apple-cn" to "custom-builtinapple",
+            "dns-steam-cn" to "custom-builtinsteam",
+        ).forEach { (domesticRuleSet, broaderCustomRuleSet) ->
+            val domesticIndex = routeRules.indexOfFirst {
+                it.optString("rule_set") == domesticRuleSet &&
+                    it.optString("outbound") == "direct"
+            }
+            val broaderIndex = routeRules.indexOfFirst {
+                it.optString("rule_set") == broaderCustomRuleSet
+            }
+            assertTrue(domesticIndex >= 0)
+            assertTrue(broaderIndex >= 0)
+            assertTrue(domesticIndex < broaderIndex)
+        }
+    }
+
     private fun sampleProfile(): ProxyProfile = ProxyProfile(
         id = "node-1",
         name = "Test",

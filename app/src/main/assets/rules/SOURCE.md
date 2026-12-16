@@ -20,11 +20,23 @@ and a new application release.
 ## Built-in custom rules
 
 Downloaded from MetaCubeX `meta-rules-dat` and bundled for first-run custom
-routing:
+routing. The rule set list follows the reference sing-box profile; when a rule
+overlaps an older app default, the reference definition is authoritative:
 
 - AI: `geo/geosite/category-ai-!cn.srs`
 - YouTube: `geo/geosite/youtube.srs`
-- Telegram: `geo/geoip/telegram.srs`
+- Google: `geo/geosite/google.srs`
+- GitHub: `geo/geosite/github.srs`
+- OneDrive: `geo/geosite/onedrive.srs`
+- Microsoft: `geo/geosite/microsoft.srs`
+- Apple: `geo/geosite/apple.srs`
+- Telegram 域名: `geo/geosite/telegram.srs`
+- Steam: `geo/geosite/steam.srs`
+- Telegram IP: `geo/geoip/telegram.srs`
+
+Direct-only reference rules stay in the built-in routing policy rather than
+appearing as node-selectable custom rules: private domains, Microsoft CN,
+Apple CN, Steam CN, `geolocation-!cn`, and China IP.
 
 ## Pinned runtime rule sets
 

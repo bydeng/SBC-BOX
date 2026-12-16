@@ -141,6 +141,14 @@ object ConfigBuilder {
             )
             addRemoteRuleSet("dns-not-cn", RuleSources.geolocationNotCn)
 
+            if (routing.chinaDomains) {
+                // Reference-profile CN exceptions must win over the broader
+                // Microsoft, Apple and Steam custom-rule categories below.
+                rules.put(ruleSetRule("dns-ms-cn", "direct"))
+                rules.put(ruleSetRule("dns-apple-cn", "direct"))
+                rules.put(ruleSetRule("dns-steam-cn", "direct"))
+            }
+
             customRules.filter { it.enabled }.forEach { customRule ->
                 val target = RouteTargetResolver.resolve(customRule, profiles, profile) ?: profile
                 val outboundTag = if (target.id == profile.id) {
@@ -187,9 +195,6 @@ object ConfigBuilder {
             }
             if (routing.chinaDomains) {
                 rules.put(ruleSetRule("cn-domain", "direct"))
-                rules.put(ruleSetRule("dns-ms-cn", "direct"))
-                rules.put(ruleSetRule("dns-apple-cn", "direct"))
-                rules.put(ruleSetRule("dns-steam-cn", "direct"))
             }
             rules.put(
                 JSONObject()

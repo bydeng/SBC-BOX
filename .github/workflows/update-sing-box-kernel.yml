@@ -4,16 +4,9 @@ on:
   schedule:
     - cron: "17 2 * * *"
   workflow_dispatch:
-    inputs:
-      force:
-        description: Rebuild even when the version is unchanged
-        required: false
-        default: false
-        type: boolean
 
 permissions:
   contents: write
-  actions: write
 
 concurrency:
   group: sing-box-kernel-update
@@ -40,12 +33,21 @@ jobs:
           latest="$(gh api repos/SagerNet/sing-box/releases/latest \
             --jq '.tag_name | ltrimstr("v")')"
           current="$(tr -d '[:space:]' < app/libs/kernel-version.txt)"
+          newer=false
+          if [ -n "$latest" ] && [ "$latest" != "$current" ]; then
+            highest="$(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -n 1)"
+            if [ "$highest" = "$latest" ]; then
+              newer=true
+            fi
+          fi
           echo "current_version=$current" >> "$GITHUB_OUTPUT"
           echo "upstream_version=$latest" >> "$GITHUB_OUTPUT"
-          if [ "$latest" != "$current" ] || [ "${{ inputs.force }}" = "true" ]; then
+          if [ "$newer" = "true" ]; then
             echo "should_build=true" >> "$GITHUB_OUTPUT"
+            echo "Kernel update available: $current -> $latest." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "should_build=false" >> "$GITHUB_OUTPUT"
+            echo "Kernel is already current: $current; skipping libbox build." >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Check out official source
@@ -137,10 +139,3 @@ jobs:
           git fetch origin main
           git rebase origin/main
           git push
-
-      - name: Trigger app build
-        if: steps.detect.outputs.should_build == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: gh workflow run android-build.yml --ref main

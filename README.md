@@ -49,7 +49,7 @@ scripts/update-rule-sets.sh
 
 更新官方内核：
 
-GitHub Actions 每天检查 `SagerNet/sing-box` 的最新稳定版本。发现新版本后会自动拉取官方源码，构建 arm64 `libbox`，更新内核版本、提交与 SHA-256 元数据，并触发 APP APK 构建。
+GitHub Actions 每天检查 `SagerNet/sing-box` 的最新稳定版本。只有检测到更新的稳定内核时，才会拉取官方源码、构建 arm64 `libbox` 并更新内核版本、提交与 SHA-256 元数据；不会自动触发 APP APK 构建。
 
 ## 构建
 

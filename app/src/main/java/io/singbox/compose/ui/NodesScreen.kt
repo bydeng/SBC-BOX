@@ -63,8 +63,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.singbox.compose.core.LatencyTestBus
+import io.singbox.compose.R
 import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.ShareLinkParser
 import io.singbox.compose.data.SubscriptionDraft
@@ -128,7 +130,7 @@ fun NodesScreen(
                 add(
                     SubscriptionSection(
                         id = UNGROUPED_ID,
-                        name = "未分组",
+                        name = "本地节点",
                         updatedAt = null,
                         profiles = ungrouped,
                     ),
@@ -175,18 +177,18 @@ fun NodesScreen(
                     actions = {
                         SoftIconButton(
                             onClick = { focusRequester.requestFocus() },
-                            icon = Icons.Rounded.Search,
+                            iconRes = R.drawable.ic_search,
                             contentDescription = "搜索节点",
                         )
                         SoftIconButton(
                             onClick = onRequestLatencyTest,
-                            icon = Icons.Rounded.Speed,
+                            iconRes = R.drawable.ic_speed,
                             contentDescription = "节点测速",
                         )
                         SoftIconButton(
                             onClick = { showImport = true },
                             icon = Icons.Rounded.Add,
-                            contentDescription = "导入节点",
+                            contentDescription = "导入订阅或节点",
                             primary = true,
                         )
                     },
@@ -206,6 +208,11 @@ fun NodesScreen(
                 ) {
                     sections.forEach { section ->
                         SubscriptionChip(
+                            iconRes = if (section.id == UNGROUPED_ID) {
+                                R.drawable.ic_nav_nodes
+                            } else {
+                                R.drawable.ic_airport
+                            },
                             text = "${section.name} ${section.profiles.size}",
                             selected = section.id == (activeSection?.id),
                             onClick = {
@@ -214,7 +221,6 @@ fun NodesScreen(
                             },
                         )
                     }
-                    AddSubscriptionChip(onClick = { showImport = true })
                 }
                 Spacer(Modifier.height(13.dp))
                 Row(
@@ -411,6 +417,7 @@ private fun NodeSearchField(
 
 @Composable
 private fun SubscriptionChip(
+    @androidx.annotation.DrawableRes iconRes: Int,
     text: String,
     selected: Boolean,
     onClick: () -> Unit,
@@ -428,11 +435,12 @@ private fun SubscriptionChip(
         ),
         tonalElevation = 0.dp,
     ) {
-        Text(
-            text,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-            style = MaterialTheme.typography.labelLarge,
-            color = if (selected) {
+        Row(
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            val tint = if (selected) {
                 if (LocalIsDarkTheme.current) {
                     MaterialTheme.colorScheme.onPrimary
                 } else {
@@ -440,30 +448,20 @@ private fun SubscriptionChip(
                 }
             } else {
                 AppSemanticColors.muted
-            },
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun AddSubscriptionChip(onClick: () -> Unit) {
-    Surface(
-        modifier = Modifier
-            .size(width = 34.dp, height = 33.dp)
-            .clip(RoundedCornerShape(13.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(13.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.76f),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            AppSemanticColors.line.copy(alpha = 0.9f),
-        ),
-        tonalElevation = 0.dp,
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text("+", style = MaterialTheme.typography.titleMedium, color = AppSemanticColors.muted)
+            }
+            Icon(
+                painterResource(iconRes),
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(15.dp),
+            )
+            Text(
+                text,
+                style = MaterialTheme.typography.labelLarge,
+                color = tint,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -577,45 +575,58 @@ internal fun NodeCard(
     }
 }
 
+private enum class ImportMode {
+    SUBSCRIPTION,
+    LOCAL_NODES,
+}
+
 @Composable
 private fun ImportNodesDialog(
     onDismiss: () -> Unit,
     onImport: (List<ProxyProfile>, SubscriptionDraft?) -> Unit,
 ) {
-    val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    var mode by remember { mutableStateOf(ImportMode.SUBSCRIPTION) }
     var content by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val source = content.trim()
+    val isSubscription = mode == ImportMode.SUBSCRIPTION
+    val sourceValid = if (isSubscription) {
+        source.startsWith("https://", ignoreCase = true) &&
+            !ShareLinkParser.isHttpsProxyLink(source)
+    } else {
+        content.isNotBlank()
+    }
 
     UnifiedDialog(
-        title = "导入节点",
+        title = "导入订阅或节点",
         onDismissRequest = onDismiss,
-        confirmText = if (loading) "导入中" else "开始导入",
-        confirmEnabled = content.isNotBlank() && !loading,
+        confirmText = when {
+            loading -> "正在导入"
+            isSubscription -> "导入订阅"
+            else -> "导入到本地节点"
+        },
+        confirmEnabled = sourceValid && !loading,
         onConfirm = {
             scope.launch {
                 loading = true
                 error = null
                 runCatching {
-                    val source = content.trim()
-                    val isSubscriptionUrl =
-                        source.startsWith("https://", ignoreCase = true) &&
-                            !ShareLinkParser.isHttpsProxyLink(source)
-                    val subscription = if (isSubscriptionUrl) {
-                        SubscriptionDraft(SubscriptionImporter.nameFromUrl(source), source)
+                    if (isSubscription) {
+                        val subscription = SubscriptionDraft(
+                            SubscriptionImporter.nameFromUrl(source),
+                            source,
+                        )
+                        val nodes = SubscriptionImporter.fetch(subscription.url)
+                        onImport(nodes, subscription)
                     } else {
-                        null
-                    }
-                    val nodes = if (subscription != null) {
-                        SubscriptionImporter.fetch(subscription.url)
-                    } else {
-                        withContext(Dispatchers.Default) {
+                        val nodes = withContext(Dispatchers.Default) {
                             ShareLinkParser.parseMany(content)
                         }
+                        onImport(nodes, null)
                     }
-                    onImport(nodes, subscription)
                 }.onFailure {
                     error = it.message ?: "导入失败"
                 }
@@ -623,25 +634,92 @@ private fun ImportNodesDialog(
             }
         },
     ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(17.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            tonalElevation = 0.dp,
+        ) {
+            Row(
+                modifier = Modifier.padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                listOf(
+                    ImportMode.SUBSCRIPTION to "导入订阅",
+                    ImportMode.LOCAL_NODES to "导入节点",
+                ).forEach { (value, label) ->
+                    val active = mode == value
+                    val dark = LocalIsDarkTheme.current
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(36.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(
+                                if (active) {
+                                    if (dark) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color(0xFF416B58)
+                                } else {
+                                    androidx.compose.ui.graphics.Color.Transparent
+                                },
+                            )
+                            .clickable {
+                                mode = value
+                                content = ""
+                                error = null
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (active) {
+                                if (dark) MaterialTheme.colorScheme.onPrimary else androidx.compose.ui.graphics.Color.White
+                            } else {
+                                AppSemanticColors.muted
+                            },
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(11.dp))
         Text(
-            "粘贴单个节点、Base64 订阅，或直接输入 HTTPS 订阅地址。",
+            if (isSubscription) {
+                "输入 HTTPS 订阅地址，导入后会创建独立的订阅分组。"
+            } else {
+                "粘贴节点分享链接或 Base64 节点列表，导入后统一归入“本地节点”分组。"
+            },
             style = MaterialTheme.typography.bodyMedium,
             color = AppSemanticColors.muted,
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(11.dp))
         OutlinedTextField(
             value = content,
             onValueChange = {
                 content = it
                 error = null
             },
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 150.dp),
-            placeholder = { Text("vless://… 或 https://…/subscription") },
-            minLines = 5,
-            maxLines = 8,
-            shape = RoundedCornerShape(18.dp),
+            modifier = if (isSubscription) {
+                Modifier.fillMaxWidth()
+            } else {
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 150.dp)
+            },
+            placeholder = {
+                Text(
+                    if (isSubscription) {
+                        "https://…/subscription"
+                    } else {
+                        "vless://…、trojan://… 或粘贴多行节点"
+                    },
+                )
+            },
+            singleLine = isSubscription,
+            minLines = if (isSubscription) 1 else 5,
+            maxLines = if (isSubscription) 1 else 8,
+            shape = RoundedCornerShape(17.dp),
         )
         error?.let {
             Text(
@@ -652,7 +730,7 @@ private fun ImportNodesDialog(
             )
         }
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(
@@ -666,7 +744,7 @@ private fun ImportNodesDialog(
                     contentDescription = null,
                     modifier = Modifier.size(17.dp),
                 )
-                Text(" 粘贴")
+                Text(" 从剪贴板粘贴")
             }
             Spacer(Modifier.weight(1f))
             if (loading) {

@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -54,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.annotation.DrawableRes
 import java.util.Locale
 
 @Composable
@@ -383,6 +385,7 @@ fun MiniBadge(
     background: Color,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    @DrawableRes iconRes: Int? = null,
     label: String? = null,
     size: Dp = 30.dp,
     corner: Dp = 10.dp,
@@ -394,7 +397,14 @@ fun MiniBadge(
             .background(background),
         contentAlignment = Alignment.Center,
     ) {
-        if (icon != null) {
+        if (iconRes != null) {
+            Icon(
+                painterResource(iconRes),
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(size * 0.58f),
+            )
+        } else if (icon != null) {
             Icon(
                 icon,
                 contentDescription = null,
@@ -450,6 +460,43 @@ fun SoftIconButton(
 }
 
 @Composable
+fun SoftIconButton(
+    onClick: () -> Unit,
+    @DrawableRes iconRes: Int,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    primary: Boolean = false,
+) {
+    Surface(
+        modifier = modifier
+            .size(34.dp)
+            .clip(RoundedCornerShape(13.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(13.dp),
+        color = if (primary) {
+            if (LocalIsDarkTheme.current) MaterialTheme.colorScheme.primary else Color(0xFF416B58)
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        border = if (primary) null else BorderStroke(1.dp, AppSemanticColors.line.copy(alpha = 0.8f)),
+        shadowElevation = 0.dp,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                painterResource(iconRes),
+                contentDescription = contentDescription,
+                tint = if (primary) {
+                    if (LocalIsDarkTheme.current) MaterialTheme.colorScheme.onPrimary else Color.White
+                } else {
+                    AppSemanticColors.muted
+                },
+                modifier = Modifier.size(19.dp),
+            )
+        }
+    }
+}
+
+@Composable
 fun GroupedCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
@@ -472,7 +519,8 @@ fun GroupedCard(
 
 @Composable
 fun CompactSettingRow(
-    icon: ImageVector,
+    icon: ImageVector? = null,
+    @DrawableRes iconRes: Int? = null,
     iconTint: Color,
     title: String,
     value: String? = null,
@@ -491,6 +539,7 @@ fun CompactSettingRow(
             tint = iconTint,
             background = iconTint.copy(alpha = 0.13f),
             icon = icon,
+            iconRes = iconRes,
             size = 29.dp,
             corner = 10.dp,
         )

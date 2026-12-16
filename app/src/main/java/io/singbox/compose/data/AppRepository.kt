@@ -264,7 +264,10 @@ class AppRepository(private val context: Context) {
         )
         val migrated = stored.map { rule ->
             pinnedSources[rule.id]?.let { sourceUrl ->
-                if (rule.sourceUrl == sourceUrl) rule else rule.copy(sourceUrl = sourceUrl)
+                val legacyMutableSource =
+                    "MetaCubeX/meta-rules-dat" in rule.sourceUrl &&
+                        ("/sing/" in rule.sourceUrl || "/raw/refs/heads/sing/" in rule.sourceUrl)
+                if (legacyMutableSource) rule.copy(sourceUrl = sourceUrl) else rule
             } ?: rule
         }
         if (migrated != stored) {

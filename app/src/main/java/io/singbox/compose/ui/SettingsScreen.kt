@@ -76,6 +76,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
@@ -84,6 +85,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import io.nekohasekai.libbox.Libbox
 import io.singbox.compose.BuildConfig
+import io.singbox.compose.R
 import io.singbox.compose.core.WifiSsidReader
 import io.singbox.compose.data.AppNetworking
 import io.singbox.compose.data.AppProxyMode
@@ -196,28 +198,13 @@ fun SettingsScreen(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            androidx.compose.ui.graphics.Brush.linearGradient(
-                                if (LocalIsDarkTheme.current) {
-                                    listOf(
-                                        androidx.compose.ui.graphics.Color(0xFF4C7793),
-                                        androidx.compose.ui.graphics.Color(0xFF29465B),
-                                    )
-                                } else {
-                                    listOf(
-                                        AppSemanticColors.sage,
-                                        androidx.compose.ui.graphics.Color(0xFF416B58),
-                                    )
-                                },
-                            ),
-                        ),
+                        .background(AppSemanticColors.sageSoft),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        "S",
-                        color = androidx.compose.ui.graphics.Color.White,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
+                    Image(
+                        painterResource(R.drawable.ic_app_proxy),
+                        contentDescription = null,
+                        modifier = Modifier.size(31.dp),
                     )
                 }
                 Column(
@@ -267,7 +254,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(6.dp))
         GroupedCard {
             CompactSettingRow(
-                icon = Icons.Rounded.GridView,
+                iconRes = R.drawable.ic_app_proxy,
                 iconTint = AppSemanticColors.sage,
                 title = "运行模式",
                 value = if (snapshot.settings.runtimeMode == RuntimeMode.VPN) "VPN" else "仅代理",
@@ -275,7 +262,7 @@ fun SettingsScreen(
             )
             CompactDivider()
             CompactSettingRow(
-                icon = Icons.Rounded.Public,
+                iconRes = R.drawable.ic_direct,
                 iconTint = AppSemanticColors.blue,
                 title = "代理端口",
                 value = snapshot.settings.proxyPort.toString(),
@@ -283,7 +270,7 @@ fun SettingsScreen(
             )
             CompactDivider()
             CompactSettingRow(
-                icon = Icons.Rounded.Memory,
+                iconRes = R.drawable.ic_nav_nodes,
                 iconTint = AppSemanticColors.sand,
                 title = "TUN 模式",
                 value = when (snapshot.settings.tunImplementation) {
@@ -295,7 +282,7 @@ fun SettingsScreen(
             )
             CompactDivider()
             CompactSettingRow(
-                icon = Icons.Rounded.Language,
+                iconRes = R.drawable.ic_globe,
                 iconTint = AppSemanticColors.sage,
                 title = "IPv6",
                 value = if (snapshot.settings.ipv6Enabled) "开启" else "关闭",
@@ -308,7 +295,7 @@ fun SettingsScreen(
             )
             CompactDivider()
             CompactSettingRow(
-                icon = Icons.Rounded.Wifi,
+                iconRes = R.drawable.ic_network,
                 iconTint = AppSemanticColors.blue,
                 title = "允许局域网访问",
                 trailing = {
@@ -326,7 +313,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(6.dp))
         GroupedCard {
             CompactSettingRow(
-                icon = Icons.Rounded.Apps,
+                iconRes = R.drawable.ic_nav_settings,
                 iconTint = AppSemanticColors.blue,
                 title = "应用代理",
                 value = appProxySummary(snapshot),
@@ -344,7 +331,7 @@ fun SettingsScreen(
             )
             CompactDivider()
             CompactSettingRow(
-                icon = Icons.Rounded.Wifi,
+                iconRes = R.drawable.ic_block,
                 iconTint = AppSemanticColors.rose,
                 title = "Wi-Fi 自动断开",
                 value = if (snapshot.settings.blockedWifiSsids.isEmpty()) {
@@ -356,7 +343,7 @@ fun SettingsScreen(
             )
             CompactDivider()
             CompactSettingRow(
-                icon = Icons.Rounded.Public,
+                iconRes = R.drawable.ic_ip,
                 iconTint = AppSemanticColors.sand,
                 title = "DNS",
                 value = dnsCompactSummary(snapshot),
@@ -364,7 +351,7 @@ fun SettingsScreen(
             )
             CompactDivider()
             CompactSettingRow(
-                icon = Icons.Rounded.DeleteOutline,
+                iconRes = R.drawable.ic_cache,
                 iconTint = AppSemanticColors.rose,
                 title = "清理缓存",
                 value = "DNS · FakeIP",

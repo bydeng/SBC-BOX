@@ -1,5 +1,6 @@
 package io.singbox.compose.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -52,14 +53,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.singbox.compose.core.ServiceController
+import io.singbox.compose.R
 import io.singbox.compose.core.VpnConnectionState
 import io.singbox.compose.core.VpnStatus
 import io.singbox.compose.data.AppProxyMode
@@ -75,12 +79,12 @@ import kotlinx.coroutines.launch
 
 private enum class AppTab(
     val label: String,
-    val icon: ImageVector,
+    @DrawableRes val iconRes: Int,
 ) {
-    HOME("首页", Icons.Rounded.Home),
-    NODES("节点", Icons.Rounded.Hub),
-    ROUTING("分流", Icons.Rounded.AccountTree),
-    SETTINGS("设置", Icons.Rounded.Tune),
+    HOME("首页", R.drawable.ic_nav_home),
+    NODES("节点", R.drawable.ic_nav_nodes),
+    ROUTING("分流", R.drawable.ic_nav_routing),
+    SETTINGS("设置", R.drawable.ic_nav_settings),
 }
 
 @Composable
@@ -382,10 +386,12 @@ private fun BottomBar(
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Icon(
-                            tab.icon,
+                            painterResource(tab.iconRes),
                             contentDescription = tab.label,
                             tint = labelColor,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier
+                                .size(21.dp)
+                                .alpha(if (active) 1f else 0.68f),
                         )
                         Spacer(Modifier.size(3.dp))
                         Text(

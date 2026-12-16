@@ -22,3 +22,10 @@ They are used for the default routing profile:
 - advertisement and tracker blocking
 - China domain direct routing
 - China IP direct routing
+
+## UI icons
+
+Application navigation, category, action and country/region flag artwork is
+sourced from [`lige47/lige_icon`](https://github.com/lige47/lige_icon), using
+the `05icon` and `01Country` collections. Copyright belongs to the original
+author.

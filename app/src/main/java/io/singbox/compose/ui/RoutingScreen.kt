@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -23,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountTree
+import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Check
@@ -35,6 +37,8 @@ import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -57,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.singbox.compose.R
 import io.singbox.compose.data.CustomRouteRule
 import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.RouteTargetResolver
@@ -65,6 +70,10 @@ import io.singbox.compose.data.RoutingMode
 import io.singbox.compose.data.UiSnapshot
 import java.net.URI
 import kotlinx.coroutines.launch
+
+private data class RuleEditorRequest(
+    val existing: CustomRouteRule?,
+)
 
 @Composable
 fun RoutingScreen(
@@ -83,14 +92,36 @@ fun RoutingScreen(
     modifier: Modifier = Modifier,
 ) {
     val routing = snapshot.routing
-    var showAddRule by remember { mutableStateOf(false) }
-    var editingRule by remember { mutableStateOf<CustomRouteRule?>(null) }
+    var editorRequest by remember { mutableStateOf<RuleEditorRequest?>(null) }
     var updatingRules by remember { mutableStateOf(false) }
     var updateMessage by remember { mutableStateOf("") }
     var updateSucceeded by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val semantic = AppSemanticColors
+
+    editorRequest?.let { request ->
+        CustomRuleEditorPage(
+            snapshot = snapshot,
+            existing = request.existing,
+            onBack = { editorRequest = null },
+            onSaved = { rule ->
+                if (request.existing == null) {
+                    onAddCustomRule(rule)
+                } else {
+                    onUpdateCustomRules(listOf(rule))
+                }
+                editorRequest = null
+            },
+            onDelete = request.existing?.let { rule ->
+                {
+                    onDeleteCustomRule(rule.id)
+                    editorRequest = null
+                }
+            },
+        )
+        return
+    }
 
     fun updateAllRules() {
         if (updatingRules) return
@@ -137,7 +168,7 @@ fun RoutingScreen(
             actions = {
                 SoftIconButton(
                     onClick = ::updateAllRules,
-                    icon = Icons.Rounded.Refresh,
+                    iconRes = R.drawable.ic_cache,
                     contentDescription = "更新规则",
                 )
             },
@@ -152,7 +183,7 @@ fun RoutingScreen(
         Spacer(Modifier.height(6.dp))
         GroupedCard {
             CompactSettingRow(
-                icon = Icons.Rounded.Wifi,
+                iconRes = R.drawable.ic_direct,
                 iconTint = semantic.sage,
                 title = "局域网与本地域名直连",
                 trailing = {
@@ -164,7 +195,7 @@ fun RoutingScreen(
             )
             CompactDivider()
             CompactSettingRow(
-                icon = Icons.Rounded.Block,
+                iconRes = R.drawable.ic_block,
                 iconTint = semantic.rose,
                 title = "阻止 QUIC",
                 trailing = {
@@ -177,7 +208,7 @@ fun RoutingScreen(
             )
             CompactDivider()
             CompactSettingRow(
-                icon = Icons.Rounded.Public,
+                iconRes = R.drawable.ic_ads,
                 iconTint = semantic.rose,
                 title = "广告与跟踪",
                 trailing = {
@@ -190,7 +221,7 @@ fun RoutingScreen(
             )
             CompactDivider()
             CompactSettingRow(
-                icon = Icons.Rounded.Storefront,
+                iconRes = R.drawable.ic_play,
                 iconTint = semantic.blue,
                 title = "Google Play 代理",
                 trailing = {
@@ -203,7 +234,7 @@ fun RoutingScreen(
             )
             CompactDivider()
             CompactSettingRow(
-                icon = Icons.Rounded.Language,
+                iconRes = R.drawable.ic_globe,
                 iconTint = semantic.sand,
                 title = "中国域名直连",
                 trailing = {
@@ -216,7 +247,7 @@ fun RoutingScreen(
             )
             CompactDivider()
             CompactSettingRow(
-                icon = Icons.Rounded.AccountTree,
+                iconRes = R.drawable.ic_ip,
                 iconTint = semantic.sand,
                 title = "中国 IP 直连",
                 trailing = {
@@ -234,7 +265,7 @@ fun RoutingScreen(
             modifier = Modifier.padding(horizontal = 4.dp),
             trailing = {
                 TextButton(
-                    onClick = { showAddRule = true },
+                    onClick = { editorRequest = RuleEditorRequest(null) },
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                 ) {
                     Text("＋ 新建")
@@ -279,7 +310,7 @@ fun RoutingScreen(
                             snapshot.selectedProfile,
                         ),
                         enabled = routing.mode == RoutingMode.RULES,
-                        onClick = { editingRule = rule },
+                        onClick = { editorRequest = RuleEditorRequest(rule) },
                         onToggle = { onToggleCustomRule(rule.id, it) },
                     )
                 }
@@ -287,32 +318,6 @@ fun RoutingScreen(
         }
     }
 
-    if (showAddRule) {
-        AddCustomRuleDialog(
-            snapshot = snapshot,
-            onDismiss = { showAddRule = false },
-            onAdded = {
-                onAddCustomRule(it)
-                showAddRule = false
-            },
-        )
-    }
-
-    editingRule?.let { rule ->
-        EditCustomRuleTargetDialog(
-            snapshot = snapshot,
-            rule = rule,
-            onDismiss = { editingRule = null },
-            onDelete = {
-                onDeleteCustomRule(rule.id)
-                editingRule = null
-            },
-            onSave = { updated ->
-                onUpdateCustomRules(listOf(updated))
-                editingRule = null
-            },
-        )
-    }
 }
 
 @Composable
@@ -347,28 +352,28 @@ private fun CustomRuleCard(
             "youtube" in lower -> MiniBadge(
                 tint = tint,
                 background = background,
-                icon = Icons.Rounded.PlayArrow,
+                iconRes = R.drawable.ic_play,
                 size = 31.dp,
                 corner = 11.dp,
             )
             "telegram" in lower -> MiniBadge(
                 tint = semantic.blue,
                 background = semantic.blueSoft,
-                icon = Icons.Rounded.Send,
+                iconRes = R.drawable.ic_mail,
                 size = 31.dp,
                 corner = 11.dp,
             )
             "ai" in lower -> MiniBadge(
                 tint = semantic.blue,
                 background = semantic.blueSoft,
-                label = "AI",
+                iconRes = R.drawable.ic_rocket,
                 size = 31.dp,
                 corner = 11.dp,
             )
             else -> MiniBadge(
                 tint = tint,
                 background = background,
-                icon = Icons.Rounded.Public,
+                iconRes = R.drawable.ic_globe,
                 size = 31.dp,
                 corner = 11.dp,
             )
@@ -400,107 +405,138 @@ private fun CustomRuleCard(
 }
 
 @Composable
-private fun EditCustomRuleTargetDialog(
+private fun CustomRuleEditorPage(
     snapshot: UiSnapshot,
-    rule: CustomRouteRule,
-    onDismiss: () -> Unit,
-    onDelete: () -> Unit,
-    onSave: (CustomRouteRule) -> Unit,
-) {
-    var selectedNodeId by remember(rule.id, rule.targetProfileId) {
-        mutableStateOf(rule.targetProfileId)
-    }
-    UnifiedDialog(
-        title = "编辑自定义规则",
-        onDismissRequest = onDismiss,
-        confirmText = "保存",
-        onConfirm = {
-            onSave(rule.copy(targetProfileId = selectedNodeId))
-        },
-    ) {
-        Text(rule.name, style = MaterialTheme.typography.titleMedium)
-        Text(
-            sourceHost(rule.sourceUrl),
-            modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = AppSemanticColors.subtle,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        TargetNodePicker(
-            snapshot = snapshot,
-            selectedNodeId = selectedNodeId,
-            onSelect = { selectedNodeId = it },
-        )
-        TextButton(
-            onClick = onDelete,
-            modifier = Modifier.padding(top = 6.dp),
-            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-        ) {
-            Text("删除规则", color = AppSemanticColors.rose)
-        }
-    }
-}
-
-@Composable
-private fun AddCustomRuleDialog(
-    snapshot: UiSnapshot,
-    onDismiss: () -> Unit,
-    onAdded: (CustomRouteRule) -> Unit,
+    existing: CustomRouteRule?,
+    onBack: () -> Unit,
+    onSaved: (CustomRouteRule) -> Unit,
+    onDelete: (() -> Unit)?,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var name by remember { mutableStateOf("") }
-    var url by remember { mutableStateOf("") }
-    var selectedNodeId by remember { mutableStateOf<String?>(null) }
+    var name by remember(existing?.id) {
+        mutableStateOf(existing?.name.orEmpty())
+    }
+    var sourceUrl by remember(existing?.id) {
+        mutableStateOf(existing?.sourceUrl.orEmpty())
+    }
+    var selectedNodeId by remember(existing?.id) {
+        mutableStateOf(existing?.targetProfileId)
+    }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val dark = LocalIsDarkTheme.current
+    val normalizedName = name.trim()
+    val normalizedUrl = sourceUrl.trim()
+    val sourceChanged = existing != null && normalizedUrl != existing.sourceUrl.trim()
+    val valid = normalizedName.isNotBlank() &&
+        normalizedUrl.startsWith("https://", ignoreCase = true) &&
+        !loading
 
-    UnifiedDialog(
-        title = "添加自定义规则",
-        onDismissRequest = onDismiss,
-        confirmText = if (loading) "下载中" else "下载并添加",
-        confirmEnabled = url.trim().startsWith("https://") && !loading,
-        onConfirm = {
-            scope.launch {
-                loading = true
-                error = null
-                runCatching {
+    fun save() {
+        if (!valid) return
+        scope.launch {
+            loading = true
+            error = null
+            runCatching {
+                if (existing == null) {
                     RuleDownloader.download(
                         context = context,
-                        name = name,
-                        sourceUrl = url,
+                        name = normalizedName,
+                        sourceUrl = normalizedUrl,
                         targetProfileId = selectedNodeId,
                     )
-                }.onSuccess(onAdded)
-                    .onFailure { error = it.message ?: "规则下载失败" }
-                loading = false
+                } else {
+                    val updated = existing.copy(
+                        name = normalizedName,
+                        sourceUrl = normalizedUrl,
+                        targetProfileId = selectedNodeId,
+                    )
+                    if (sourceChanged) {
+                        RuleDownloader.update(context, updated)
+                    } else {
+                        updated
+                    }
+                }
+            }.onSuccess(onSaved).onFailure {
+                error = it.message ?: "规则保存失败"
             }
-        },
+            loading = false
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp)
+            .padding(bottom = 28.dp),
     ) {
+        Spacer(Modifier.height(9.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().height(42.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SoftIconButton(
+                onClick = { if (!loading) onBack() },
+                icon = Icons.Rounded.ArrowBack,
+                contentDescription = "返回分流",
+            )
+            Text(
+                if (existing == null) "新建规则" else "编辑规则",
+                modifier = Modifier.padding(start = 10.dp),
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontSize = 24.sp,
+                    lineHeight = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.3).sp,
+                ),
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        SectionLabel("规则信息", modifier = Modifier.padding(horizontal = 4.dp))
+        Spacer(Modifier.height(6.dp))
         OutlinedTextField(
             value = name,
-            onValueChange = { name = it },
+            onValueChange = {
+                name = it
+                error = null
+            },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("规则名称，例如 Netflix-US") },
+            label = { Text("规则名称") },
+            placeholder = { Text("例如 Netflix-US") },
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
         )
         Spacer(Modifier.height(9.dp))
         OutlinedTextField(
-            value = url,
-            onValueChange = { url = it },
+            value = sourceUrl,
+            onValueChange = {
+                sourceUrl = it
+                error = null
+            },
             modifier = Modifier.fillMaxWidth(),
+            label = { Text("规则地址") },
             placeholder = { Text("https://…/rule.srs") },
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
         )
-        Spacer(Modifier.height(11.dp))
-        Text(
-            "目标节点",
-            style = MaterialTheme.typography.labelLarge,
-            color = AppSemanticColors.muted,
-        )
+        if (existing == null || sourceChanged) {
+            Text(
+                if (existing == null) {
+                    "保存时会下载并校验规则文件。"
+                } else {
+                    "规则地址已修改，保存时会重新下载并替换旧规则文件。"
+                },
+                modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                color = AppSemanticColors.muted,
+                letterSpacing = 0.sp,
+            )
+        }
+        Spacer(Modifier.height(13.dp))
+        SectionLabel("目标节点", modifier = Modifier.padding(horizontal = 4.dp))
         Spacer(Modifier.height(6.dp))
         TargetNodePicker(
             snapshot = snapshot,
@@ -510,22 +546,47 @@ private fun AddCustomRuleDialog(
         error?.let {
             Text(
                 it,
-                modifier = Modifier.padding(top = 9.dp),
+                modifier = Modifier.padding(start = 4.dp, top = 9.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = AppSemanticColors.rose,
             )
         }
-        if (loading) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                Text(
-                    " 正在下载并校验规则",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = AppSemanticColors.muted,
+        Spacer(Modifier.height(15.dp))
+        Button(
+            onClick = ::save,
+            enabled = valid,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (dark) MaterialTheme.colorScheme.primary else Color(0xFF416B58),
+                contentColor = if (dark) MaterialTheme.colorScheme.onPrimary else Color.White,
+            ),
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(19.dp),
+                    strokeWidth = 2.dp,
+                    color = if (dark) MaterialTheme.colorScheme.onPrimary else Color.White,
                 )
+                Text(" 正在保存")
+            } else {
+                Text(
+                    when {
+                        existing == null -> "下载并添加"
+                        sourceChanged -> "保存并更新规则"
+                        else -> "保存修改"
+                    },
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+        if (existing != null && onDelete != null) {
+            TextButton(
+                onClick = { if (!loading) onDelete() },
+                enabled = !loading,
+                modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
+            ) {
+                Text("删除这条规则", color = AppSemanticColors.rose)
             }
         }
     }
@@ -570,7 +631,7 @@ private fun TargetNodePicker(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 278.dp),
+                .height(278.dp),
             shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surfaceVariant,
             tonalElevation = 0.dp,
@@ -633,7 +694,7 @@ private fun TargetAutoRow(
         MiniBadge(
             tint = semantic.sage,
             background = semantic.sageSoft,
-            icon = Icons.Rounded.AutoAwesome,
+            iconRes = R.drawable.ic_globe,
             size = 36.dp,
             corner = 12.dp,
         )

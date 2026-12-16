@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -58,6 +59,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.singbox.compose.core.LatencyTestBus
 import io.singbox.compose.core.LatencyTestState
@@ -72,6 +75,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val UNGROUPED_ID = "__ungrouped__"
+private const val ALL_NODES_ID = "__all_nodes__"
 
 private data class SubscriptionSection(
     val id: String,
@@ -92,10 +96,9 @@ fun NodesScreen(
     onRequestLatencyTest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var search by remember { mutableStateOf("") }
     var showImport by remember { mutableStateOf(false) }
+    var showSearch by remember { mutableStateOf(false) }
     var detailProfile by remember { mutableStateOf<ProxyProfile?>(null) }
-    val focusRequester = remember { FocusRequester() }
     val latencyState by LatencyTestBus.state.collectAsStateWithLifecycle()
     LaunchedEffect(latencyState.results) {
         if (latencyState.results.isNotEmpty()) {
@@ -106,6 +109,14 @@ fun NodesScreen(
 
     val sections = remember(snapshot.subscriptions, snapshot.profiles) {
         buildList {
+            add(
+                SubscriptionSection(
+                    id = ALL_NODES_ID,
+                    name = "全部节点",
+                    updatedAt = null,
+                    profiles = snapshot.profiles,
+                ),
+            )
             snapshot.subscriptions
                 .sortedByDescending { it.updatedAt }
                 .forEach { subscription ->
@@ -133,11 +144,7 @@ fun NodesScreen(
             }
         }
     }
-    val initialGroup = snapshot.selectedProfile?.subscriptionId
-        ?.takeIf { id -> sections.any { it.id == id } }
-        ?: sections.firstOrNull()?.id
-        ?: UNGROUPED_ID
-    var selectedGroupId by remember { mutableStateOf(initialGroup) }
+    var selectedGroupId by remember { mutableStateOf(ALL_NODES_ID) }
     LaunchedEffect(sections.map { it.id }) {
         if (sections.isNotEmpty() && sections.none { it.id == selectedGroupId }) {
             selectedGroupId = sections.first().id
@@ -146,18 +153,6 @@ fun NodesScreen(
     val activeSection = sections.firstOrNull { it.id == selectedGroupId }
         ?: sections.firstOrNull()
     val activeProfiles = activeSection?.profiles.orEmpty()
-    val filtered = remember(activeProfiles, search) {
-        val query = search.trim()
-        if (query.isBlank()) {
-            activeProfiles
-        } else {
-            activeProfiles.filter { profile ->
-                profile.name.contains(query, ignoreCase = true) ||
-                    profile.host.contains(query, ignoreCase = true) ||
-                    profile.type.label.contains(query, ignoreCase = true)
-            }
-        }
-    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -171,7 +166,7 @@ fun NodesScreen(
                     subtitle = "${snapshot.profiles.size} 个节点",
                     actions = {
                         SoftIconButton(
-                            onClick = { focusRequester.requestFocus() },
+                            onClick = { showSearch = true },
                             iconRes = R.drawable.ic_search,
                             contentDescription = "搜索节点",
                         )
@@ -194,12 +189,6 @@ fun NodesScreen(
                     },
                 )
                 Spacer(Modifier.height(10.dp))
-                NodeSearchField(
-                    value = search,
-                    onValueChange = { search = it },
-                    focusRequester = focusRequester,
-                )
-                Spacer(Modifier.height(10.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -208,7 +197,10 @@ fun NodesScreen(
                 ) {
                     sections.forEach { section ->
                         SubscriptionChip(
-                            iconRes = if (section.id == UNGROUPED_ID) {
+                            iconRes = if (
+                                section.id == ALL_NODES_ID ||
+                                section.id == UNGROUPED_ID
+                            ) {
                                 R.drawable.ic_nav_nodes
                             } else {
                                 R.drawable.ic_airport
@@ -217,7 +209,6 @@ fun NodesScreen(
                             selected = section.id == (activeSection?.id),
                             onClick = {
                                 selectedGroupId = section.id
-                                search = ""
                             },
                         )
                     }
@@ -230,17 +221,17 @@ fun NodesScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        if (search.isBlank()) {
-                            "${activeProfiles.size} 个节点"
-                        } else {
-                            "找到 ${filtered.size} 个节点"
-                        },
+                        "${activeProfiles.size} 个节点",
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.labelLarge,
                         color = AppSemanticColors.muted,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    if (activeSection != null && activeSection.id != UNGROUPED_ID) {
+                    if (
+                        activeSection != null &&
+                        activeSection.id != UNGROUPED_ID &&
+                        activeSection.id != ALL_NODES_ID
+                    ) {
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
@@ -265,8 +256,7 @@ fun NodesScreen(
                 }
                 if (
                     latencyState.running ||
-                    latencyState.error.isNotBlank() ||
-                    latencyState.expectedProfileIds.isNotEmpty()
+                    latencyState.error.isNotBlank()
                 ) {
                     Spacer(Modifier.height(8.dp))
                     LatencyTestProgressCard(latencyState)
@@ -275,13 +265,13 @@ fun NodesScreen(
             }
         }
 
-        if (filtered.isEmpty()) {
+        if (activeProfiles.isEmpty()) {
             item(key = "empty") {
                 Text(
                     when {
-                        sections.isEmpty() -> "还没有订阅或节点，点击右上角开始导入。"
-                        search.isNotBlank() -> "当前订阅中没有匹配的节点。"
-                        else -> "当前订阅还没有节点。"
+                        snapshot.profiles.isEmpty() -> "还没有订阅或节点，点击右上角开始导入。"
+                        activeSection?.id == ALL_NODES_ID -> "还没有可用节点。"
+                        else -> "当前分组还没有节点。"
                     },
                     modifier = Modifier.padding(horizontal = 22.dp, vertical = 22.dp),
                     style = MaterialTheme.typography.bodyMedium,
@@ -290,38 +280,20 @@ fun NodesScreen(
             }
         } else {
             itemsIndexed(
-                items = filtered,
+                items = activeProfiles,
                 key = { _, profile -> profile.id },
-            ) { index, profile ->
-                val first = index == 0
-                val last = index == filtered.lastIndex
-                val shape = RoundedCornerShape(
-                    topStart = if (first) 22.dp else 0.dp,
-                    topEnd = if (first) 22.dp else 0.dp,
-                    bottomStart = if (last) 22.dp else 0.dp,
-                    bottomEnd = if (last) 22.dp else 0.dp,
-                )
-                Surface(
+            ) { _, profile ->
+                NodeCard(
+                    profile = profile,
+                    selected = profile.id == snapshot.selectedProfileId,
+                    onClick = { onSelect(profile.id) },
+                    onFavorite = { onFavorite(profile.id, !profile.favorite) },
+                    onMore = { detailProfile = profile },
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp),
-                    shape = shape,
-                    color = MaterialTheme.colorScheme.surface,
-                    shadowElevation = if (first || last) 2.dp else 0.dp,
-                    tonalElevation = 0.dp,
-                ) {
-                    Column {
-                        if (!first) CompactDivider()
-                        NodeCard(
-                            profile = profile,
-                            selected = profile.id == snapshot.selectedProfileId,
-                            onClick = { onSelect(profile.id) },
-                            onFavorite = { onFavorite(profile.id, !profile.favorite) },
-                            onMore = { detailProfile = profile },
-                            latencyError = latencyState.errors[profile.id],
-                        )
-                    }
-                }
+                        .padding(horizontal = 18.dp)
+                        .padding(bottom = 4.dp),
+                    latencyError = latencyState.errors[profile.id],
+                )
             }
         }
     }
@@ -362,6 +334,318 @@ fun NodesScreen(
                 Text("删除这个节点", color = AppSemanticColors.rose)
             }
         }
+    }
+
+    if (showSearch) {
+        NodeSearchDialog(
+            profiles = snapshot.profiles,
+            selectedProfileId = snapshot.selectedProfileId,
+            onSelect = { profileId ->
+                onSelect(profileId)
+                showSearch = false
+            },
+            onDismiss = { showSearch = false },
+        )
+    }
+}
+
+@Composable
+private fun NodeSearchDialog(
+    profiles: List<ProxyProfile>,
+    selectedProfileId: String?,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    val focusRequester = remember { FocusRequester() }
+    val results = remember(profiles, query) {
+        filterNodeSearchResults(profiles, query)
+    }
+
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(120)
+        runCatching { focusRequester.requestFocus() }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                AppSemanticColors.line.copy(alpha = 0.78f),
+            ),
+            shadowElevation = 18.dp,
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "搜索节点",
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 17.sp,
+                            lineHeight = 22.sp,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_close),
+                            contentDescription = "关闭搜索",
+                            tint = AppSemanticColors.muted,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                NodeSearchField(
+                    value = query,
+                    onValueChange = { query = it },
+                    focusRequester = focusRequester,
+                )
+                Text(
+                    "支持中文、英文、地区缩写和拼音，输入时实时匹配节点名与地区。",
+                    modifier = Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 9.5.sp,
+                        lineHeight = 14.sp,
+                        letterSpacing = 0.sp,
+                    ),
+                    color = AppSemanticColors.muted,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (query.isBlank()) {
+                            "输入关键词搜索全部节点"
+                        } else {
+                            "找到 ${results.size} 个节点"
+                        },
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontSize = 10.5.sp,
+                            lineHeight = 14.sp,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "全部节点 · 实时更新",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 9.sp,
+                            lineHeight = 12.sp,
+                            letterSpacing = 0.sp,
+                        ),
+                        color = AppSemanticColors.muted,
+                    )
+                }
+                Spacer(Modifier.height(7.dp))
+                when {
+                    query.isBlank() -> {
+                        Text(
+                            "例如：香港、Hong Kong、HK、HKG、xianggang，其他地区同样支持。",
+                            modifier = Modifier.padding(vertical = 6.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = AppSemanticColors.muted,
+                        )
+                    }
+                    results.isEmpty() -> {
+                        Text(
+                            "没有匹配的节点，试试地区缩写或英文名称。",
+                            modifier = Modifier.padding(vertical = 10.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = AppSemanticColors.muted,
+                        )
+                    }
+                    else -> {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 400.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            items(
+                                items = results,
+                                key = { it.id },
+                            ) { profile ->
+                                NodeSearchResultRow(
+                                    profile = profile,
+                                    selected = profile.id == selectedProfileId,
+                                    onClick = { onSelect(profile.id) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NodeSearchResultRow(
+    profile: ProxyProfile,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val semantic = AppSemanticColors
+    val dark = LocalIsDarkTheme.current
+    val shape = RoundedCornerShape(13.dp)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .clickable(onClick = onClick),
+        shape = shape,
+        color = if (selected) {
+            semantic.sageSoft.copy(alpha = if (dark) 0.82f else 0.72f)
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (selected) {
+                semantic.sage
+            } else {
+                semantic.line.copy(alpha = if (dark) 0.62f else 0.5f)
+            },
+        ),
+        tonalElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(42.dp)
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RegionBadge(
+                name = profile.name,
+                size = 29.dp,
+                corner = 9.dp,
+                fontSize = 11.sp,
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 8.dp),
+            ) {
+                Text(
+                    profile.compactDisplayName(),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 12.sp,
+                        lineHeight = 15.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    buildString {
+                        append(profile.type.label)
+                        regionLabel(profile.name)?.let { append(" · $it") }
+                    },
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 8.3.sp,
+                        lineHeight = 10.sp,
+                        letterSpacing = 0.sp,
+                    ),
+                    color = semantic.muted,
+                    maxLines = 1,
+                )
+            }
+            profile.latencyMs?.let { latency ->
+                Text(
+                    "$latency ms",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.3.sp,
+                        lineHeight = 14.sp,
+                        letterSpacing = 0.sp,
+                    ),
+                    color = latencyColor(latency),
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+internal fun filterNodeSearchResults(
+    profiles: List<ProxyProfile>,
+    query: String,
+): List<ProxyProfile> {
+    val raw = query.trim()
+    if (raw.isBlank()) return emptyList()
+    val compactQuery = normalizeNodeSearch(raw)
+    if (compactQuery.isBlank()) return emptyList()
+
+    val region = RegionCatalog.resolve(raw)
+    val regionAliases = region
+        ?.let { info ->
+            (info.aliases + info.code)
+                .map(::normalizeNodeSearch)
+                .filter { it.isNotBlank() }
+                .distinct()
+                .sortedByDescending { it.length }
+        }
+        .orEmpty()
+    val regionOnly = compactQuery in regionAliases
+    val remainder = if (region == null) {
+        compactQuery
+    } else {
+        var value = compactQuery
+        regionAliases.forEach { alias -> value = value.replace(alias, "") }
+        value
+    }
+    val extraNeedles = Regex("[a-z]+|\\d+|[\\u4e00-\\u9fff]+")
+        .findAll(remainder)
+        .map { it.value }
+        .filter { it.isNotBlank() }
+        .toList()
+
+    return profiles.filter { profile ->
+        val searchable = buildString {
+            append(profile.name)
+            append(' ')
+            append(profile.host)
+            append(' ')
+            append(profile.type.label)
+        }
+        val compactText = normalizeNodeSearch(searchable)
+        if (
+            compactText.contains(compactQuery) ||
+            searchable.contains(raw, ignoreCase = true)
+        ) {
+            return@filter true
+        }
+        if (region == null) return@filter false
+        val profileRegion = RegionCatalog.resolve(profile.name)?.code ?: return@filter false
+        if (profileRegion != region.code) return@filter false
+        regionOnly || extraNeedles.all { needle -> compactText.contains(needle) }
+    }
+}
+
+private fun normalizeNodeSearch(value: String): String = buildString {
+    value.lowercase().forEach { char ->
+        if (char.isLetterOrDigit()) append(char)
     }
 }
 
@@ -470,16 +754,16 @@ private fun NodeSearchField(
         shape = RoundedCornerShape(17.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
         border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            AppSemanticColors.line.copy(alpha = 0.8f),
+            1.5.dp,
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.68f),
         ),
         tonalElevation = 0.dp,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(42.dp)
-                .padding(horizontal = 13.dp),
+                .height(44.dp)
+                .padding(start = 12.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -504,7 +788,7 @@ private fun NodeSearchField(
                     Box {
                         if (value.isBlank()) {
                             Text(
-                                "搜索名称、地区或协议",
+                                "搜索节点名、地区、缩写或拼音",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = AppSemanticColors.subtle,
                             )
@@ -513,6 +797,23 @@ private fun NodeSearchField(
                     }
                 },
             )
+            if (value.isNotBlank()) {
+                Box(
+                    modifier = Modifier
+                        .size(21.dp)
+                        .clip(CircleShape)
+                        .background(AppSemanticColors.line.copy(alpha = 0.22f))
+                        .clickable { onValueChange("") },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_close),
+                        contentDescription = "清空搜索",
+                        tint = AppSemanticColors.muted,
+                        modifier = Modifier.size(11.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -581,129 +882,130 @@ internal fun NodeCard(
 ) {
     val semantic = AppSemanticColors
     val dark = LocalIsDarkTheme.current
-    val shape = RoundedCornerShape(15.dp)
+    val shape = RoundedCornerShape(16.dp)
     val selectedBackground = semantic.sageSoft.copy(alpha = if (dark) 0.82f else 0.72f)
     val selectedBorder = if (dark) MaterialTheme.colorScheme.primary else semantic.sage
     val checkBackground = if (dark) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color(0xFF416B58)
     val checkForeground = if (dark) MaterialTheme.colorScheme.onPrimary else androidx.compose.ui.graphics.Color.White
-    Row(
+    Surface(
         modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 1.dp)
-            .clip(shape)
-            .background(
-                if (selected) {
-                    selectedBackground
-                } else {
-                    MaterialTheme.colorScheme.surface
-                },
-            )
-            .then(
-                if (selected) {
-                    Modifier.border(1.dp, selectedBorder, shape)
-                } else {
-                    Modifier
-                },
-            )
-            .combinedClickable(onClick = onClick, onLongClick = onMore)
-            .padding(horizontal = 6.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .fillMaxWidth(),
+        shape = shape,
+        color = if (selected) selectedBackground else MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (selected) {
+                selectedBorder
+            } else {
+                semantic.line.copy(alpha = if (dark) 0.68f else 0.58f)
+            },
+        ),
+        shadowElevation = 2.dp,
+        tonalElevation = 0.dp,
     ) {
-        RegionBadge(
-            name = profile.name,
-            size = 31.dp,
-            corner = 10.dp,
-            fontSize = 12.sp,
-        )
-        Column(
+        Row(
             modifier = Modifier
-                .weight(1f)
-                .padding(start = 8.dp),
+                .fillMaxWidth()
+                .combinedClickable(onClick = onClick, onLongClick = onMore)
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                profile.compactDisplayName(),
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 13.5.sp,
-                    lineHeight = 17.sp,
-                ),
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            RegionBadge(
+                name = profile.name,
+                size = 31.dp,
+                corner = 10.dp,
+                fontSize = 12.sp,
             )
-            Text(
-                buildString {
-                    append(profile.type.label)
-                    regionLabel(profile.name)?.let { append(" · $it") }
-                },
-                modifier = Modifier.padding(top = 1.dp),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.sp,
-                    lineHeight = 11.sp,
-                ),
-                color = semantic.muted,
-                letterSpacing = 0.sp,
-                maxLines = 1,
-            )
-        }
-        if (selected) {
-            Box(
+            Column(
                 modifier = Modifier
-                    .size(17.dp)
-                    .clip(CircleShape)
-                    .background(checkBackground),
-                contentAlignment = Alignment.Center,
+                    .weight(1f)
+                    .padding(start = 8.dp),
             ) {
-                Icon(
-                    painterResource(R.drawable.ic_check),
-                    contentDescription = "当前节点",
-                    tint = checkForeground,
-                    modifier = Modifier.size(10.dp),
-                )
-            }
-            Spacer(Modifier.size(4.dp))
-        }
-        when {
-            latencyError != null -> Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    "失败",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
-                    color = semantic.rose,
+                    profile.compactDisplayName(),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 13.5.sp,
+                        lineHeight = 17.sp,
+                    ),
                     fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    latencyError,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
-                    color = semantic.rose,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                Text(
+                    buildString {
+                        append(profile.type.label)
+                        regionLabel(profile.name)?.let { append(" · $it") }
+                    },
+                    modifier = Modifier.padding(top = 1.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 9.sp,
+                        lineHeight = 11.sp,
+                    ),
+                    color = semantic.muted,
+                    letterSpacing = 0.sp,
+                    maxLines = 1,
+                )
             }
-            profile.latencyMs != null -> Text(
-                "${profile.latencyMs} ms",
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 11.5.sp,
-                    lineHeight = 15.sp,
-                ),
-                color = latencyColor(profile.latencyMs),
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-            )
-        }
-        Box(
-            modifier = Modifier
-                .size(30.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onFavorite),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painterResource(
-                    if (profile.favorite) R.drawable.ic_star else R.drawable.ic_star_outline,
-                ),
-                contentDescription = if (profile.favorite) "取消收藏" else "收藏",
-                tint = if (profile.favorite) semantic.sand else semantic.subtle,
-                modifier = Modifier.size(16.dp),
-            )
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .size(17.dp)
+                        .clip(CircleShape)
+                        .background(checkBackground),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_check),
+                        contentDescription = "当前节点",
+                        tint = checkForeground,
+                        modifier = Modifier.size(10.dp),
+                    )
+                }
+                Spacer(Modifier.size(4.dp))
+            }
+            when {
+                latencyError != null -> Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        "失败",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                        color = semantic.rose,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        latencyError,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
+                        color = semantic.rose,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                profile.latencyMs != null -> Text(
+                    "${profile.latencyMs} ms",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = 11.5.sp,
+                        lineHeight = 15.sp,
+                    ),
+                    color = latencyColor(profile.latencyMs),
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onFavorite),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(
+                        if (profile.favorite) R.drawable.ic_star else R.drawable.ic_star_outline,
+                    ),
+                    contentDescription = if (profile.favorite) "取消收藏" else "收藏",
+                    tint = if (profile.favorite) semantic.sand else semantic.subtle,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
         }
     }
 }
@@ -905,19 +1207,8 @@ internal fun ProxyProfile.compactDisplayName(): String {
     return value.ifBlank { name }
 }
 
-private fun regionLabel(name: String): String? {
-    val lower = name.lowercase()
-    return when {
-        "香港" in name || "hong kong" in lower || "hk" in lower -> "香港"
-        "东京" in name || "大阪" in name || "日本" in name || "japan" in lower || "jp" in lower -> "日本"
-        "新加坡" in name || "singapore" in lower || "sg" in lower -> "新加坡"
-        "美国" in name || "洛杉矶" in name || "西雅图" in name || "united states" in lower || "us" in lower -> "美国"
-        "台湾" in name || "台北" in name || "taiwan" in lower || "tw" in lower -> "台湾"
-        "韩国" in name || "首尔" in name || "korea" in lower || "kr" in lower -> "韩国"
-        "英国" in name || "伦敦" in name || "united kingdom" in lower || "uk" in lower -> "英国"
-        else -> null
-    }
-}
+private fun regionLabel(name: String): String? =
+    RegionCatalog.resolve(name)?.displayName
 
 private fun relativeUpdateTime(updatedAt: Long?): String {
     if (updatedAt == null || updatedAt <= 0) return ""

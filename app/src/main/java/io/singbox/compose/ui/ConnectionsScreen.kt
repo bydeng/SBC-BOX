@@ -90,74 +90,41 @@ fun ConnectionsScreen(
                     .padding(horizontal = 18.dp),
             ) {
                 Spacer(Modifier.height(9.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 8.dp),
-                    ) {
-                        Text(
-                            "连接",
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontSize = 26.sp,
-                                lineHeight = 32.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = (-0.4).sp,
-                            ),
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        Text(
-                            connection.nodeName.ifBlank {
-                                when (connection.status) {
-                                    VpnStatus.CONNECTED -> "实时连接监视"
-                                    VpnStatus.CONNECTING -> "正在建立连接"
-                                    VpnStatus.ERROR -> "连接失败"
-                                    VpnStatus.DISCONNECTED -> "实时连接监视"
-                                }
-                            },
-                            modifier = Modifier.padding(top = 2.dp),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            color = AppSemanticColors.muted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            ConnectionGroupChip(
-                                iconRes = R.drawable.ic_nav_connections,
-                                text = "已连接 ${active.size}",
-                                selected = selectedGroup == ConnectionGroupTab.CONNECTED,
-                                onClick = { selectedGroup = ConnectionGroupTab.CONNECTED },
-                            )
-                            ConnectionGroupChip(
-                                iconRes = R.drawable.ic_close,
-                                text = "已断开 ${closed.size}",
-                                selected = selectedGroup == ConnectionGroupTab.DISCONNECTED,
-                                onClick = { selectedGroup = ConnectionGroupTab.DISCONNECTED },
-                            )
+                Text(
+                    "连接",
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = 26.sp,
+                        lineHeight = 32.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.4).sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    connection.nodeName.ifBlank {
+                        when (connection.status) {
+                            VpnStatus.CONNECTED -> "实时连接监视"
+                            VpnStatus.CONNECTING -> "正在建立连接"
+                            VpnStatus.ERROR -> "连接失败"
+                            VpnStatus.DISCONNECTED -> "实时连接监视"
                         }
-                        Spacer(Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TrafficCapsule(
-                                iconRes = R.drawable.ic_arrow_up,
-                                value = ConnectionLabels.formatBytes(snapshot.activeUploadBytes),
-                                contentDescription = "当前上传",
-                                tint = AppSemanticColors.blue,
-                            )
-                            TrafficCapsule(
-                                iconRes = R.drawable.ic_arrow_down,
-                                value = ConnectionLabels.formatBytes(snapshot.activeDownloadBytes),
-                                contentDescription = "当前下载",
-                                tint = AppSemanticColors.sage,
-                            )
-                        }
-                    }
-                }
+                    },
+                    modifier = Modifier.padding(top = 2.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    color = AppSemanticColors.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Spacer(Modifier.height(8.dp))
+                ConnectionCapsuleBar(
+                    activeCount = active.size,
+                    closedCount = closed.size,
+                    selectedGroup = selectedGroup,
+                    onSelectGroup = { selectedGroup = it },
+                    uploadBytes = snapshot.activeUploadBytes,
+                    downloadBytes = snapshot.activeDownloadBytes,
+                )
+                Spacer(Modifier.height(6.dp))
             }
         }
         when (selectedGroup) {
@@ -211,11 +178,9 @@ fun ConnectionsScreen(
                             items = visibleActive,
                             key = { _, item -> "active-${item.id}" },
                             contentType = { _, _ -> "connection-row" },
-                        ) { index, item ->
+                        ) { _, item ->
                             VirtualizedConnectionRow(
                                 connection = item,
-                                index = index,
-                                count = visibleActive.size,
                                 customRuleNames = customRuleNames,
                             )
                         }
@@ -241,11 +206,9 @@ fun ConnectionsScreen(
                         items = closed,
                         key = { _, item -> "closed-${item.id}" },
                         contentType = { _, _ -> "connection-row" },
-                    ) { index, item ->
+                    ) { _, item ->
                         VirtualizedConnectionRow(
                             connection = item,
-                            index = index,
-                            count = closed.size,
                             customRuleNames = customRuleNames,
                         )
                     }
@@ -255,7 +218,7 @@ fun ConnectionsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 18.dp)
-                                .padding(top = 7.dp),
+                                .padding(top = 4.dp),
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
                             color = AppSemanticColors.subtle,
                         )
@@ -279,6 +242,58 @@ fun ConnectionsScreen(
                 "将关闭当前 ${active.size} 条活动连接，VPN 本身保持连接。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = AppSemanticColors.muted,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ConnectionCapsuleBar(
+    activeCount: Int,
+    closedCount: Int,
+    selectedGroup: ConnectionGroupTab,
+    onSelectGroup: (ConnectionGroupTab) -> Unit,
+    uploadBytes: Long,
+    downloadBytes: Long,
+) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ConnectionGroupChip(
+                iconRes = R.drawable.ic_nav_connections,
+                text = "已连接 $activeCount",
+                selected = selectedGroup == ConnectionGroupTab.CONNECTED,
+                onClick = { onSelectGroup(ConnectionGroupTab.CONNECTED) },
+            )
+            ConnectionGroupChip(
+                iconRes = R.drawable.ic_close,
+                text = "已断开 $closedCount",
+                selected = selectedGroup == ConnectionGroupTab.DISCONNECTED,
+                onClick = { onSelectGroup(ConnectionGroupTab.DISCONNECTED) },
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TrafficCapsule(
+                iconRes = R.drawable.ic_arrow_up,
+                value = ConnectionLabels.formatBytes(uploadBytes),
+                contentDescription = "当前上传",
+                tint = AppSemanticColors.blue,
+            )
+            TrafficCapsule(
+                iconRes = R.drawable.ic_arrow_down,
+                value = ConnectionLabels.formatBytes(downloadBytes),
+                contentDescription = "当前下载",
+                tint = AppSemanticColors.sage,
             )
         }
     }
@@ -346,7 +361,7 @@ private fun ConnectionToolbar(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 22.dp)
-            .padding(top = 1.dp, bottom = 6.dp),
+            .padding(top = 1.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -431,31 +446,25 @@ private fun ConnectionActionChip(
 @Composable
 private fun VirtualizedConnectionRow(
     connection: ConnectionInfo,
-    index: Int,
-    count: Int,
     customRuleNames: Map<String, String>,
 ) {
-    val first = index == 0
-    val last = index == count - 1
-    val shape = RoundedCornerShape(
-        topStart = if (first) 22.dp else 0.dp,
-        topEnd = if (first) 22.dp else 0.dp,
-        bottomStart = if (last) 22.dp else 0.dp,
-        bottomEnd = if (last) 22.dp else 0.dp,
-    )
+    val dark = LocalIsDarkTheme.current
+    val shape = RoundedCornerShape(16.dp)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 18.dp)
+            .padding(bottom = 4.dp),
         shape = shape,
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = if (first || last) 2.dp else 0.dp,
+        shadowElevation = 2.dp,
+        border = BorderStroke(
+            1.dp,
+            AppSemanticColors.line.copy(alpha = if (dark) 0.68f else 0.58f),
+        ),
         tonalElevation = 0.dp,
     ) {
-        Column {
-            if (!first) CompactDivider()
-            ConnectionRow(connection, customRuleNames)
-        }
+        ConnectionRow(connection, customRuleNames)
     }
 }
 
@@ -541,7 +550,6 @@ private enum class RuleTone {
     GRAY,
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ConnectionRow(
     connection: ConnectionInfo,
@@ -556,17 +564,17 @@ private fun ConnectionRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 12.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            FlowRow(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
                     connection.host,
-                    modifier = Modifier.align(Alignment.CenterVertically),
+                    modifier = Modifier.weight(1f, fill = false),
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontSize = 12.5.sp,
                         lineHeight = 16.sp,
@@ -581,7 +589,6 @@ private fun ConnectionRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Row(
-                    modifier = Modifier.align(Alignment.CenterVertically),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -721,32 +728,19 @@ private fun ConnectionRulePill(
         color = background,
         tonalElevation = 0.dp,
     ) {
-        Row(
+        Text(
+            name,
             modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_nav_routing),
-                contentDescription = null,
-                tint = foreground,
-                modifier = Modifier.size(9.dp),
-            )
-            Text(
-                name,
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .padding(start = 2.dp),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 8.6.sp,
-                    lineHeight = 11.sp,
-                    letterSpacing = 0.sp,
-                ),
-                color = foreground,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 8.6.sp,
+                lineHeight = 11.sp,
+                letterSpacing = 0.sp,
+            ),
+            color = foreground,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

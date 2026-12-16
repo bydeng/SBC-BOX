@@ -157,15 +157,15 @@ fun HomeScreen(
                 )
             }
         } else {
-            GroupedCard {
-                favorites.forEachIndexed { index, profile ->
-                    if (index > 0) CompactDivider()
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                favorites.forEach { profile ->
                     NodeCard(
                         profile = profile,
                         selected = false,
                         onClick = { onSelectProfile(profile.id) },
                         onFavorite = { onFavorite(profile.id, !profile.favorite) },
                         onMore = onOpenNodes,
+                        modifier = Modifier.padding(horizontal = 4.dp),
                     )
                 }
             }
@@ -490,7 +490,8 @@ internal fun CompactDivider() {
 
 @Composable
 internal fun RegionBadge(name: String, size: androidx.compose.ui.unit.Dp = 38.dp, corner: androidx.compose.ui.unit.Dp = 13.dp, fontSize: androidx.compose.ui.unit.TextUnit = 14.sp) {
-    val flagRes = regionFlagResource(name)
+    val region = RegionCatalog.resolve(name)
+    val flagRes = regionFlagResource(region?.code)
     val flag = regionFlag(name)
     val shape = RoundedCornerShape(corner)
     Box(
@@ -500,15 +501,18 @@ internal fun RegionBadge(name: String, size: androidx.compose.ui.unit.Dp = 38.dp
             .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
-        if (flagRes != null) {
-            Image(
+        when {
+            flagRes != null -> Image(
                 painterResource(flagRes),
                 contentDescription = null,
                 modifier = Modifier.size(size),
                 contentScale = ContentScale.Crop,
             )
-        } else {
-            Text(
+            region != null -> RegionFlag(
+                code = region.code,
+                modifier = Modifier.size(size),
+            )
+            else -> Text(
                 flag ?: regionCode(name),
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontSize = if (flag != null) (size.value * 0.46f).sp else fontSize,
@@ -542,7 +546,7 @@ private fun regionFlag(value: String): String? {
     return flagOf(code[0], code[1])
 }
 
-private fun regionFlagResource(value: String): Int? = when (recognizedRegionCode(value)) {
+private fun regionFlagResource(code: String?): Int? = when (code) {
     "HK" -> R.drawable.ic_flag_hk
     "JP" -> R.drawable.ic_flag_jp
     "SG" -> R.drawable.ic_flag_sg
@@ -570,38 +574,8 @@ private fun regionFlagResource(value: String): Int? = when (recognizedRegionCode
     else -> null
 }
 
-private fun recognizedRegionCode(value: String): String? {
-    val lower = value.lowercase()
-    fun token(code: String): Boolean =
-        Regex("(^|[^a-z])${Regex.escape(code)}([^a-z]|$)").containsMatchIn(lower)
-    return when {
-        "香港" in value || "hong kong" in lower || token("hk") -> "HK"
-        "东京" in value || "大阪" in value || "日本" in value || "japan" in lower || "tokyo" in lower || "osaka" in lower || token("jp") -> "JP"
-        "新加坡" in value || "singapore" in lower || token("sg") -> "SG"
-        "美国" in value || "洛杉矶" in value || "西雅图" in value || "united states" in lower || "los angeles" in lower || "seattle" in lower || token("us") -> "US"
-        "台湾" in value || "台北" in value || "taiwan" in lower || "taipei" in lower || token("tw") -> "TW"
-        "韩国" in value || "首尔" in value || "korea" in lower || "seoul" in lower || token("kr") -> "KR"
-        "英国" in value || "伦敦" in value || "united kingdom" in lower || "london" in lower || token("uk") || token("gb") -> "GB"
-        "德国" in value || "法兰克福" in value || "germany" in lower || "frankfurt" in lower || token("de") -> "DE"
-        "法国" in value || "巴黎" in value || "france" in lower || "paris" in lower || token("fr") -> "FR"
-        "加拿大" in value || "多伦多" in value || "canada" in lower || "toronto" in lower || token("ca") -> "CA"
-        "澳大利亚" in value || "悉尼" in value || "australia" in lower || "sydney" in lower || token("au") -> "AU"
-        "越南" in value || "vietnam" in lower || token("vn") -> "VN"
-        "印度" in value || "india" in lower || "mumbai" in lower || token("in") -> "IN"
-        "荷兰" in value || "netherlands" in lower || "amsterdam" in lower || token("nl") -> "NL"
-        "俄罗斯" in value || "russia" in lower || "moscow" in lower || token("ru") -> "RU"
-        "土耳其" in value || "turkey" in lower || "istanbul" in lower || token("tr") -> "TR"
-        "巴西" in value || "brazil" in lower || token("br") -> "BR"
-        "马来西亚" in value || "malaysia" in lower || "kuala lumpur" in lower || token("my") -> "MY"
-        "中国" in value || "china" in lower || "beijing" in lower || "shanghai" in lower || token("cn") -> "CN"
-        "澳门" in value || "macao" in lower || "macau" in lower || token("mo") -> "MO"
-        "泰国" in value || "thailand" in lower || "bangkok" in lower || token("th") -> "TH"
-        "菲律宾" in value || "philippines" in lower || "manila" in lower || token("ph") -> "PH"
-        "西班牙" in value || "spain" in lower || "madrid" in lower || token("es") -> "ES"
-        "波兰" in value || "poland" in lower || "warsaw" in lower || token("pl") -> "PL"
-        else -> null
-    }
-}
+private fun recognizedRegionCode(value: String): String? =
+    RegionCatalog.resolve(value)?.code
 
 private fun flagOf(first: Char, second: Char): String {
     fun indicator(letter: Char): String =

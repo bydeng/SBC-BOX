@@ -174,10 +174,18 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         scope.launch {
             lifecycleMutex.withLock {
                 if (!isCurrentRequest(request) || !desiredRunning.get()) return@withLock
-                shutdownCore()
-                if (restart) delay(150)
-                if (!isCurrentRequest(request) || !desiredRunning.get()) return@withLock
-                startCore(config, nodeName, request)
+                val canReload = restart &&
+                    coreStarted &&
+                    commandServer != null &&
+                    platform != null
+                if (canReload) {
+                    startCore(config, nodeName, request, reload = true)
+                } else {
+                    shutdownCore()
+                    if (restart) delay(150)
+                    if (!isCurrentRequest(request) || !desiredRunning.get()) return@withLock
+                    startCore(config, nodeName, request, reload = false)
+                }
             }
         }
     }
@@ -185,21 +193,30 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
     private fun isCurrentRequest(request: Long): Boolean =
         request == lifecycleRequest.get() && !stopping.get()
 
-    private fun startCore(config: String, nodeName: String, request: Long) {
+    private suspend fun startCore(
+        config: String,
+        nodeName: String,
+        request: Long,
+        reload: Boolean,
+    ) {
         try {
-            ensureSetup()
-            Libbox.checkConfig(config)
-            readServiceConfig(config)
-            profileNamesByTag = runCatching {
-                repository.load().profiles.associate {
-                    ConfigBuilder.profileNodeTag(it.id) to it.name
-                }
-            }.getOrDefault(emptyMap())
-            val androidPlatform = AndroidPlatform(this)
-            platform = androidPlatform
-            val server = Libbox.newCommandServer(this, androidPlatform)
-            commandServer = server
-            server.start()
+            val server = if (reload) {
+                Libbox.checkConfig(config)
+                readServiceConfig(config)
+                updateProfileNames()
+                commandServer ?: error("内核服务尚未初始化")
+            } else {
+                ensureSetup()
+                Libbox.checkConfig(config)
+                readServiceConfig(config)
+                updateProfileNames()
+                val androidPlatform = AndroidPlatform(this)
+                platform = androidPlatform
+                val newServer = Libbox.newCommandServer(this, androidPlatform)
+                commandServer = newServer
+                newServer.start()
+                newServer
+            }
             server.startOrReloadService(config, OverrideOptions())
             if (!isCurrentRequest(request)) {
                 shutdownCore()
@@ -214,13 +231,31 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
             ConnectionStateBus.setConnected(nodeName)
             VpnNotification.update(this)
             startWifiGuard()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Throwable) {
-            if (isCurrentRequest(request)) {
-                val message = error.message ?: error.javaClass.simpleName
+            if (!isCurrentRequest(request)) return
+            val message = error.message ?: error.javaClass.simpleName
+            if (reload) {
+                Log.w(TAG, "VPN core reload failed, rebuilding service: $message")
+                shutdownCore()
+                if (!isCurrentRequest(request) || !desiredRunning.get()) return
+                delay(150)
+                if (!isCurrentRequest(request) || !desiredRunning.get()) return
+                startCore(config, nodeName, request, reload = false)
+            } else {
                 Log.e(TAG, "VPN core start failed: $message")
                 failAndStop(message)
             }
         }
+    }
+
+    private fun updateProfileNames() {
+        profileNamesByTag = runCatching {
+            repository.load().profiles.associate {
+                ConfigBuilder.profileNodeTag(it.id) to it.name
+            }
+        }.getOrDefault(emptyMap())
     }
 
     private fun ensureSetup() {
@@ -443,7 +478,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
                     desiredRunning.get() &&
                     !stopping.get()
                 ) {
-                    startCore(resumeConfig, resumeNodeName, request)
+                    startCore(resumeConfig, resumeNodeName, request, reload = false)
                 }
             }
             val data = Bundle().apply {

@@ -39,6 +39,11 @@ data class AppUpdateCheck(
     val error: String? = null,
 )
 
+private data class EndpointFetchOutcome(
+    val update: AppUpdate? = null,
+    val failure: Exception? = null,
+)
+
 class AppUpdater(private val context: Context) {
     suspend fun findLatestUpdate(
         accelerators: List<UpdateAccelerator>,
@@ -63,17 +68,31 @@ class AppUpdater(private val context: Context) {
             )
         }
 
-        var lastFailure: Exception? = null
-        for (accelerator in fetchOrder) {
-            try {
-                val update = fetchLatestUpdate(accelerator)
-                return@withContext AppUpdateCheck(update, endpoints)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                lastFailure = failure
-            }
+        val outcomes = coroutineScope {
+            fetchOrder.map { accelerator ->
+                async(Dispatchers.IO) {
+                    try {
+                        EndpointFetchOutcome(update = fetchLatestUpdate(accelerator))
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        EndpointFetchOutcome(failure = failure)
+                    }
+                }
+            }.awaitAll()
         }
+        val newest = outcomes
+            .mapNotNull { it.update }
+            .maxWithOrNull { first, second ->
+                VersionComparator.compare(first.version, second.version)
+            }
+        if (newest != null) {
+            return@withContext AppUpdateCheck(newest, endpoints)
+        }
+        if (outcomes.any { it.failure == null }) {
+            return@withContext AppUpdateCheck(null, endpoints)
+        }
+        val lastFailure = outcomes.mapNotNull { it.failure }.firstOrNull()
         if (selectedEndpointId != null) {
             return@withContext AppUpdateCheck(
                 update = null,

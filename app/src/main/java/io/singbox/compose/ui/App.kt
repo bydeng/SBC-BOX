@@ -232,6 +232,7 @@ fun SingBoxApp(
                         )
                         AppTab.CONNECTIONS -> ConnectionsScreen(
                             connection = connection,
+                            customRules = snapshot.customRules,
                         )
                         AppTab.ROUTING -> RoutingScreen(
                             snapshot = snapshot,

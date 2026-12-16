@@ -16,6 +16,8 @@ data class ConnectionInfo(
     val createdAt: Long,
     val connected: Boolean = true,
     val closedAt: Long = 0,
+    val rule: String = "",
+    val direct: Boolean = false,
 )
 
 data class ConnectionsSnapshot(
@@ -102,6 +104,8 @@ class ConnectionEventTracker(
                 network = fromEvent?.network.orEmpty().ifBlank { base.network },
                 protocol = fromEvent?.protocol.orEmpty().ifBlank { base.protocol },
                 nodeName = fromEvent?.nodeName.orEmpty().ifBlank { base.nodeName },
+                rule = fromEvent?.rule.orEmpty().ifBlank { base.rule },
+                direct = fromEvent?.direct ?: base.direct,
                 uploadBytes = maxOf(base.uploadBytes, fromEvent?.uploadBytes ?: 0),
                 downloadBytes = maxOf(base.downloadBytes, fromEvent?.downloadBytes ?: 0),
                 connected = false,
@@ -136,6 +140,31 @@ class ConnectionEventTracker(
 }
 
 object ConnectionLabels {
+    private val ruleSetTagPattern =
+        Regex("""rule_set=\[([^\]]+)]|rule_set=([^\s]+)""")
+    private val builtInRuleNames = mapOf(
+        "dns-not-cn" to "国外网站",
+        "cn-domain" to "中国大陆域名",
+        "cn-ip" to "中国大陆 IP",
+        "ads" to "广告拦截",
+        "dns-private" to "局域网直连",
+        "dns-ms-cn" to "Microsoft 国内",
+        "dns-apple-cn" to "Apple 国内",
+        "dns-steam-cn" to "Steam 国内",
+        "dns-fake-cn" to "DNS 国内",
+        "dns-fake-foreign" to "DNS 国外",
+        "custom-builtinai" to "AI",
+        "custom-builtinyoutube" to "YouTube",
+        "custom-builtingoogle" to "Google",
+        "custom-builtingithub" to "GitHub",
+        "custom-builtinonedrive" to "OneDrive",
+        "custom-builtinmicrosoft" to "Microsoft",
+        "custom-builtinapple" to "Apple",
+        "custom-builtintelegramdomain" to "Telegram 域名",
+        "custom-builtinsteam" to "Steam",
+        "custom-builtintelegram" to "Telegram IP",
+    )
+
     fun nodeName(
         outbound: String,
         chain: List<String>,
@@ -157,6 +186,64 @@ object ConnectionLabels {
             "direct" in candidates -> "直连"
             "proxy" in candidates -> activeNodeName.ifBlank { "当前节点" }
             else -> "当前节点"
+        }
+    }
+
+    fun isDirectOutbound(outbound: String, chain: List<String>): Boolean =
+        (listOf(outbound) + chain).any { it.trim() == "direct" }
+
+    fun ruleName(
+        rule: String,
+        customRuleNamesByTag: Map<String, String> = emptyMap(),
+    ): String {
+        val raw = rule.trim()
+        if (raw.isBlank() || raw.equals("final", ignoreCase = true)) return "默认路由"
+
+        val tags = ruleSetTagPattern.findAll(raw)
+            .flatMap { match ->
+                val value = match.groupValues[1].ifBlank { match.groupValues[2] }
+                value.split(Regex("\\s+")).asSequence()
+            }
+            .map { it.trim().trim('[', ']') }
+            .filter { it.isNotBlank() }
+            .toList()
+        tags.forEach { tag ->
+            customRuleNamesByTag[tag]?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
+        }
+        tags.forEach { tag ->
+            builtInRuleNames[tag]?.let { return it }
+            if (tag.startsWith("custom-")) {
+                return tag.removePrefix("custom-").ifBlank { "自定义规则" }
+            }
+            if (tag.isNotBlank()) return tag
+        }
+
+        return when {
+            raw.contains("protocol=dns") || raw.contains("port=53") -> "DNS 劫持"
+            raw.contains("protocol=quic") || raw.contains("port=853") -> "QUIC 拦截"
+            raw.contains("ip_is_private=true") -> "局域网直连"
+            raw.contains("8.218.1.244") -> "DNS 直连"
+            raw.contains("network=icmp") -> "ICMP"
+            raw.contains("inbound=mixed-in") -> "本机代理"
+            raw.contains("bilibili.com") ||
+                raw.contains("hdslb.com") ||
+                raw.contains("b23.tv") -> "哔哩哔哩直连"
+            raw.contains("browserleaks.com") ||
+                raw.contains("github.com") ||
+                raw.contains("githubusercontent.com") -> "强制代理"
+            raw.contains("googleapis.com") ||
+                raw.contains("play.google.com") -> "Google Play"
+            raw.contains("domain_suffix=") -> when {
+                raw.contains("localhost") ||
+                    raw.contains("home.arpa") ||
+                    raw.contains("localdomain") -> "局域网直连"
+                else -> "域名规则"
+            }
+            raw.contains("domain_keyword=") || raw.contains("domain=") -> "域名规则"
+            raw.contains("ip_cidr=") -> "IP 规则"
+            raw.contains("port=") -> "端口规则"
+            raw.contains("network=") -> "网络规则"
+            else -> "其他规则"
         }
     }
 

@@ -57,6 +57,61 @@ class ConnectionsStateTest {
     }
 
     @Test
+    fun mapsSingBoxRulesAndCustomRuleNames() {
+        assertEquals(
+            "YouTube",
+            ConnectionLabels.ruleName(
+                "rule_set=custom-builtinyoutube",
+                mapOf("custom-builtinyoutube" to "YouTube"),
+            ),
+        )
+        assertEquals(
+            "我的规则",
+            ConnectionLabels.ruleName(
+                "rule_set=custom-myrule",
+                mapOf("custom-myrule" to "我的规则"),
+            ),
+        )
+        assertEquals("国外网站", ConnectionLabels.ruleName("rule_set=dns-not-cn"))
+        assertEquals("中国大陆域名", ConnectionLabels.ruleName("rule_set=[cn-domain cn-ip]"))
+        assertEquals("强制代理", ConnectionLabels.ruleName("domain_suffix=[github.com githubusercontent.com]"))
+        assertEquals("哔哩哔哩直连", ConnectionLabels.ruleName("domain_suffix=[bilibili.com hdslb.com]"))
+        assertEquals("局域网直连", ConnectionLabels.ruleName("ip_is_private=true"))
+        assertEquals("默认路由", ConnectionLabels.ruleName(""))
+    }
+
+    @Test
+    fun detectsDirectConnectionsAndPreservesRuleWhenClosed() {
+        assertFalse(ConnectionLabels.isDirectOutbound("proxy", listOf("node-a")))
+        assertEquals(
+            true,
+            ConnectionLabels.isDirectOutbound("direct", emptyList()),
+        )
+        assertEquals(
+            true,
+            ConnectionLabels.isDirectOutbound("proxy", listOf("direct")),
+        )
+
+        val tracker = ConnectionEventTracker()
+        val active = connection("one", upload = 100, download = 200, connected = true)
+            .copy(rule = "rule_set=custom-builtinyoutube", direct = false)
+        tracker.upsert(active)
+        tracker.close(
+            id = "one",
+            closing = active.copy(
+                uploadBytes = 120,
+                downloadBytes = 260,
+                connected = false,
+            ),
+            closedAt = 500,
+        )
+        val closed = tracker.snapshot().single()
+        assertFalse(closed.connected)
+        assertEquals("rule_set=custom-builtinyoutube", closed.rule)
+        assertFalse(closed.direct)
+    }
+
+    @Test
     fun snapshotGroupsActiveAndClosedTrafficSeparately() {
         val active = connection(
             id = "active",

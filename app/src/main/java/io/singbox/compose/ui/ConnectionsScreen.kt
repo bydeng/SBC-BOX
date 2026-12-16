@@ -1,11 +1,12 @@
 package io.singbox.compose.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,12 +27,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,8 +45,10 @@ import io.singbox.compose.R
 import io.singbox.compose.core.ConnectionInfo
 import io.singbox.compose.core.ConnectionLabels
 import io.singbox.compose.core.ConnectionsBus
+import io.singbox.compose.core.ServiceController
 import io.singbox.compose.core.VpnConnectionState
 import io.singbox.compose.core.VpnStatus
+import io.singbox.compose.data.CustomRouteRule
 
 private enum class ConnectionGroupTab {
     CONNECTED,
@@ -53,13 +58,25 @@ private enum class ConnectionGroupTab {
 @Composable
 fun ConnectionsScreen(
     connection: VpnConnectionState,
+    customRules: List<CustomRouteRule> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val snapshot by ConnectionsBus.state.collectAsStateWithLifecycle()
     val active = snapshot.activeConnections
     val closed = snapshot.closedConnections
+    val customRuleNames = remember(customRules) {
+        customRules.associate { rule ->
+            "custom-${rule.id.replace("-", "")}" to rule.name
+        }
+    }
     var selectedGroup by rememberSaveable {
         mutableStateOf(ConnectionGroupTab.CONNECTED)
+    }
+    var hideDirect by rememberSaveable { mutableStateOf(false) }
+    var showDisconnectAllConfirm by rememberSaveable { mutableStateOf(false) }
+    val visibleActive = remember(active, hideDirect) {
+        if (hideDirect) active.filterNot { it.direct } else active
     }
 
     LazyColumn(
@@ -167,16 +184,41 @@ fun ConnectionsScreen(
                         }
                     }
                 } else {
-                    itemsIndexed(
-                        items = active,
-                        key = { _, item -> "active-${item.id}" },
-                        contentType = { _, _ -> "connection-row" },
-                    ) { index, item ->
-                        VirtualizedConnectionRow(
-                            connection = item,
-                            index = index,
-                            count = active.size,
+                    item(key = "connected-toolbar", contentType = "toolbar") {
+                        ConnectionToolbar(
+                            visibleCount = visibleActive.size,
+                            totalCount = active.size,
+                            hideDirect = hideDirect,
+                            onToggleDirect = { hideDirect = !hideDirect },
+                            onDisconnectAll = { showDisconnectAllConfirm = true },
                         )
+                    }
+                    if (visibleActive.isEmpty()) {
+                        item(key = "active-filter-empty") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 18.dp),
+                            ) {
+                                ConnectionEmptyCard(
+                                    title = "已隐藏全部直连连接",
+                                    detail = "点击上方“显示直连”即可恢复查看。",
+                                )
+                            }
+                        }
+                    } else {
+                        itemsIndexed(
+                            items = visibleActive,
+                            key = { _, item -> "active-${item.id}" },
+                            contentType = { _, _ -> "connection-row" },
+                        ) { index, item ->
+                            VirtualizedConnectionRow(
+                                connection = item,
+                                index = index,
+                                count = visibleActive.size,
+                                customRuleNames = customRuleNames,
+                            )
+                        }
                     }
                 }
             }
@@ -204,6 +246,7 @@ fun ConnectionsScreen(
                             connection = item,
                             index = index,
                             count = closed.size,
+                            customRuleNames = customRuleNames,
                         )
                     }
                     item(key = "closed-footer") {
@@ -219,6 +262,24 @@ fun ConnectionsScreen(
                     }
                 }
             }
+        }
+    }
+
+    if (showDisconnectAllConfirm) {
+        UnifiedDialog(
+            title = "断开所有连接？",
+            onDismissRequest = { showDisconnectAllConfirm = false },
+            confirmText = "全部断开",
+            onConfirm = {
+                ServiceController.closeConnections(context)
+                showDisconnectAllConfirm = false
+            },
+        ) {
+            Text(
+                "将关闭当前 ${active.size} 条活动连接，VPN 本身保持连接。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppSemanticColors.muted,
+            )
         }
     }
 }
@@ -273,10 +334,106 @@ private fun ConnectionGroupChip(
 }
 
 @Composable
+private fun ConnectionToolbar(
+    visibleCount: Int,
+    totalCount: Int,
+    hideDirect: Boolean,
+    onToggleDirect: () -> Unit,
+    onDisconnectAll: () -> Unit,
+) {
+    val semantic = AppSemanticColors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 22.dp)
+            .padding(top = 1.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "$visibleCount 条活动连接",
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+            ),
+            color = semantic.muted,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ConnectionActionChip(
+                iconRes = if (hideDirect) R.drawable.ic_eye else R.drawable.ic_eye_off,
+                text = if (hideDirect) "显示直连" else "隐藏直连",
+                tint = semantic.blue,
+                background = semantic.blueSoft,
+                border = semantic.blue.copy(alpha = 0.24f),
+                onClick = onToggleDirect,
+            )
+            ConnectionActionChip(
+                iconRes = R.drawable.ic_unlink,
+                text = "断开所有连接",
+                tint = semantic.rose,
+                background = semantic.roseSoft,
+                border = semantic.rose.copy(alpha = 0.28f),
+                enabled = totalCount > 0,
+                onClick = onDisconnectAll,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ConnectionActionChip(
+    iconRes: Int,
+    text: String,
+    tint: Color,
+    background: Color,
+    border: Color,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val alpha = if (enabled) 1f else 0.45f
+    Surface(
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = background.copy(alpha = if (enabled) 1f else 0.55f),
+        border = BorderStroke(1.dp, border.copy(alpha = border.alpha * alpha)),
+        tonalElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(
+                painterResource(iconRes),
+                contentDescription = null,
+                tint = tint.copy(alpha = alpha),
+                modifier = Modifier.size(11.dp),
+            )
+            Text(
+                text,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 9.8.sp,
+                    lineHeight = 12.sp,
+                    letterSpacing = 0.sp,
+                ),
+                color = tint.copy(alpha = alpha),
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
 private fun VirtualizedConnectionRow(
     connection: ConnectionInfo,
     index: Int,
     count: Int,
+    customRuleNames: Map<String, String>,
 ) {
     val first = index == 0
     val last = index == count - 1
@@ -297,7 +454,7 @@ private fun VirtualizedConnectionRow(
     ) {
         Column {
             if (!first) CompactDivider()
-            ConnectionRow(connection)
+            ConnectionRow(connection, customRuleNames)
         }
     }
 }
@@ -377,111 +534,93 @@ private fun ConnectionEmptyCard(
     }
 }
 
+private enum class RuleTone {
+    BLUE,
+    SAND,
+    SAGE,
+    GRAY,
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ConnectionRow(connection: ConnectionInfo) {
+private fun ConnectionRow(
+    connection: ConnectionInfo,
+    customRuleNames: Map<String, String>,
+) {
     val semantic = AppSemanticColors
-    val accent = if (connection.connected) semantic.blue else semantic.subtle
-    val transport = buildList {
-        connection.network.takeIf { it.isNotBlank() }?.let { add(it.uppercase()) }
-        connection.protocol.takeIf { it.isNotBlank() }?.let { add(it.uppercase()) }
-    }.distinct().joinToString(" · ")
+    val ruleName = ConnectionLabels.ruleName(connection.rule, customRuleNames)
+    val networkLabel = connection.network.trim().uppercase()
+        .takeIf { it == "TCP" || it == "UDP" }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(start = 12.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(11.dp))
-                .background(accent.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painterResource(
-                    if (connection.connected) {
-                        R.drawable.ic_globe
+        Column(modifier = Modifier.weight(1f)) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    connection.host,
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 12.5.sp,
+                        lineHeight = 16.sp,
+                    ),
+                    color = if (connection.connected) {
+                        MaterialTheme.colorScheme.onSurface
                     } else {
-                        R.drawable.ic_network
+                        semantic.muted
                     },
-                ),
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 9.dp),
-        ) {
-            Text(
-                connection.host,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 13.sp,
-                    lineHeight = 17.sp,
-                ),
-                color = if (connection.connected) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    semantic.muted
-                },
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_arrow_right),
+                        contentDescription = null,
+                        tint = semantic.muted,
+                        modifier = Modifier.size(12.dp),
+                    )
+                    ConnectionRulePill(
+                        name = ruleName,
+                        connected = connection.connected,
+                    )
+                }
+            }
             Row(
                 modifier = Modifier.padding(top = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (connection.connected) {
-                        semantic.sageSoft
-                    } else {
-                        semantic.line.copy(alpha = 0.22f)
-                    },
-                    tonalElevation = 0.dp,
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_nav_nodes),
-                            contentDescription = null,
-                            tint = if (connection.connected) semantic.sage else semantic.subtle,
-                            modifier = Modifier.size(10.dp),
-                        )
-                        Text(
-                            connection.nodeName,
-                            modifier = Modifier
-                                .padding(start = 3.dp)
-                                .widthIn(max = 108.dp),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.sp,
-                                lineHeight = 12.sp,
-                            ),
-                            color = if (connection.connected) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                semantic.muted
-                            },
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+                ConnectionNodePill(
+                    nodeName = connection.nodeName,
+                    connected = connection.connected,
+                )
             }
         }
         Column(
             modifier = Modifier.padding(start = 8.dp),
             horizontalAlignment = Alignment.End,
         ) {
+            if (networkLabel != null) {
+                ConnectionProtocolPill(
+                    label = networkLabel,
+                    connected = connection.connected,
+                )
+            }
             Row(
+                modifier = Modifier.padding(
+                    top = if (networkLabel != null) 3.dp else 0.dp,
+                ),
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -498,21 +637,170 @@ private fun ConnectionRow(connection: ConnectionInfo) {
                     tint = if (connection.connected) semantic.sage else semantic.subtle,
                 )
             }
-            if (transport.isNotBlank()) {
-                Text(
-                    transport,
-                    modifier = Modifier.padding(top = 2.dp),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 8.5.sp,
-                        lineHeight = 10.sp,
-                    ),
-                    color = semantic.subtle,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
         }
     }
+}
+
+@Composable
+private fun ConnectionNodePill(
+    nodeName: String,
+    connected: Boolean,
+) {
+    val semantic = AppSemanticColors
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = if (connected) {
+            semantic.sageSoft
+        } else {
+            semantic.line.copy(alpha = 0.22f)
+        },
+        tonalElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_nav_nodes),
+                contentDescription = null,
+                tint = if (connected) semantic.sage else semantic.subtle,
+                modifier = Modifier.size(10.dp),
+            )
+            Text(
+                nodeName,
+                modifier = Modifier
+                    .padding(start = 3.dp)
+                    .widthIn(max = 108.dp),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 9.sp,
+                    lineHeight = 12.sp,
+                    letterSpacing = 0.sp,
+                ),
+                color = if (connected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    semantic.muted
+                },
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ConnectionRulePill(
+    name: String,
+    connected: Boolean,
+) {
+    val semantic = AppSemanticColors
+    val tone = if (connected) connectionRuleTone(name) else RuleTone.GRAY
+    val background: Color
+    val foreground: Color
+    when (tone) {
+        RuleTone.BLUE -> {
+            background = semantic.blueSoft
+            foreground = semantic.blue
+        }
+        RuleTone.SAND -> {
+            background = semantic.sandSoft
+            foreground = semantic.sand
+        }
+        RuleTone.SAGE -> {
+            background = semantic.sageSoft
+            foreground = semantic.sage
+        }
+        RuleTone.GRAY -> {
+            background = semantic.line.copy(alpha = 0.24f)
+            foreground = semantic.muted
+        }
+    }
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = background,
+        tonalElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_nav_routing),
+                contentDescription = null,
+                tint = foreground,
+                modifier = Modifier.size(9.dp),
+            )
+            Text(
+                name,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .padding(start = 2.dp),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 8.6.sp,
+                    lineHeight = 11.sp,
+                    letterSpacing = 0.sp,
+                ),
+                color = foreground,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ConnectionProtocolPill(
+    label: String,
+    connected: Boolean,
+) {
+    val semantic = AppSemanticColors
+    val background = when {
+        !connected -> semantic.line.copy(alpha = 0.22f)
+        label == "UDP" -> semantic.sandSoft
+        else -> semantic.blueSoft
+    }
+    val foreground = when {
+        !connected -> semantic.muted
+        label == "UDP" -> semantic.sand
+        else -> semantic.blue
+    }
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = background,
+        tonalElevation = 0.dp,
+    ) {
+        Text(
+            label,
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 8.5.sp,
+                lineHeight = 11.sp,
+                letterSpacing = 0.25.sp,
+            ),
+            color = foreground,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
+    }
+}
+
+private fun connectionRuleTone(name: String): RuleTone = when {
+    name.contains("YouTube", ignoreCase = true) ||
+        name.contains("Microsoft", ignoreCase = true) ||
+        name.contains("OneDrive", ignoreCase = true) ||
+        name.equals("AI", ignoreCase = true) -> RuleTone.BLUE
+    name.contains("Google", ignoreCase = true) -> RuleTone.SAND
+    name.contains("GitHub", ignoreCase = true) ||
+        name.contains("Telegram", ignoreCase = true) ||
+        name.contains("Steam", ignoreCase = true) ||
+        name.contains("Apple", ignoreCase = true) -> RuleTone.SAGE
+    name.contains("直连") ||
+        name.contains("默认") ||
+        name.contains("国外") ||
+        name.contains("局域网") -> RuleTone.GRAY
+    else -> RuleTone.BLUE
 }
 
 @Composable

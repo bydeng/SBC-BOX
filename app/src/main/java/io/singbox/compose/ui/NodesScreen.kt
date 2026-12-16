@@ -581,7 +581,7 @@ internal fun NodeCard(
 ) {
     val semantic = AppSemanticColors
     val dark = LocalIsDarkTheme.current
-    val shape = RoundedCornerShape(17.dp)
+    val shape = RoundedCornerShape(15.dp)
     val selectedBackground = semantic.sageSoft.copy(alpha = if (dark) 0.82f else 0.72f)
     val selectedBorder = if (dark) MaterialTheme.colorScheme.primary else semantic.sage
     val checkBackground = if (dark) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color(0xFF416B58)
@@ -589,7 +589,7 @@ internal fun NodeCard(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 2.dp)
+            .padding(horizontal = 4.dp, vertical = 1.dp)
             .clip(shape)
             .background(
                 if (selected) {
@@ -606,24 +606,27 @@ internal fun NodeCard(
                 },
             )
             .combinedClickable(onClick = onClick, onLongClick = onMore)
-            .padding(horizontal = 7.dp, vertical = 5.dp),
+            .padding(horizontal = 6.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RegionBadge(
             name = profile.name,
-            size = 36.dp,
-            corner = 12.dp,
-            fontSize = 13.sp,
+            size = 31.dp,
+            corner = 10.dp,
+            fontSize = 12.sp,
         )
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 10.dp),
+                .padding(start = 8.dp),
         ) {
             Text(
                 profile.compactDisplayName(),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 13.5.sp,
+                    lineHeight = 17.sp,
+                ),
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -633,7 +636,10 @@ internal fun NodeCard(
                     regionLabel(profile.name)?.let { append(" · $it") }
                 },
                 modifier = Modifier.padding(top = 1.dp),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 9.sp,
+                    lineHeight = 11.sp,
+                ),
                 color = semantic.muted,
                 letterSpacing = 0.sp,
                 maxLines = 1,
@@ -642,7 +648,7 @@ internal fun NodeCard(
         if (selected) {
             Box(
                 modifier = Modifier
-                    .size(18.dp)
+                    .size(17.dp)
                     .clip(CircleShape)
                     .background(checkBackground),
                 contentAlignment = Alignment.Center,
@@ -651,22 +657,22 @@ internal fun NodeCard(
                     painterResource(R.drawable.ic_check),
                     contentDescription = "当前节点",
                     tint = checkForeground,
-                    modifier = Modifier.size(11.dp),
+                    modifier = Modifier.size(10.dp),
                 )
             }
-            Spacer(Modifier.size(5.dp))
+            Spacer(Modifier.size(4.dp))
         }
         when {
             latencyError != null -> Column(horizontalAlignment = Alignment.End) {
                 Text(
                     "失败",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
                     color = semantic.rose,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
                     latencyError,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
                     color = semantic.rose,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -674,15 +680,21 @@ internal fun NodeCard(
             }
             profile.latencyMs != null -> Text(
                 "${profile.latencyMs} ms",
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
+                ),
                 color = latencyColor(profile.latencyMs),
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
             )
         }
-        IconButton(
-            onClick = onFavorite,
-            modifier = Modifier.size(34.dp),
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onFavorite),
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painterResource(
@@ -690,7 +702,7 @@ internal fun NodeCard(
                 ),
                 contentDescription = if (profile.favorite) "取消收藏" else "收藏",
                 tint = if (profile.favorite) semantic.sand else semantic.subtle,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(16.dp),
             )
         }
     }

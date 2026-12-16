@@ -65,6 +65,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
     private val lifecycleMutex = Mutex()
     private var platform: AndroidPlatform? = null
     private var commandServer: CommandServer? = null
+    @Volatile
     private var commandClient: CommandClient? = null
     private var statusHandler: StatusHandler? = null
     private var activeStatusInterval = 5_000L
@@ -115,6 +116,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
                     scheduleStatusClient(interval, "流量统计刷新失败")
                 }
             }
+            ServiceController.ACTION_CLOSE_CONNECTIONS -> closeAllConnections()
             ServiceController.ACTION_CLEAR_CACHE -> handleClearCache(intent)
             ServiceController.ACTION_START -> {
                 val config = intent.getStringExtra(ServiceController.EXTRA_CONFIG)
@@ -280,6 +282,17 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
                 }
             }
             failAndStop(lastError)
+        }
+    }
+
+    private fun closeAllConnections() {
+        if (!coreStarted || stopping.get()) return
+        val client = commandClient ?: return
+        scope.launch {
+            runCatching { client.closeConnections() }
+                .onFailure { error ->
+                    Log.w(TAG, "Close all connections failed: ${error.message}")
+                }
         }
     }
 
@@ -589,6 +602,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         }.getOrDefault(emptyList())
         val domain = connection.domain.orEmpty().trim()
         val destination = connection.destination.orEmpty().trim()
+        val outbound = connection.outbound.orEmpty().trim()
         val uploadTotal = connection.uplinkTotal.coerceAtLeast(0)
         val downloadTotal = connection.downlinkTotal.coerceAtLeast(0)
         return ConnectionInfo(
@@ -598,7 +612,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
             network = connection.network.orEmpty().trim(),
             protocol = connection.protocol.orEmpty().trim(),
             nodeName = ConnectionLabels.nodeName(
-                outbound = connection.outbound.orEmpty(),
+                outbound = outbound,
                 chain = chain,
                 activeNodeName = activeNodeName,
                 profileNamesByTag = profileNamesByTag,
@@ -610,6 +624,8 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
             createdAt = connection.createdAt,
             connected = connected,
             closedAt = closedAt.takeIf { it > 0 } ?: connection.closedAt,
+            rule = connection.rule.orEmpty().trim(),
+            direct = ConnectionLabels.isDirectOutbound(outbound, chain),
         )
     }
 

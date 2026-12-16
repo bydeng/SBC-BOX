@@ -11,6 +11,7 @@ object ServiceController {
     const val ACTION_RESTART = "io.singbox.compose.action.RESTART"
     const val ACTION_TEST_LATENCY = "io.singbox.compose.action.TEST_LATENCY"
     const val ACTION_TRAFFIC_FOREGROUND = "io.singbox.compose.action.TRAFFIC_FOREGROUND"
+    const val ACTION_CLOSE_CONNECTIONS = "io.singbox.compose.action.CLOSE_CONNECTIONS"
     const val ACTION_CLEAR_CACHE = "io.singbox.compose.action.CLEAR_CACHE"
     const val ACTION_STOP = "io.singbox.compose.action.STOP"
     const val EXTRA_CONFIG = "config"
@@ -48,6 +49,13 @@ object ServiceController {
         context.startService(
             Intent(context, SingBoxVpnService::class.java)
                 .setAction(ACTION_TEST_LATENCY),
+        )
+    }
+
+    fun closeConnections(context: Context) {
+        context.startService(
+            Intent(context, SingBoxVpnService::class.java)
+                .setAction(ACTION_CLOSE_CONNECTIONS),
         )
     }
 

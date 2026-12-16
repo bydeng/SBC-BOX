@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -38,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -52,7 +54,6 @@ import io.singbox.compose.data.RouteTargetResolver
 import io.singbox.compose.data.RuleDownloader
 import io.singbox.compose.data.RoutingMode
 import io.singbox.compose.data.UiSnapshot
-import java.net.URI
 import kotlinx.coroutines.launch
 
 private data class RuleEditorRequest(
@@ -163,10 +164,11 @@ fun RoutingScreen(
         ScreenHeader(
             title = "分流",
             actions = {
-                SoftIconButton(
+                HeaderCapsuleButton(
+                    text = "更新规则",
                     onClick = ::updateAllRules,
-                    iconRes = R.drawable.ic_cache,
-                    contentDescription = "更新规则",
+                    enabled = !updatingRules,
+                    iconRes = R.drawable.ic_sync,
                 )
             },
         )
@@ -328,7 +330,9 @@ private fun CustomRuleCard(
     val lower = "${rule.id} ${rule.name}".lowercase()
     val style = ruleVisualStyle(lower, semantic)
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (rule.enabled && enabled) 1f else 0.55f),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(
@@ -352,38 +356,71 @@ private fun CustomRuleCard(
                 size = 32.dp,
                 corner = 11.dp,
             )
-            Column(
+            Text(
+                rule.name,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 9.dp),
-            ) {
-                Text(
-                    rule.name,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 13.5.sp,
-                        lineHeight = 17.sp,
-                    ),
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    "$target · ${sourceHost(rule.sourceUrl)}",
-                    modifier = Modifier.padding(top = 1.dp),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 9.sp,
-                        lineHeight = 11.sp,
-                        letterSpacing = 0.sp,
-                    ),
-                    color = semantic.muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+                    .padding(start = 9.dp, end = 6.dp),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 13.5.sp,
+                    lineHeight = 17.sp,
+                ),
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            RuleNodeCapsule(
+                text = target,
+                tint = style.tint,
+                background = style.background,
+            )
+            Spacer(Modifier.size(6.dp))
             MorandiSwitch(
                 checked = rule.enabled,
                 onCheckedChange = onToggle,
                 enabled = enabled,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RuleNodeCapsule(
+    text: String,
+    tint: Color,
+    background: Color,
+) {
+    Surface(
+        modifier = Modifier.widthIn(max = 112.dp),
+        shape = RoundedCornerShape(50),
+        color = background,
+        border = BorderStroke(1.dp, tint.copy(alpha = 0.42f)),
+        tonalElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .height(25.dp)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(tint),
+            )
+            Spacer(Modifier.size(4.dp))
+            Text(
+                text,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 9.5.sp,
+                    lineHeight = 12.sp,
+                    letterSpacing = 0.sp,
+                ),
+                color = tint,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -448,10 +485,6 @@ private fun ruleVisualStyle(
         )
     }
 }
-
-private fun sourceHost(sourceUrl: String): String = runCatching {
-    URI(sourceUrl).host ?: sourceUrl
-}.getOrDefault(sourceUrl)
 
 @Composable
 private fun CustomRuleEditorPage(

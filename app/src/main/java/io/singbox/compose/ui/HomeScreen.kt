@@ -181,6 +181,7 @@ private fun ConnectionHero(
     onToggle: () -> Unit,
 ) {
     val semantic = AppSemanticColors
+    val dark = LocalIsDarkTheme.current
     val connected = connection.status == VpnStatus.CONNECTED
     val statusText = when (connection.status) {
         VpnStatus.CONNECTED -> "已连接"
@@ -189,7 +190,11 @@ private fun ConnectionHero(
         VpnStatus.DISCONNECTED -> "未连接"
     }
     val statusColor = when (connection.status) {
-        VpnStatus.CONNECTED -> Color(0xFF315443)
+        VpnStatus.CONNECTED -> if (LocalIsDarkTheme.current) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            Color(0xFF315443)
+        }
         VpnStatus.CONNECTING -> semantic.blue
         VpnStatus.ERROR -> semantic.rose
         VpnStatus.DISCONNECTED -> semantic.muted
@@ -222,7 +227,7 @@ private fun ConnectionHero(
             )
             .border(
                 1.dp,
-                MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                if (dark) Color.White.copy(alpha = 0.10f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
                 RoundedCornerShape(31.dp),
             )
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -236,14 +241,18 @@ private fun ConnectionHero(
                 Modifier
                     .size(162.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.20f))
-                    .border(1.dp, semantic.sage.copy(alpha = 0.15f), CircleShape),
+                    .background(
+                        if (dark) semantic.sage.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.20f),
+                    )
+                    .border(1.dp, semantic.sage.copy(alpha = if (dark) 0.24f else 0.15f), CircleShape),
             )
             Box(
                 Modifier
                     .size(132.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.28f))
+                    .background(
+                        if (dark) semantic.sage.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.28f),
+                    )
                     .border(1.dp, semantic.sage.copy(alpha = 0.13f), CircleShape),
             )
             Box(
@@ -252,10 +261,15 @@ private fun ConnectionHero(
                     .clip(CircleShape)
                     .background(
                         Brush.linearGradient(
-                            listOf(
-                                if (connected) Color(0xFF628D78) else semantic.warmGray,
-                                if (connected) Color(0xFF345F4E) else semantic.muted,
-                            ),
+                            if (connected) {
+                                if (dark) {
+                                    listOf(Color(0xFF83AECB), Color(0xFF3B6683))
+                                } else {
+                                    listOf(Color(0xFF628D78), Color(0xFF345F4E))
+                                }
+                            } else {
+                                listOf(semantic.warmGray, semantic.muted)
+                            },
                         ),
                     )
                     .clickable(onClick = onToggle),
@@ -307,7 +321,13 @@ private fun TrafficPanel() {
             .fillMaxWidth()
             .height(48.dp)
             .clip(RoundedCornerShape(17.dp))
-            .background(Color.White.copy(alpha = 0.56f))
+            .background(
+                if (LocalIsDarkTheme.current) {
+                    MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
+                } else {
+                    Color.White.copy(alpha = 0.56f)
+                },
+            )
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -387,6 +407,11 @@ private fun CurrentLineCard(
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 2.dp,
         tonalElevation = 0.dp,
+        border = if (LocalIsDarkTheme.current) {
+            BorderStroke(1.dp, semantic.line.copy(alpha = 0.55f))
+        } else {
+            null
+        },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),

@@ -236,11 +236,19 @@ fun MorandiSwitch(
         onCheckedChange = onCheckedChange,
         enabled = enabled,
         colors = SwitchDefaults.colors(
-            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+            checkedThumbColor = Color(0xFFF4F8FB),
             checkedTrackColor = MaterialTheme.colorScheme.primary,
             uncheckedThumbColor = AppSemanticColors.muted,
-            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-            uncheckedBorderColor = Color.Transparent,
+            uncheckedTrackColor = if (LocalIsDarkTheme.current) {
+                Color(0xFF2A3A49)
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant
+            },
+            uncheckedBorderColor = if (LocalIsDarkTheme.current) {
+                AppSemanticColors.line.copy(alpha = 0.8f)
+            } else {
+                Color.Transparent
+            },
         ),
     )
 }
@@ -329,6 +337,7 @@ fun ScreenHeader(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.4).sp,
                 ),
+                color = MaterialTheme.colorScheme.onBackground,
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
@@ -429,7 +438,11 @@ fun SoftIconButton(
             Icon(
                 icon,
                 contentDescription = contentDescription,
-                tint = if (primary) Color.White else AppSemanticColors.muted,
+                tint = if (primary) {
+                    if (LocalIsDarkTheme.current) MaterialTheme.colorScheme.onPrimary else Color.White
+                } else {
+                    AppSemanticColors.muted
+                },
                 modifier = Modifier.size(17.dp),
             )
         }
@@ -447,6 +460,11 @@ fun GroupedCard(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
         shadowElevation = 2.dp,
+        border = if (LocalIsDarkTheme.current) {
+            BorderStroke(1.dp, AppSemanticColors.line.copy(alpha = 0.55f))
+        } else {
+            null
+        },
     ) {
         Column(content = content)
     }

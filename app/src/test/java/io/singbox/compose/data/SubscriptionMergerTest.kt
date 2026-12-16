@@ -36,20 +36,59 @@ class SubscriptionMergerTest {
         assertEquals("New", result.subscription.name)
     }
 
+    @Test
+    fun preservesFavoriteWhenSubscriptionRotatesLinkParameters() {
+        val group = SubscriptionGroup(
+            id = "group-1",
+            name = "机场",
+            url = "https://example.com/sub",
+        )
+        val old = profile(
+            id = "favorite-id",
+            host = "edge.example.com",
+            favorite = true,
+            latency = 42,
+            sourceUri = "vless://uuid@edge.example.com:443?token=old#Tokyo-01",
+            name = "Tokyo 01",
+        )
+        val imported = profile(
+            id = "new-id",
+            host = "edge.example.com",
+            sourceUri = "vless://uuid@edge.example.com:443?token=new#Tokyo-01",
+            name = "Tokyo 01",
+        )
+
+        val merged = SubscriptionMerger.merge(
+            currentProfiles = listOf(old),
+            currentSubscriptions = listOf(group),
+            importedProfiles = listOf(imported),
+            draft = SubscriptionDraft(group.name, group.url),
+            selectedProfileId = old.id,
+            now = 1000,
+        ).profiles.single()
+
+        assertEquals("favorite-id", merged.id)
+        assertTrue(merged.favorite)
+        assertEquals(42, merged.latencyMs)
+    }
+
     private fun profile(
         id: String,
         host: String,
         favorite: Boolean = false,
         latency: Int? = null,
+        sourceUri: String? = null,
+        name: String = host,
     ) = ProxyProfile(
         id = id,
-        name = host,
+        name = name,
         type = ProxyType.SOCKS,
         host = host,
         port = 1080,
         outbound = "{}",
         favorite = favorite,
         latencyMs = latency,
+        sourceUri = sourceUri,
         subscriptionId = "group-1",
     )
 }

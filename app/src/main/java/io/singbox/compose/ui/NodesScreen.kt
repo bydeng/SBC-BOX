@@ -432,7 +432,15 @@ private fun SubscriptionChip(
             text,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
             style = MaterialTheme.typography.labelLarge,
-            color = if (selected) androidx.compose.ui.graphics.Color.White else AppSemanticColors.muted,
+            color = if (selected) {
+                if (LocalIsDarkTheme.current) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    androidx.compose.ui.graphics.Color.White
+                }
+            } else {
+                AppSemanticColors.muted
+            },
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
         )
@@ -676,7 +684,7 @@ internal fun latencyColor(latency: Int?): androidx.compose.ui.graphics.Color = w
     else -> AppSemanticColors.rose
 }
 
-private fun ProxyProfile.compactDisplayName(): String {
+internal fun ProxyProfile.compactDisplayName(): String {
     var value = name.trim()
     while (value.isNotEmpty()) {
         val first = value.codePointAt(0)

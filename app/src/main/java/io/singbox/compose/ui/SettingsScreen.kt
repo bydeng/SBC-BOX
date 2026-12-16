@@ -179,6 +179,14 @@ fun SettingsScreen(
             color = MaterialTheme.colorScheme.surface,
             shadowElevation = 2.dp,
             tonalElevation = 0.dp,
+            border = if (LocalIsDarkTheme.current) {
+                androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    AppSemanticColors.line.copy(alpha = 0.55f),
+                )
+            } else {
+                null
+            },
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
@@ -190,14 +198,17 @@ fun SettingsScreen(
                         .clip(RoundedCornerShape(14.dp))
                         .background(
                             androidx.compose.ui.graphics.Brush.linearGradient(
-                                listOf(
-                                    AppSemanticColors.sage,
-                                    if (LocalIsDarkTheme.current) {
-                                        MaterialTheme.colorScheme.primaryContainer
-                                    } else {
-                                        androidx.compose.ui.graphics.Color(0xFF416B58)
-                                    },
-                                ),
+                                if (LocalIsDarkTheme.current) {
+                                    listOf(
+                                        androidx.compose.ui.graphics.Color(0xFF4C7793),
+                                        androidx.compose.ui.graphics.Color(0xFF29465B),
+                                    )
+                                } else {
+                                    listOf(
+                                        AppSemanticColors.sage,
+                                        androidx.compose.ui.graphics.Color(0xFF416B58),
+                                    )
+                                },
                             ),
                         ),
                     contentAlignment = Alignment.Center,
@@ -548,13 +559,22 @@ private fun ThemeSelector(selected: ThemeMode, onSelected: (ThemeMode) -> Unit) 
         ) {
             themes.forEach { (mode, label, icon) ->
                 val active = selected == mode
+                val dark = LocalIsDarkTheme.current
                 Row(
                     modifier = Modifier
                         .weight(1f)
                         .height(36.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(
-                            if (active) MaterialTheme.colorScheme.surface else Color.Transparent,
+                            if (active) {
+                                if (dark) {
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f)
+                                } else {
+                                    MaterialTheme.colorScheme.surface
+                                }
+                            } else {
+                                Color.Transparent
+                            },
                         )
                         .clickable { onSelected(mode) },
                     horizontalArrangement = Arrangement.Center,
@@ -563,14 +583,22 @@ private fun ThemeSelector(selected: ThemeMode, onSelected: (ThemeMode) -> Unit) 
                     Icon(
                         icon,
                         contentDescription = null,
-                        tint = if (active) AppSemanticColors.sage else AppSemanticColors.muted,
+                        tint = if (active) {
+                            if (dark) MaterialTheme.colorScheme.primary else AppSemanticColors.sage
+                        } else {
+                            AppSemanticColors.muted
+                        },
                         modifier = Modifier.size(15.dp),
                     )
                     Text(
                         label,
                         modifier = Modifier.padding(start = 5.dp),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                        color = if (active) AppSemanticColors.sage else AppSemanticColors.muted,
+                        color = if (active) {
+                            if (dark) Color(0xFFDCEBF6) else AppSemanticColors.sage
+                        } else {
+                            AppSemanticColors.muted
+                        },
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                     )
                 }
@@ -961,9 +989,7 @@ private fun UpdateDialog(
 
     UnifiedDialog(
         title = "应用更新",
-        onDismissRequest = {
-            if (!downloading) onDismiss()
-        },
+        onDismissRequest = onDismiss,
         confirmText = confirmText,
         confirmEnabled = confirmEnabled,
         onConfirm = {

@@ -35,11 +35,25 @@ object SubscriptionMerger {
             it.subscriptionId == group.id ||
                 (it.subscriptionId == null && it.identityKey() in importedKeys)
         }
-        val previousByKey = currentProfiles
+        val previousPool = currentProfiles
             .filter { it.subscriptionId == null || it.subscriptionId == group.id }
-            .associateBy { it.identityKey() }
+            .toMutableList()
         val imported = importedProfiles.map { profile ->
-            val previous = previousByKey[profile.identityKey()]
+            val exactIndex = previousPool.indexOfFirst {
+                it.identityKey() == profile.identityKey()
+            }
+            val endpointIndex = if (exactIndex >= 0) {
+                exactIndex
+            } else {
+                previousPool.indexOfFirst {
+                    it.endpointIdentityKey() == profile.endpointIdentityKey()
+                }
+            }
+            val previous = if (endpointIndex >= 0) {
+                previousPool.removeAt(endpointIndex)
+            } else {
+                null
+            }
             profile.copy(
                 id = previous?.id ?: profile.id,
                 latencyMs = previous?.latencyMs,
@@ -64,3 +78,6 @@ object SubscriptionMerger {
 
 internal fun ProxyProfile.identityKey(): String =
     sourceUri ?: "$name|$type|$host|$port|$outbound"
+
+private fun ProxyProfile.endpointIdentityKey(): String =
+    "${type.name}|${host.trim().lowercase()}|$port"

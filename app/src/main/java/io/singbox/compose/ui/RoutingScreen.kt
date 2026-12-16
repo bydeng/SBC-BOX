@@ -23,11 +23,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountTree
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Wifi
@@ -55,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.singbox.compose.data.CustomRouteRule
+import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.RouteTargetResolver
 import io.singbox.compose.data.RuleDownloader
 import io.singbox.compose.data.RoutingMode
@@ -423,32 +427,11 @@ private fun EditCustomRuleTargetDialog(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 290.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-        ) {
-            LazyColumn {
-                item(key = "automatic") {
-                    TargetNodeRow(
-                        title = "自动匹配",
-                        subtitle = "按规则名称和 URL 选择地区节点",
-                        selected = selectedNodeId == null,
-                        onClick = { selectedNodeId = null },
-                    )
-                }
-                items(snapshot.profiles, key = { it.id }) { profile ->
-                    TargetNodeRow(
-                        title = profile.name,
-                        subtitle = "${profile.type.label} · ${profile.host}",
-                        selected = selectedNodeId == profile.id,
-                        onClick = { selectedNodeId = profile.id },
-                    )
-                }
-            }
-        }
+        TargetNodePicker(
+            snapshot = snapshot,
+            selectedNodeId = selectedNodeId,
+            onSelect = { selectedNodeId = it },
+        )
         TextButton(
             onClick = onDelete,
             modifier = Modifier.padding(top = 6.dp),
@@ -519,32 +502,11 @@ private fun AddCustomRuleDialog(
             color = AppSemanticColors.muted,
         )
         Spacer(Modifier.height(6.dp))
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 230.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-        ) {
-            LazyColumn {
-                item(key = "automatic") {
-                    TargetNodeRow(
-                        title = "自动匹配",
-                        subtitle = "按规则名称和 URL 识别地区",
-                        selected = selectedNodeId == null,
-                        onClick = { selectedNodeId = null },
-                    )
-                }
-                items(snapshot.profiles, key = { it.id }) { profile ->
-                    TargetNodeRow(
-                        title = profile.name,
-                        subtitle = "${profile.type.label} · ${profile.host}",
-                        selected = selectedNodeId == profile.id,
-                        onClick = { selectedNodeId = profile.id },
-                    )
-                }
-            }
-        }
+        TargetNodePicker(
+            snapshot = snapshot,
+            selectedNodeId = selectedNodeId,
+            onSelect = { selectedNodeId = it },
+        )
         error?.let {
             Text(
                 it,
@@ -570,39 +532,213 @@ private fun AddCustomRuleDialog(
 }
 
 @Composable
-private fun TargetNodeRow(
-    title: String,
-    subtitle: String,
+private fun TargetNodePicker(
+    snapshot: UiSnapshot,
+    selectedNodeId: String?,
+    onSelect: (String?) -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    val filtered = remember(snapshot.profiles, query) {
+        val keyword = query.trim()
+        if (keyword.isBlank()) {
+            snapshot.profiles
+        } else {
+            snapshot.profiles.filter { profile ->
+                profile.name.contains(keyword, ignoreCase = true) ||
+                    profile.host.contains(keyword, ignoreCase = true) ||
+                    profile.type.label.contains(keyword, ignoreCase = true)
+            }
+        }
+    }
+    Column {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            leadingIcon = {
+                Icon(
+                    Icons.Rounded.Search,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            },
+            placeholder = { Text("搜索名称、地区或协议") },
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 278.dp),
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            tonalElevation = 0.dp,
+        ) {
+            LazyColumn {
+                item(key = "automatic") {
+                    TargetAutoRow(
+                        selected = selectedNodeId == null,
+                        onClick = { onSelect(null) },
+                    )
+                }
+                items(filtered, key = { it.id }) { profile ->
+                    Column {
+                        CompactDivider()
+                        TargetProfileRow(
+                            profile = profile,
+                            selected = selectedNodeId == profile.id,
+                            onClick = { onSelect(profile.id) },
+                        )
+                    }
+                }
+                if (filtered.isEmpty()) {
+                    item(key = "empty") {
+                        Column {
+                            CompactDivider()
+                            Text(
+                                "没有匹配的节点",
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 18.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = AppSemanticColors.muted,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TargetAutoRow(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val semantic = AppSemanticColors
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .background(
+                if (selected) {
+                    semantic.sageSoft.copy(alpha = if (LocalIsDarkTheme.current) 0.72f else 0.72f)
+                } else {
+                    Color.Transparent
+                },
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MiniBadge(
+            tint = semantic.sage,
+            background = semantic.sageSoft,
+            icon = Icons.Rounded.AutoAwesome,
+            size = 36.dp,
+            corner = 12.dp,
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 10.dp),
+        ) {
+            Text(
+                "自动匹配",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                "按规则名称和 URL 识别地区节点",
+                modifier = Modifier.padding(top = 1.dp),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                color = semantic.muted,
+                letterSpacing = 0.sp,
+            )
+        }
+        TargetCheck(selected)
+    }
+}
+
+@Composable
+private fun TargetProfileRow(
+    profile: ProxyProfile,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val semantic = AppSemanticColors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                if (selected) semantic.sageSoft.copy(alpha = 0.58f) else Color.Transparent,
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = selected, onClick = onClick)
+        RegionBadge(
+            name = profile.name,
+            size = 36.dp,
+            corner = 12.dp,
+            fontSize = 13.sp,
+        )
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 4.dp),
+                .padding(start = 10.dp),
         ) {
             Text(
-                title,
+                profile.compactDisplayName(),
                 style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = AppSemanticColors.muted,
+                buildString {
+                    append(profile.type.label)
+                    profile.latencyMs?.let { append(" · $it ms") }
+                },
+                modifier = Modifier.padding(top = 1.dp),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                color = semantic.muted,
+                letterSpacing = 0.sp,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
+        TargetCheck(selected)
+    }
+}
+
+@Composable
+private fun TargetCheck(selected: Boolean) {
+    if (!selected) {
+        Spacer(Modifier.size(24.dp))
+        return
+    }
+    val background = if (LocalIsDarkTheme.current) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        Color(0xFF416B58)
+    }
+    val foreground = if (LocalIsDarkTheme.current) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        Color.White
+    }
+    Box(
+        modifier = Modifier
+            .size(24.dp)
+            .clip(RoundedCornerShape(50))
+            .background(background),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Rounded.Check,
+            contentDescription = "已选择",
+            tint = foreground,
+            modifier = Modifier.size(15.dp),
+        )
     }
 }
 
@@ -641,7 +777,15 @@ private fun RoutingModeCard(mode: RoutingMode, onMode: (RoutingMode) -> Unit) {
                     label = "routing mode container",
                 )
                 val textColor by animateColorAsState(
-                    if (selected) Color.White else AppSemanticColors.muted,
+                    if (selected) {
+                        if (LocalIsDarkTheme.current) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            Color.White
+                        }
+                    } else {
+                        AppSemanticColors.muted
+                    },
                     animationSpec = tween(180),
                     label = "routing mode text",
                 )

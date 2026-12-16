@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.os.ResultReceiver
+import android.util.Log
 import androidx.core.content.IntentCompat
 import io.nekohasekai.libbox.CommandClient
 import io.nekohasekai.libbox.CommandClientHandler
@@ -150,7 +151,8 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
                 shutdownCore()
             }
         }
-        if (ConnectionStateBus.state.value.status != VpnStatus.DISCONNECTED) {
+        val currentStatus = ConnectionStateBus.state.value.status
+        if (currentStatus == VpnStatus.CONNECTING || currentStatus == VpnStatus.CONNECTED) {
             ConnectionStateBus.setDisconnected("VPN 服务已停止")
         }
         super.onDestroy()
@@ -212,7 +214,9 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
             startWifiGuard()
         } catch (error: Throwable) {
             if (isCurrentRequest(request)) {
-                failAndStop(error.message ?: error.javaClass.simpleName)
+                val message = error.message ?: error.javaClass.simpleName
+                Log.e(TAG, "VPN core start failed: $message")
+                failAndStop(message)
             }
         }
     }
@@ -340,6 +344,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
     }
 
     private fun failAndStop(message: String) {
+        Log.e(TAG, "VPN stopped with error: $message")
         repository.clearActiveService()
         ConnectionStateBus.setError(message)
         runCatching { VpnNotification.update(this) }
@@ -747,5 +752,6 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         const val STATUS_RECONNECT_DELAY_MS = 500L
         const val LATENCY_TEST_CONCURRENCY = 8
         const val LATENCY_TEST_URL = "https://www.gstatic.com/generate_204"
+        const val TAG = "SBC-BOX"
     }
 }

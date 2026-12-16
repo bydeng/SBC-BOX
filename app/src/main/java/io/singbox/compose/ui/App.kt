@@ -1,6 +1,7 @@
 package io.singbox.compose.ui
 
 import androidx.annotation.DrawableRes
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -39,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -120,13 +122,29 @@ fun SingBoxApp(
     onOpenNodesHandled: () -> Unit,
 ) {
     var tab by remember { mutableStateOf(AppTab.HOME) }
+    val tabHistory = remember { mutableStateListOf<AppTab>() }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val semantic = AppSemanticColors
     val context = LocalContext.current
+
+    fun navigateTo(target: AppTab) {
+        if (target == tab) return
+        if (target == AppTab.HOME) {
+            tabHistory.clear()
+        } else {
+            tabHistory.add(tab)
+        }
+        tab = target
+    }
+
+    BackHandler(enabled = tab != AppTab.HOME) {
+        tab = tabHistory.removeLastOrNull() ?: AppTab.HOME
+    }
+
     LaunchedEffect(openNodesRequested) {
         if (openNodesRequested) {
-            tab = AppTab.NODES
+            navigateTo(AppTab.NODES)
             onOpenNodesHandled()
         }
     }
@@ -159,7 +177,7 @@ fun SingBoxApp(
                     )
                     BottomBar(
                         selected = tab,
-                        onSelect = { tab = it },
+                        onSelect = ::navigateTo,
                     )
                 }
             },
@@ -198,13 +216,13 @@ fun SingBoxApp(
                                     scope.launch {
                                         snackbar.showSnackbar("请先导入并选择一个节点")
                                     }
-                                    tab = AppTab.NODES
+                                    navigateTo(AppTab.NODES)
                                 } else {
                                     onToggleConnection()
                                 }
                             },
-                            onOpenNodes = { tab = AppTab.NODES },
-                            onOpenRouting = { tab = AppTab.ROUTING },
+                            onOpenNodes = { navigateTo(AppTab.NODES) },
+                            onOpenRouting = { navigateTo(AppTab.ROUTING) },
                             onSelectProfile = onSelectProfile,
                             onFavorite = onFavorite,
                             onUpdateAllSubscriptions = onUpdateAllSubscriptions,

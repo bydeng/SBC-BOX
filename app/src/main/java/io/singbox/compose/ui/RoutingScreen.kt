@@ -2,6 +2,7 @@ package io.singbox.compose.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -515,6 +516,10 @@ private fun CustomRuleEditorPage(
             }
             loading = false
         }
+    }
+
+    BackHandler {
+        if (!loading) onBack()
     }
 
     Column(

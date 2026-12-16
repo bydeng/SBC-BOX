@@ -46,15 +46,16 @@ internal class AndroidLocalDnsResolver(
             context.errorCode(RCODE_SERVFAIL)
             return
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            lookupQ(context, defaultNetwork, network, domain)
-            return
-        }
         executor.execute {
             try {
-                val addresses = defaultNetwork.getAllByName(domain)
+                val host = domain.trimEnd('.')
+                val addresses = defaultNetwork.getAllByName(host)
                     .mapNotNull { it.hostAddress }
-                context.success(addresses.joinToString("\n"))
+                if (addresses.isEmpty()) {
+                    context.errorCode(RCODE_NXDOMAIN)
+                } else {
+                    context.success(addresses.joinToString("\n"))
+                }
             } catch (_: UnknownHostException) {
                 context.errorCode(RCODE_NXDOMAIN)
             } catch (_: Throwable) {
@@ -101,68 +102,6 @@ internal class AndroidLocalDnsResolver(
             signal,
             callback,
         )
-    }
-
-    @RequiresApi(Build.VERSION_CODES.Q)
-    private fun lookupQ(
-        lookupContext: ExchangeContext,
-        defaultNetwork: Network,
-        network: String,
-        domain: String,
-    ) {
-        val signal = CancellationSignal()
-        lookupContext.onCancel(object : Func {
-            override fun invoke() {
-                signal.cancel()
-            }
-        })
-        val callback = object : DnsResolver.Callback<Collection<InetAddress>> {
-            override fun onAnswer(answer: Collection<InetAddress>, rcode: Int) {
-                if (rcode != 0) {
-                    lookupContext.errorCode(rcode)
-                    return
-                }
-                @Suppress("UNCHECKED_CAST")
-                val addresses = (answer as Collection<InetAddress?>)
-                    .mapNotNull { it?.hostAddress }
-                lookupContext.success(addresses.joinToString("\n"))
-            }
-
-            override fun onError(error: DnsResolver.DnsException) {
-                val cause = error.cause
-                if (cause is ErrnoException) {
-                    lookupContext.errnoCode(cause.errno)
-                } else {
-                    lookupContext.errorCode(RCODE_SERVFAIL)
-                }
-            }
-        }
-        val type = when {
-            network.endsWith("4") -> DnsResolver.TYPE_A
-            network.endsWith("6") -> DnsResolver.TYPE_AAAA
-            else -> null
-        }
-        val resolver = DnsResolver.getInstance()
-        if (type != null) {
-            resolver.query(
-                defaultNetwork,
-                domain,
-                type,
-                DnsResolver.FLAG_NO_RETRY,
-                executor,
-                signal,
-                callback,
-            )
-        } else {
-            resolver.query(
-                defaultNetwork,
-                domain,
-                DnsResolver.FLAG_NO_RETRY,
-                executor,
-                signal,
-                callback,
-            )
-        }
     }
 
     private companion object {

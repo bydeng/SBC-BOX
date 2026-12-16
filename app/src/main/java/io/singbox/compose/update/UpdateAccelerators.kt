@@ -121,6 +121,20 @@ fun sortUpdateEndpointResults(
         .thenBy { it.accelerator.name.lowercase() },
 )
 
+fun updateEndpointFetchOrder(
+    results: List<UpdateEndpointResult>,
+    selectedEndpointId: String?,
+): List<UpdateAccelerator> {
+    val available = sortUpdateEndpointResults(results).filter { it.available }
+    return if (selectedEndpointId == null) {
+        available.map { it.accelerator }
+    } else {
+        available
+            .filter { it.accelerator.id == selectedEndpointId }
+            .map { it.accelerator }
+    }
+}
+
 fun parseCustomAccelerators(raw: String): List<UpdateAccelerator> {
     return runCatching {
         val array = JSONArray(raw)
@@ -164,9 +178,23 @@ class UpdateAcceleratorStore(context: Context) {
             .apply()
     }
 
+    fun loadSelectedId(): String? =
+        preferences.getString(KEY_SELECTED, null)?.takeIf { it.isNotBlank() }
+
+    fun saveSelectedId(acceleratorId: String?) {
+        val editor = preferences.edit()
+        if (acceleratorId.isNullOrBlank()) {
+            editor.remove(KEY_SELECTED)
+        } else {
+            editor.putString(KEY_SELECTED, acceleratorId)
+        }
+        editor.apply()
+    }
+
     private companion object {
         const val PREFERENCES_NAME = "update_accelerators"
         const val KEY_CUSTOM = "custom"
+        const val KEY_SELECTED = "selected"
     }
 }
 

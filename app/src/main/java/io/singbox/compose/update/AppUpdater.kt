@@ -36,28 +36,50 @@ data class AppUpdate(
 data class AppUpdateCheck(
     val update: AppUpdate?,
     val endpoints: List<UpdateEndpointResult>,
+    val error: String? = null,
 )
 
 class AppUpdater(private val context: Context) {
     suspend fun findLatestUpdate(
         accelerators: List<UpdateAccelerator>,
+        selectedEndpointId: String? = null,
     ): AppUpdateCheck = withContext(Dispatchers.IO) {
         val endpoints = probeEndpointsInternal(LATEST_RELEASE_URL, accelerators)
         val available = endpoints.filter { it.available }
         if (available.isEmpty()) {
             error("无法访问 GitHub 更新服务，请检查网络或添加可用的加速地址")
         }
+        val fetchOrder = updateEndpointFetchOrder(endpoints, selectedEndpointId)
+        if (selectedEndpointId != null && fetchOrder.isEmpty()) {
+            val selectedName = endpoints
+                .firstOrNull { it.accelerator.id == selectedEndpointId }
+                ?.accelerator
+                ?.name
+                ?: "所选线路"
+            return@withContext AppUpdateCheck(
+                update = null,
+                endpoints = endpoints,
+                error = "$selectedName 当前不可用，请改选其他线路或切换自动选择",
+            )
+        }
 
         var lastFailure: Exception? = null
-        for (endpoint in available) {
+        for (accelerator in fetchOrder) {
             try {
-                val update = fetchLatestUpdate(endpoint.accelerator)
+                val update = fetchLatestUpdate(accelerator)
                 return@withContext AppUpdateCheck(update, endpoints)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
                 lastFailure = failure
             }
+        }
+        if (selectedEndpointId != null) {
+            return@withContext AppUpdateCheck(
+                update = null,
+                endpoints = endpoints,
+                error = "所选线路检查更新失败：${lastFailure?.message ?: "未知错误"}",
+            )
         }
         error("检查更新失败：${lastFailure?.message ?: "所有线路均不可用"}")
     }

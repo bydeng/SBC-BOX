@@ -68,6 +68,36 @@ class UpdateAcceleratorsTest {
     }
 
     @Test
+    fun manualSelectionUsesOnlyTheChosenAvailableEndpoint() {
+        val results = listOf(
+            UpdateEndpointResult(accelerator("fast"), latencyMs = 40),
+            UpdateEndpointResult(accelerator("chosen"), latencyMs = 380),
+            UpdateEndpointResult(accelerator("offline"), error = "连接超时"),
+        )
+
+        assertEquals(
+            listOf("chosen"),
+            updateEndpointFetchOrder(results, "chosen").map { it.name },
+        )
+        assertTrue(updateEndpointFetchOrder(results, "offline").isEmpty())
+        assertTrue(updateEndpointFetchOrder(results, "missing").isEmpty())
+    }
+
+    @Test
+    fun automaticSelectionUsesLatencyOrderAndExcludesFailures() {
+        val results = listOf(
+            UpdateEndpointResult(accelerator("slow"), latencyMs = 420),
+            UpdateEndpointResult(accelerator("offline"), error = "连接超时"),
+            UpdateEndpointResult(accelerator("fast"), latencyMs = 85),
+        )
+
+        assertEquals(
+            listOf("fast", "slow"),
+            updateEndpointFetchOrder(results, null).map { it.name },
+        )
+    }
+
+    @Test
     fun persistsValidCustomAcceleratorsAndDropsDuplicates() {
         val first = appendCustomUpdateAccelerator(emptyList(), "https://mirror.example")
             .getOrThrow()

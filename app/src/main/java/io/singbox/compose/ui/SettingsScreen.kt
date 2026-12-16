@@ -92,6 +92,7 @@ import io.singbox.compose.update.UpdateAccelerator
 import io.singbox.compose.update.UpdateAcceleratorStore
 import io.singbox.compose.update.UpdateEndpointResult
 import io.singbox.compose.update.appendCustomUpdateAccelerator
+import io.singbox.compose.update.updateEndpointFetchOrder
 import io.singbox.compose.update.updateEndpointCandidates
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -1047,9 +1048,20 @@ private fun UpdateDialog(
     val initialCustomAccelerators = remember(acceleratorStore) {
         acceleratorStore.loadCustom()
     }
+    val initialCandidates = remember(initialCustomAccelerators) {
+        updateEndpointCandidates(initialCustomAccelerators)
+    }
+    val initialSelectedEndpointId = remember(acceleratorStore, initialCandidates) {
+        acceleratorStore.loadSelectedId()?.takeIf { selectedId ->
+            initialCandidates.any { it.id == selectedId }
+        }
+    }
     val scope = rememberCoroutineScope()
     var customAccelerators by remember {
         mutableStateOf(initialCustomAccelerators)
+    }
+    var selectedEndpointId by remember {
+        mutableStateOf(initialSelectedEndpointId)
     }
     var checkRequest by remember { mutableIntStateOf(0) }
     var probeRequest by remember { mutableStateOf<Int?>(null) }
@@ -1067,8 +1079,7 @@ private fun UpdateDialog(
     }
     var endpointResults by remember {
         mutableStateOf(
-            updateEndpointCandidates(initialCustomAccelerators)
-                .map { UpdateEndpointResult(it) },
+            initialCandidates.map { UpdateEndpointResult(it) },
         )
     }
     val installPermissionLauncher = rememberLauncherForActivityResult(
@@ -1116,10 +1127,11 @@ private fun UpdateDialog(
         val candidates = updateEndpointCandidates(customAccelerators)
         endpointResults = candidates.map { UpdateEndpointResult(it) }
         try {
-            val outcome = updater.findLatestUpdate(candidates)
+            val outcome = updater.findLatestUpdate(candidates, selectedEndpointId)
             update = outcome.update
             probeTargetUrl = outcome.update?.apkUrl ?: AppUpdater.LATEST_RELEASE_URL
             endpointResults = outcome.endpoints
+            error = outcome.error
             checking = false
             if (outcome.update != null) {
                 endpointResults = candidates.map { UpdateEndpointResult(it) }
@@ -1160,12 +1172,30 @@ private fun UpdateDialog(
         }
     }
 
+    fun selectEndpoint(acceleratorId: String?) {
+        if (selectedEndpointId == acceleratorId) return
+        selectedEndpointId = acceleratorId
+        acceleratorStore.saveSelectedId(acceleratorId)
+        error = null
+        if (update == null && !checking) {
+            checking = true
+            probing = true
+            checkRequest += 1
+        }
+    }
+
     val availableEndpointCount = endpointResults.count { it.available }
+    val selectedEndpointResult = selectedEndpointId?.let { selectedId ->
+        endpointResults.firstOrNull { it.accelerator.id == selectedId }
+    }
+    val selectedEndpointAvailable = selectedEndpointId == null || selectedEndpointResult?.available == true
+    val selectedEndpointName = selectedEndpointResult?.accelerator?.name ?: "所选线路"
     val confirmText = when {
         checking -> "检查中"
         downloading -> "下载中"
         downloadedApk != null -> "安装更新"
         update != null && probing -> "检测中"
+        update != null && selectedEndpointId != null && !selectedEndpointAvailable -> "所选线路不可用"
         update != null && availableEndpointCount > 0 -> "下载并安装"
         update != null -> "暂无可用线路"
         else -> "重新检查"
@@ -1173,13 +1203,17 @@ private fun UpdateDialog(
     val confirmEnabled = when {
         checking || downloading -> false
         downloadedApk != null -> true
-        update != null -> !probing && availableEndpointCount > 0
+        update != null -> !probing && availableEndpointCount > 0 && selectedEndpointAvailable
         else -> !probing
     }
     val cardCaption = when {
-        update != null -> "按 APK 线路延迟从低到高排序，失败时自动换线。"
         checking -> "正在检测线路延迟，延迟越低越靠前。"
-        else -> "按版本接口延迟排序；下载前会重新检测 APK 线路延迟。"
+        selectedEndpointId != null && !probing && !selectedEndpointAvailable ->
+            "已选择 $selectedEndpointName，但当前不可用；请改选其他线路或切换自动选择。"
+        selectedEndpointId != null ->
+            "已手动选择 $selectedEndpointName；版本检查和 APK 下载仅使用该线路。"
+        update != null -> "自动选择：按 APK 线路延迟从低到高排序，失败时自动换线。"
+        else -> "自动选择：按版本接口延迟排序；下载前会重新检测 APK 线路延迟。"
     }
     val displayedEndpoints = endpointResults.ifEmpty {
         updateEndpointCandidates(customAccelerators).map { UpdateEndpointResult(it) }
@@ -1197,12 +1231,16 @@ private fun UpdateDialog(
             when {
                 downloaded != null -> install(downloaded)
                 available != null -> scope.launch {
-                    val orderedAccelerators = endpointResults
-                        .filter { it.available }
-                        .sortedBy { it.latencyMs ?: Long.MAX_VALUE }
-                        .map { it.accelerator }
+                    val orderedAccelerators = updateEndpointFetchOrder(
+                        results = endpointResults,
+                        selectedEndpointId = selectedEndpointId,
+                    )
                     if (orderedAccelerators.isEmpty()) {
-                        error = "没有可用的下载线路，请先重新检测延迟"
+                        error = if (selectedEndpointId != null) {
+                            "所选线路当前不可用，请改选其他线路或切换自动选择"
+                        } else {
+                            "没有可用的下载线路，请先重新检测延迟"
+                        }
                         return@launch
                     }
                     downloading = true
@@ -1337,9 +1375,12 @@ private fun UpdateDialog(
         }
         UpdateAcceleratorsCard(
             results = displayedEndpoints,
+            selectedEndpointId = selectedEndpointId,
             probing = probing,
             controlsEnabled = !checking && !downloading && !probing,
             caption = cardCaption,
+            onSelectAuto = { selectEndpoint(null) },
+            onSelectEndpoint = { accelerator -> selectEndpoint(accelerator.id) },
             onRefresh = {
                 error = null
                 if (update != null) {
@@ -1368,6 +1409,10 @@ private fun UpdateDialog(
                     if (updated.size != customAccelerators.size) {
                         customAccelerators = updated
                         acceleratorStore.saveCustom(updated)
+                        if (selectedEndpointId == accelerator.id) {
+                            selectedEndpointId = null
+                            acceleratorStore.saveSelectedId(null)
+                        }
                         refreshAfterAcceleratorChange()
                     }
                 }
@@ -1379,9 +1424,12 @@ private fun UpdateDialog(
 @Composable
 private fun UpdateAcceleratorsCard(
     results: List<UpdateEndpointResult>,
+    selectedEndpointId: String?,
     probing: Boolean,
     controlsEnabled: Boolean,
     caption: String,
+    onSelectAuto: () -> Unit,
+    onSelectEndpoint: (UpdateAccelerator) -> Unit,
     onRefresh: () -> Unit,
     onAdd: (String) -> String?,
     onDelete: (UpdateAccelerator) -> Unit,
@@ -1422,12 +1470,20 @@ private fun UpdateAcceleratorsCard(
             }
             Spacer(Modifier.height(7.dp))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                UpdateAutoEndpointRow(
+                    selected = selectedEndpointId == null,
+                    probing = probing,
+                    controlsEnabled = controlsEnabled,
+                    onClick = onSelectAuto,
+                )
                 results.forEachIndexed { index, result ->
                     UpdateEndpointRow(
                         rank = index + 1,
                         result = result,
+                        selected = selectedEndpointId == result.accelerator.id,
                         probing = probing,
                         controlsEnabled = controlsEnabled,
+                        onClick = { onSelectEndpoint(result.accelerator) },
                         onDelete = onDelete,
                     )
                 }
@@ -1488,7 +1544,9 @@ private fun UpdateAcceleratorsCard(
         ) {
             Text(
                 "$caption\n\n前缀会自动补 /；也可使用含 {url} 的模板，" +
-                    "最多 $MAX_CUSTOM_UPDATE_ACCELERATORS 个。",
+                    "最多 $MAX_CUSTOM_UPDATE_ACCELERATORS 个。\n\n" +
+                    "点击线路可手动固定该线路；手动线路不可用时不会自动切换，" +
+                    "请在列表中选择其他线路或切回自动选择。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = AppSemanticColors.muted,
             )
@@ -1497,13 +1555,97 @@ private fun UpdateAcceleratorsCard(
 }
 
 @Composable
+private fun UpdateAutoEndpointRow(
+    selected: Boolean,
+    probing: Boolean,
+    controlsEnabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val semantic = AppSemanticColors
+    val dark = LocalIsDarkTheme.current
+    val accent = if (dark) MaterialTheme.colorScheme.primary else semantic.sage
+    val onAccent = if (dark) MaterialTheme.colorScheme.onPrimary else Color.White
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 46.dp),
+        color = if (selected) {
+            semantic.sageSoft.copy(alpha = if (dark) 0.62f else 0.58f)
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        shape = RoundedCornerShape(14.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (selected) {
+                semantic.sage.copy(alpha = 0.58f)
+            } else {
+                AppSemanticColors.line.copy(alpha = 0.52f)
+            },
+        ),
+        shadowElevation = 1.dp,
+        tonalElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = controlsEnabled, onClick = onClick)
+                .padding(horizontal = 9.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(23.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (selected) accent else AppSemanticColors.blueSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(if (selected) R.drawable.ic_check else R.drawable.ic_sync),
+                    contentDescription = null,
+                    tint = if (selected) onAccent else AppSemanticColors.blue,
+                    modifier = Modifier.size(if (selected) 13.dp else 14.dp),
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 8.dp),
+            ) {
+                Text(
+                    "自动选择",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    if (probing) "正在检测线路延迟…" else "按延迟优先，失败时自动换线",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AppSemanticColors.subtle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun UpdateEndpointRow(
     rank: Int,
     result: UpdateEndpointResult,
+    selected: Boolean,
     probing: Boolean,
     controlsEnabled: Boolean,
+    onClick: () -> Unit,
     onDelete: (UpdateAccelerator) -> Unit,
 ) {
+    val semantic = AppSemanticColors
+    val dark = LocalIsDarkTheme.current
+    val accent = if (dark) MaterialTheme.colorScheme.primary else semantic.sage
+    val onAccent = if (dark) MaterialTheme.colorScheme.onPrimary else Color.White
     val latencyText = when {
         probing -> "检测中…"
         result.latencyMs != null -> "${result.latencyMs} ms"
@@ -1524,11 +1666,19 @@ private fun UpdateEndpointRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 46.dp),
-        color = MaterialTheme.colorScheme.surface,
+        color = if (selected) {
+            semantic.sageSoft.copy(alpha = if (dark) 0.62f else 0.58f)
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
         shape = RoundedCornerShape(14.dp),
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            AppSemanticColors.line.copy(alpha = 0.52f),
+            if (selected) {
+                semantic.sage.copy(alpha = 0.58f)
+            } else {
+                semantic.line.copy(alpha = 0.52f)
+            },
         ),
         shadowElevation = 1.dp,
         tonalElevation = 0.dp,
@@ -1536,6 +1686,10 @@ private fun UpdateEndpointRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .clickable(
+                    enabled = controlsEnabled && result.available,
+                    onClick = onClick,
+                )
                 .padding(
                     start = 9.dp,
                     top = 5.dp,
@@ -1548,15 +1702,24 @@ private fun UpdateEndpointRow(
                 modifier = Modifier
                     .size(23.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(AppSemanticColors.blueSoft),
+                    .background(if (selected) accent else semantic.blueSoft),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    rank.toString(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AppSemanticColors.blue,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                if (selected) {
+                    Icon(
+                        painterResource(R.drawable.ic_check),
+                        contentDescription = null,
+                        tint = onAccent,
+                        modifier = Modifier.size(13.dp),
+                    )
+                } else {
+                    Text(
+                        rank.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = semantic.blue,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
             Column(
                 modifier = Modifier

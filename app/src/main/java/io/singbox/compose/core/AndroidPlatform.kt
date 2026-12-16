@@ -230,10 +230,11 @@ class AndroidPlatform(
                 }
             }
         }
+        // VALIDATED is a mutable capability and is rejected by requestNetwork /
+        // registerBestMatchingNetworkCallback. It is checked in the callback.
         val request = NetworkRequest.Builder()
             .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
-            .addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
             .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
             .build()
         when {

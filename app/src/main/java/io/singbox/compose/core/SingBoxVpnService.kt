@@ -739,7 +739,9 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         override fun writeLogs(messageList: LogIterator) {
             while (messageList.hasNext()) {
                 val entry = messageList.next()
-                Log.w("${TAG}-CORE", "${entry.level}: ${entry.message}")
+                if (entry.level <= 3) {
+                    Log.w("${TAG}-CORE", "${entry.level}: ${entry.message}")
+                }
             }
         }
 

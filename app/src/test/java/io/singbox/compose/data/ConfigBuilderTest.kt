@@ -20,6 +20,12 @@ class ConfigBuilderTest {
 
         assertEquals("proxy", route.getString("final"))
         assertEquals("dns-remote", route.getString("default_domain_resolver"))
+        assertEquals(
+            "dns-direct",
+            config.getJSONArray("outbounds").objects()
+                .first { it.getString("tag") == "proxy" }
+                .getString("domain_resolver"),
+        )
         assertEquals("tun", inbound.getString("type"))
         assertEquals("hijack", inbound.getString("dns_mode"))
         assertEquals("mixed", mixedInbound.getString("type"))
@@ -312,6 +318,34 @@ class ConfigBuilderTest {
 
         assertTrue("proxy" in tags)
         assertFalse("node-obsolete" in tags)
+    }
+
+    @Test
+    fun proxyServerDomainsUseDirectDnsToAvoidBootstrapLoops() {
+        val selected = sampleProfile()
+        val alternative = selected.copy(
+            id = "node-2",
+            name = "Alternative",
+            host = "alternative.example.com",
+            outbound = """{"type":"socks","server":"alternative.example.com","server_port":1080}""",
+        )
+        val outbounds = JSONObject(
+            ConfigBuilder.build(
+                selected,
+                RoutingSettings(),
+                profiles = listOf(selected, alternative),
+            ),
+        ).getJSONArray("outbounds").objects()
+
+        assertEquals(
+            "dns-direct",
+            outbounds.first { it.getString("tag") == "proxy" }.getString("domain_resolver"),
+        )
+        assertEquals(
+            "dns-direct",
+            outbounds.first { it.getString("tag") == "node-node-2" }
+                .getString("domain_resolver"),
+        )
     }
 
     @Test

@@ -18,6 +18,7 @@ object ConfigBuilder {
         val proxy = OutboundSanitizer.sanitize(JSONObject(profile.outbound))
             .outbound
             .put("tag", "proxy")
+            .put("domain_resolver", "dns-direct")
         val outbounds = JSONArray()
             .put(proxy)
             .put(JSONObject().put("type", "direct").put("tag", "direct"))
@@ -26,7 +27,10 @@ object ConfigBuilder {
         profiles.distinctBy { it.id }.forEach { node ->
             val tag = profileNodeTag(node.id)
             val outbound = runCatching {
-                OutboundSanitizer.sanitize(JSONObject(node.outbound)).outbound.put("tag", tag)
+                OutboundSanitizer.sanitize(JSONObject(node.outbound))
+                    .outbound
+                    .put("tag", tag)
+                    .put("domain_resolver", "dns-direct")
             }.getOrNull() ?: return@forEach
             profileTags[node.id] = tag
             outbounds.put(outbound)

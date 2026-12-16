@@ -393,7 +393,7 @@ object ConfigBuilder {
         buildDnsServer(
             value = value,
             tag = "dns-validation",
-            detour = "direct",
+            detour = null,
             bootstrapResolver = "dns-local",
         )
         null
@@ -411,17 +411,16 @@ object ConfigBuilder {
             .put("type", "local")
             .put("tag", "dns-local")
             .put("prefer_go", true)
-            .put("detour", "direct")
         val directServer = buildDnsServer(
             value = appSettings.directDns,
             tag = "dns-direct",
-            detour = "direct",
+            detour = null,
             bootstrapResolver = "dns-local",
         )
         val remoteServer = buildDnsServer(
             value = appSettings.remoteDns,
             tag = "dns-remote",
-            detour = if (routing.mode == RoutingMode.DIRECT) "direct" else "proxy",
+            detour = if (routing.mode == RoutingMode.DIRECT) null else "proxy",
             bootstrapResolver = "dns-direct",
         )
         val servers = JSONArray()
@@ -555,16 +554,18 @@ object ConfigBuilder {
     private fun buildDnsServer(
         value: String,
         tag: String,
-        detour: String,
+        detour: String?,
         bootstrapResolver: String,
     ): JSONObject {
+        val detourTag = detour?.trim()?.takeIf {
+            it.isNotEmpty() && !it.equals("direct", ignoreCase = true)
+        }
         val normalized = value.trim().ifBlank { "local" }
         if (normalized.equals("local", ignoreCase = true)) {
             return JSONObject()
                 .put("type", "local")
                 .put("tag", tag)
                 .put("prefer_go", true)
-                .put("detour", detour)
         }
         val withScheme = if ("://" in normalized) normalized else "udp://$normalized"
         val uri = runCatching { URI(withScheme) }
@@ -573,7 +574,9 @@ object ConfigBuilder {
         val server = JSONObject()
             .put("tag", tag)
             .put("server", host.removeSurrounding("[", "]"))
-            .put("detour", detour)
+            .apply {
+                detourTag?.let { put("detour", it) }
+            }
         uri.port.takeIf { it > 0 }?.let { server.put("server_port", it) }
         when (uri.scheme?.lowercase()) {
             "https" -> {

@@ -73,11 +73,12 @@ class ConfigBuilderTest {
         val fakeServer = dnsServer(config, "dns-fake")
         val localServer = dnsServer(config, "dns-local")
         assertEquals("223.5.5.5", directServer.getString("server"))
-        assertEquals("direct", directServer.getString("detour"))
+        assertFalse(directServer.has("detour"))
         assertEquals("8.8.8.8", remoteServer.getString("server"))
         assertEquals("proxy", remoteServer.getString("detour"))
         assertEquals("198.19.0.0/16", fakeServer.getString("inet4_range"))
         assertTrue(localServer.getBoolean("prefer_go"))
+        assertFalse(localServer.has("detour"))
 
         val queryReject = dnsRules.first()
         assertEquals("reject", queryReject.getString("action"))
@@ -229,7 +230,7 @@ class ConfigBuilderTest {
         assertEquals("direct", config.getJSONObject("route").getString("final"))
         assertEquals("dns-direct", config.getJSONObject("route").getString("default_domain_resolver"))
         assertEquals("dns-direct", dns.getString("final"))
-        assertEquals("direct", dnsServer(config, "dns-remote").getString("detour"))
+        assertFalse(dnsServer(config, "dns-remote").has("detour"))
         assertTrue((0 until dns.getJSONArray("servers").length()).none {
             dns.getJSONArray("servers").getJSONObject(it).getString("tag") == "dns-fake"
         })

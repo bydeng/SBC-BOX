@@ -119,6 +119,14 @@ enum class TunImplementation {
     MIXED,
 }
 
+object DnsDefaults {
+    const val DIRECT_DNS = "https://223.5.5.5/dns-query"
+    const val REMOTE_DNS = "https://8.8.8.8/dns-query"
+    const val LEGACY_DIRECT_DNS = "local"
+    const val LEGACY_REMOTE_DNS = "https://1.1.1.1/dns-query"
+    const val POLICY_VERSION = 2
+}
+
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val quickTileRequested: Boolean = false,
@@ -128,8 +136,8 @@ data class AppSettings(
     val appPackages: Set<String> = emptySet(),
     val appListAccessConfirmed: Boolean = false,
     val blockedWifiSsids: Set<String> = emptySet(),
-    val directDns: String = "local",
-    val remoteDns: String = "https://1.1.1.1/dns-query",
+    val directDns: String = DnsDefaults.DIRECT_DNS,
+    val remoteDns: String = DnsDefaults.REMOTE_DNS,
     val runtimeMode: RuntimeMode = RuntimeMode.VPN,
     val tunImplementation: TunImplementation = TunImplementation.GVISOR,
     val ipv6Enabled: Boolean = false,

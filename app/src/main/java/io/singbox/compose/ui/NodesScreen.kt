@@ -29,7 +29,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Sync
@@ -37,6 +36,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.singbox.compose.core.LatencyTestBus
+import io.singbox.compose.core.LatencyTestState
 import io.singbox.compose.R
 import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.ShareLinkParser
@@ -183,7 +184,12 @@ fun NodesScreen(
                         SoftIconButton(
                             onClick = onRequestLatencyTest,
                             iconRes = R.drawable.ic_speed,
-                            contentDescription = "节点测速",
+                            contentDescription = if (latencyState.running) {
+                                "正在测速 ${latencyState.completedCount}/${latencyState.totalCount}"
+                            } else {
+                                "全部节点测速"
+                            },
+                            enabled = !latencyState.running,
                         )
                         SoftIconButton(
                             onClick = { showImport = true },
@@ -262,6 +268,14 @@ fun NodesScreen(
                             )
                         }
                     }
+                }
+                if (
+                    latencyState.running ||
+                    latencyState.error.isNotBlank() ||
+                    latencyState.expectedProfileIds.isNotEmpty()
+                ) {
+                    Spacer(Modifier.height(8.dp))
+                    LatencyTestProgressCard(latencyState)
                 }
                 Spacer(Modifier.height(4.dp))
             }
@@ -352,6 +366,100 @@ fun NodesScreen(
                 contentPadding = PaddingValues(0.dp),
             ) {
                 Text("删除这个节点", color = AppSemanticColors.rose)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LatencyTestProgressCard(state: LatencyTestState) {
+    val semantic = AppSemanticColors
+    val statusColor = when {
+        state.error.isNotBlank() && !state.running -> semantic.rose
+        state.running -> semantic.blue
+        state.failedCount > 0 -> semantic.sand
+        else -> semantic.sage
+    }
+    val title = when {
+        state.running -> "正在测速"
+        state.error.isNotBlank() -> "测速未完成"
+        state.failedCount > 0 -> "测速完成"
+        else -> "全部完成"
+    }
+    val detail = when {
+        state.error.isNotBlank() && !state.running -> state.error
+        state.running -> buildString {
+            append("成功 ${state.successCount}")
+            append(" · 失败 ${state.failedCount}")
+            append(" · 剩余 ${(state.totalCount - state.completedCount).coerceAtLeast(0)}")
+        }
+        state.failedCount > 0 -> "成功 ${state.successCount} · 失败 ${state.failedCount}"
+        else -> "成功 ${state.successCount} 个节点"
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(17.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            semantic.line.copy(alpha = 0.72f),
+        ),
+        tonalElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MiniBadge(
+                tint = statusColor,
+                background = statusColor.copy(alpha = 0.14f),
+                iconRes = R.drawable.ic_speed,
+                size = 32.dp,
+                corner = 11.dp,
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        title,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "${state.completedCount} / ${state.totalCount}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = statusColor,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Spacer(Modifier.height(5.dp))
+                LinearProgressIndicator(
+                    progress = { state.progress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(4.dp)),
+                    color = statusColor,
+                    trackColor = semantic.line.copy(alpha = 0.42f),
+                )
+                Text(
+                    detail,
+                    modifier = Modifier.padding(top = 5.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                    color = if (state.error.isNotBlank() && !state.running) {
+                        semantic.rose
+                    } else {
+                        semantic.muted
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

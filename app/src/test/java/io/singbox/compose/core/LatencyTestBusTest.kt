@@ -21,6 +21,11 @@ class LatencyTestBusTest {
         assertEquals("超时", state.errors["failed"])
         assertTrue(state.errors.isNotEmpty())
         assertFalse(state.running)
+        assertEquals(2, state.totalCount)
+        assertEquals(2, state.completedCount)
+        assertEquals(1, state.successCount)
+        assertEquals(1, state.failedCount)
+        assertEquals(1f, state.progress)
     }
 
     @Test
@@ -68,5 +73,27 @@ class LatencyTestBusTest {
         assertEquals(ids.size, state.results.size)
         assertTrue(state.errors.isEmpty())
         assertFalse(state.running)
+        assertEquals(ids.size, state.completedCount)
+        assertEquals(1f, state.progress)
+    }
+
+    @Test
+    fun reportsLiveProgressWhileNodesAreStillPending() {
+        val runId = LatencyTestBus.start(listOf("fast", "slow", "down"))
+
+        LatencyTestBus.update(runId, "fast", 35)
+        var state = LatencyTestBus.state.value
+        assertEquals(1, state.completedCount)
+        assertEquals(3, state.totalCount)
+        assertEquals(1, state.successCount)
+        assertEquals(0, state.failedCount)
+        assertTrue(state.running)
+
+        LatencyTestBus.failNode(runId, "down", "deadline exceeded")
+        state = LatencyTestBus.state.value
+        assertEquals(2, state.completedCount)
+        assertEquals(1, state.failedCount)
+        assertEquals(2f / 3f, state.progress, 0.0001f)
+        assertTrue(state.running)
     }
 }

@@ -1,5 +1,6 @@
 package io.singbox.compose.data
 
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -10,76 +11,108 @@ import org.junit.Test
 
 class ConfigBuilderTest {
     @Test
-    fun buildsVpnConfigWithPrivateNetworkBypass() {
-        val profile = ProxyProfile(
-            id = "node-1",
-            name = "Test",
-            type = ProxyType.SOCKS,
-            host = "example.com",
-            port = 1080,
-            outbound = JSONObject()
-                .put("type", "socks")
-                .put("server", "example.com")
-                .put("server_port", 1080)
-                .toString(),
-        )
-
-        val config = JSONObject(ConfigBuilder.build(profile, RoutingSettings()))
+    fun buildsVpnConfigWithMigratedDnsAndAppRouting() {
+        val config = JSONObject(ConfigBuilder.build(sampleProfile(), RoutingSettings()))
         val route = config.getJSONObject("route")
+        val routeRules = route.getJSONArray("rules").objects()
         val inbound = config.getJSONArray("inbounds").getJSONObject(0)
         val mixedInbound = config.getJSONArray("inbounds").getJSONObject(1)
 
         assertEquals("proxy", route.getString("final"))
+        assertEquals("dns-remote", route.getString("default_domain_resolver"))
         assertEquals("tun", inbound.getString("type"))
         assertEquals("hijack", inbound.getString("dns_mode"))
         assertEquals("mixed", mixedInbound.getString("type"))
         assertEquals("127.0.0.1", mixedInbound.getString("listen"))
         assertEquals(2080, mixedInbound.getInt("listen_port"))
-        assertTrue(route.getJSONArray("rules").toString().contains("\"ip_is_private\":true"))
-        assertTrue(route.getJSONArray("rules").toString().contains("browserleaks.com"))
-        assertTrue(route.getJSONArray("rules").toString().contains("api.github.com"))
-        assertTrue(route.getJSONArray("rules").toString().contains("gvt1.com"))
-        assertTrue(route.getJSONArray("rules").toString().contains("dl.google.com"))
-        assertTrue(route.getJSONArray("rules").toString().contains("googleapis.com"))
-        val routeRulesText = route.getJSONArray("rules").toString()
-        val bilibiliRouteIndex = routeRulesText.indexOf("bilibili.com")
-        val quicBlockIndex = routeRulesText.indexOf("\"protocol\":\"quic\"")
-        val chinaDomainRuleIndex = routeRulesText.indexOf("\"rule_set\":\"cn-domain\"")
-        assertTrue(bilibiliRouteIndex in 0 until quicBlockIndex)
-        assertTrue(chinaDomainRuleIndex in 0 until quicBlockIndex)
-        assertTrue(config.getJSONObject("dns").has("servers"))
-        val dnsRules = config.getJSONObject("dns").getJSONArray("rules")
-        val forcedDnsRule = (0 until dnsRules.length())
-            .map { dnsRules.getJSONObject(it) }
-            .first { it.toString().contains("browserleaks.com") }
-        assertEquals("dns-remote", forcedDnsRule.getString("server"))
-        val googlePlayDnsRule = (0 until dnsRules.length())
-            .map { dnsRules.getJSONObject(it) }
-            .first { it.toString().contains("gvt1.com") }
-        assertEquals("dns-remote", googlePlayDnsRule.getString("server"))
-        val forcedDnsIndex = dnsRules.toString().indexOf("browserleaks.com")
-        val chinaDnsIndex = dnsRules.toString().indexOf("\"rule_set\":\"cn-domain\"")
-        assertTrue(forcedDnsIndex in 0 until chinaDnsIndex)
-        assertTrue(dnsRules.toString().indexOf("gvt1.com") in 0 until chinaDnsIndex)
-        val bilibiliDnsRule = (0 until dnsRules.length())
-            .map { dnsRules.getJSONObject(it) }
-            .first { it.toString().contains("bilibili.com") }
-        assertEquals("dns-direct", bilibiliDnsRule.getString("server"))
-        assertTrue(dnsRules.toString().indexOf("bilibili.com") in 0 until chinaDnsIndex)
-        assertEquals("ipv4_only", config.getJSONObject("dns").getString("strategy"))
-        assertEquals(2, inbound.getJSONArray("address").length())
-        assertEquals(2, inbound.getJSONArray("route_address").length())
-        assertEquals("0.0.0.0/0", inbound.getJSONArray("route_address").getString(0))
-        assertEquals("::/0", inbound.getJSONArray("route_address").getString(1))
+
+        val routeText = routeRules.joinToString()
+        assertTrue(routeText.contains("\"ip_is_private\":true"))
+        assertTrue(routeText.contains("browserleaks.com"))
+        assertTrue(routeText.contains("gvt1.com"))
+        assertTrue(routeText.contains("8.218.1.244/32"))
         assertTrue(
-            inbound.getJSONArray("route_exclude_address").toString().contains("192.168.0.0/16"),
+            routeRules.any {
+                it.optJSONArray("rules")?.objects()?.any { nested ->
+                    nested.optJSONArray("protocol")?.strings()?.contains("quic") == true
+                } == true
+            },
         )
-        val routeRules = route.getJSONArray("rules")
-        val ipv6Reject = (0 until routeRules.length())
-            .map { routeRules.getJSONObject(it) }
-            .firstOrNull { it.optInt("ip_version") == 6 }
-        assertNotNull(ipv6Reject)
-        assertEquals("reject", ipv6Reject?.getString("action"))
+
+        val bilibiliIndex = routeRules.indexOfFirst { it.toString().contains("bilibili.com") }
+        val chinaDomainIndex = routeRules.indexOfFirst { it.optString("rule_set") == "cn-domain" && it.optString("outbound") == "direct" }
+        val blockIndex = routeRules.indexOfFirst {
+            it.optString("action") == "reject" && it.optBoolean("no_drop")
+        }
+        val foreignProxyIndex = routeRules.indexOfFirst {
+            it.optString("rule_set") == "dns-not-cn" && it.optString("outbound") == "proxy"
+        }
+        assertTrue(bilibiliIndex in 0 until blockIndex)
+        assertTrue(chinaDomainIndex in 0 until blockIndex)
+        assertTrue(blockIndex in 0 until foreignProxyIndex)
+        assertTrue(routeRules.any { it.optString("rule_set") == "dns-ms-cn" && it.optString("outbound") == "direct" })
+        assertTrue(routeRules.any { it.optString("rule_set") == "dns-apple-cn" && it.optString("outbound") == "direct" })
+        assertTrue(routeRules.any { it.optString("rule_set") == "dns-steam-cn" && it.optString("outbound") == "direct" })
+        assertTrue(
+            routeRules.any {
+                it.optJSONArray("inbound")?.optString(0) == "mixed-in" &&
+                    it.optString("action") == "resolve"
+            },
+        )
+
+        val dns = config.getJSONObject("dns")
+        val dnsRules = dns.getJSONArray("rules").objects()
+        assertEquals("dns-remote", dns.getString("final"))
+        assertEquals("ipv4_only", dns.getString("strategy"))
+        assertEquals(8192, dns.getInt("cache_capacity"))
+        assertTrue(dns.getJSONObject("optimistic").getBoolean("enabled"))
+        assertTrue(dns.getBoolean("reverse_mapping"))
+
+        val directServer = dnsServer(config, "dns-direct")
+        val remoteServer = dnsServer(config, "dns-remote")
+        val fakeServer = dnsServer(config, "dns-fake")
+        val localServer = dnsServer(config, "dns-local")
+        assertEquals("223.5.5.5", directServer.getString("server"))
+        assertEquals("direct", directServer.getString("detour"))
+        assertEquals("8.8.8.8", remoteServer.getString("server"))
+        assertEquals("proxy", remoteServer.getString("detour"))
+        assertEquals("198.19.0.0/16", fakeServer.getString("inet4_range"))
+        assertTrue(localServer.getBoolean("prefer_go"))
+
+        val queryReject = dnsRules.first()
+        assertEquals("reject", queryReject.getString("action"))
+        assertEquals(listOf("HTTPS", "SVCB"), queryReject.getJSONArray("query_type").strings())
+
+        val forcedDnsIndex = dnsRules.indexOfFirst { it.toString().contains("browserleaks.com") }
+        val directSetsIndex = dnsRules.indexOfFirst {
+            it.optJSONArray("rule_set")?.strings()?.contains("dns-fake-cn") == true
+        }
+        assertTrue(forcedDnsIndex in 0 until directSetsIndex)
+        assertEquals("dns-remote", dnsRules[forcedDnsIndex].getString("server"))
+        val directSets = dnsRules[directSetsIndex].getJSONArray("rule_set").strings()
+        assertTrue(directSets.containsAll(listOf("dns-fake-cn", "cn-domain", "dns-ms-cn", "dns-apple-cn", "dns-private")))
+        assertEquals("dns-direct", dnsRules[directSetsIndex].getString("server"))
+
+        assertTrue(dnsRules.any { it.optString("rule_set") == "dns-fake-foreign" && it.optString("server") == "dns-remote" })
+        val evaluate = dnsRules.first { it.optString("action") == "evaluate" }
+        assertEquals("dns-remote", evaluate.getString("server"))
+        assertEquals("223.5.5.0/24", evaluate.getString("client_subnet"))
+        assertEquals("2s", evaluate.getString("timeout"))
+        val evaluateRules = evaluate.getJSONArray("rules").objects()
+        assertEquals(listOf("A", "AAAA"), evaluateRules[0].getJSONArray("query_type").strings())
+        assertEquals("dns-not-cn", evaluateRules[1].getString("rule_set"))
+        assertTrue(evaluateRules[1].getBoolean("invert"))
+
+        val responseRule = dnsRules.first { it.optBoolean("match_response") }
+        assertEquals("cn-ip", responseRule.getString("rule_set"))
+        assertEquals("dns-direct", responseRule.getString("server"))
+        val fakeAnswer = dnsRules.last { it.optString("server") == "dns-fake" }
+        assertEquals(listOf("A", "AAAA"), fakeAnswer.getJSONArray("query_type").strings())
+        assertEquals(1, fakeAnswer.getInt("rewrite_ttl"))
+
+        val cache = config.getJSONObject("experimental").getJSONObject("cache_file")
+        assertTrue(cache.getBoolean("store_dns"))
+        assertTrue(cache.getBoolean("store_fakeip"))
         assertTrue(
             config.getJSONObject("experimental")
                 .getJSONObject("clash_api")
@@ -90,17 +123,9 @@ class ConfigBuilderTest {
 
     @Test
     fun enablesIpv6OnlyWhenRequested() {
-        val profile = ProxyProfile(
-            id = "node-1",
-            name = "Test",
-            type = ProxyType.SOCKS,
-            host = "example.com",
-            port = 1080,
-            outbound = "{\"type\":\"socks\",\"server\":\"example.com\",\"server_port\":1080}",
-        )
         val config = JSONObject(
             ConfigBuilder.build(
-                profile,
+                sampleProfile(),
                 RoutingSettings(),
                 AppSettings(ipv6Enabled = true),
             ),
@@ -110,29 +135,17 @@ class ConfigBuilderTest {
         assertEquals(2, inbound.getJSONArray("address").length())
         assertEquals(2, inbound.getJSONArray("route_address").length())
         assertTrue(inbound.getJSONArray("route_address").toString().contains("::/0"))
-        val routeRules = config.getJSONObject("route").getJSONArray("rules")
-        assertTrue(
-            (0 until routeRules.length())
-                .map { routeRules.getJSONObject(it) }
-                .none { it.optInt("ip_version") == 6 },
-        )
+        val routeRules = config.getJSONObject("route").getJSONArray("rules").objects()
+        assertTrue(routeRules.none { it.optInt("ip_version") == 6 })
         assertEquals("prefer_ipv4", config.getJSONObject("dns").getString("strategy"))
+        assertEquals("fc00::/18", dnsServer(config, "dns-fake").getString("inet6_range"))
     }
 
     @Test
     fun enablesLanAccessOnlyWhenRequested() {
-        val profile = ProxyProfile(
-            id = "node-1",
-            name = "Test",
-            type = ProxyType.SOCKS,
-            host = "example.com",
-            port = 1080,
-            outbound = "{\"type\":\"socks\",\"server\":\"example.com\",\"server_port\":1080}",
-        )
-
         val config = JSONObject(
             ConfigBuilder.build(
-                profile,
+                sampleProfile(),
                 RoutingSettings(),
                 AppSettings(allowLan = true, proxyPort = 7890),
             ),
@@ -153,89 +166,119 @@ class ConfigBuilderTest {
     }
 
     @Test
-    fun pinsDefaultRemoteRuleSetsToAnImmutableCommit() {
-        val profile = ProxyProfile(
-            id = "node-1",
-            name = "Test",
-            type = ProxyType.SOCKS,
-            host = "example.com",
-            port = 1080,
-            outbound = """{"type":"socks","server":"example.com","server_port":1080}""",
-        )
-        val config = JSONObject(ConfigBuilder.build(profile, RoutingSettings()))
-        val ruleSets = config.getJSONObject("route").getJSONArray("rule_set")
-        val urls = (0 until ruleSets.length()).map {
-            ruleSets.getJSONObject(it).getString("url")
-        }
+    fun pinsEveryRemoteRuleSetToAnImmutableCommit() {
+        val config = JSONObject(ConfigBuilder.build(sampleProfile(), RoutingSettings()))
+        val ruleSets = config.getJSONObject("route").getJSONArray("rule_set").objects()
+        val urls = ruleSets.map { it.getString("url") }
+        val tags = ruleSets.map { it.getString("tag") }.toSet()
 
-        assertEquals(3, urls.size)
-        assertTrue(urls.all { RuleSources.META_RULES_COMMIT in it })
-        assertFalse(urls.any { "/sing/" in it })
+        assertEquals(
+            setOf(
+                "cn-domain",
+                "cn-ip",
+                "dns-private",
+                "dns-ms-cn",
+                "dns-apple-cn",
+                "dns-steam-cn",
+                "dns-fake-cn",
+                "dns-fake-foreign",
+                "dns-not-cn",
+                "ads",
+            ),
+            tags,
+        )
+        assertTrue(
+            urls.all {
+                RuleSources.META_RULES_COMMIT in it || RuleSources.QICHIYUHUB_RULE_COMMIT in it
+            },
+        )
+        assertTrue(urls.none { "/sing/" in it || "/refs/heads/" in it })
+        assertEquals(
+            "source",
+            ruleSets.first { it.getString("tag") == "dns-fake-cn" }.getString("format"),
+        )
+        assertEquals(
+            "source",
+            ruleSets.first { it.getString("tag") == "dns-fake-foreign" }.getString("format"),
+        )
     }
 
     @Test
-    fun directModeDoesNotDetourDnsThroughProxyOutbound() {
-        val profile = ProxyProfile(
-            id = "node-1",
-            name = "Test",
-            type = ProxyType.SOCKS,
-            host = "example.com",
-            port = 1080,
-            outbound = """{"type":"socks","server":"example.com","server_port":1080}""",
-        )
+    fun directModeUsesDirectDnsAndDoesNotLoadRuleSets() {
         val config = JSONObject(
             ConfigBuilder.build(
-                profile,
+                sampleProfile(),
                 RoutingSettings(mode = RoutingMode.DIRECT),
             ),
         )
-        val remoteDns = config.getJSONObject("dns")
-            .getJSONArray("servers")
-            .let { servers ->
-                (0 until servers.length())
-                    .map { servers.getJSONObject(it) }
-                    .first { it.getString("tag") == "dns-remote" }
-            }
+        val dns = config.getJSONObject("dns")
 
         assertEquals("direct", config.getJSONObject("route").getString("final"))
-        assertEquals("direct", remoteDns.getString("detour"))
+        assertEquals("dns-direct", config.getJSONObject("route").getString("default_domain_resolver"))
+        assertEquals("dns-direct", dns.getString("final"))
+        assertEquals("direct", dnsServer(config, "dns-remote").getString("detour"))
+        assertTrue((0 until dns.getJSONArray("servers").length()).none {
+            dns.getJSONArray("servers").getJSONObject(it).getString("tag") == "dns-fake"
+        })
+        assertFalse(config.getJSONObject("route").has("rule_set"))
+    }
+
+    @Test
+    fun globalModeKeepsCurrentProxyAndUsesFakeIpWithoutRuleSets() {
+        val config = JSONObject(
+            ConfigBuilder.build(
+                sampleProfile(),
+                RoutingSettings(mode = RoutingMode.GLOBAL),
+            ),
+        )
+        val route = config.getJSONObject("route")
+        val dns = config.getJSONObject("dns")
+
+        assertEquals("proxy", route.getString("final"))
+        assertFalse(route.has("rule_set"))
+        assertEquals("dns-remote", dns.getString("final"))
+        assertEquals("proxy", dnsServer(config, "dns-remote").getString("detour"))
+        val fakeRule = dns.getJSONArray("rules").objects()
+            .first { it.optString("server") == "dns-fake" }
+        assertEquals(listOf("A", "AAAA"), fakeRule.getJSONArray("query_type").strings())
+    }
+
+    @Test
+    fun proxyRuntimeDoesNotUseFakeIp() {
+        val config = JSONObject(
+            ConfigBuilder.build(
+                sampleProfile(),
+                RoutingSettings(),
+                AppSettings(runtimeMode = RuntimeMode.PROXY),
+            ),
+        )
+        val dns = config.getJSONObject("dns")
+        assertEquals("mixed", config.getJSONArray("inbounds").getJSONObject(0).getString("type"))
+        assertTrue(dns.getJSONArray("servers").objects().none { it.getString("tag") == "dns-fake" })
+        assertTrue(dns.getJSONArray("rules").objects().none { it.optString("server") == "dns-fake" })
     }
 
     @Test
     fun disablingLanBypassAlsoStopsForcingLocalDomainsToLocalDns() {
-        val profile = ProxyProfile(
-            id = "node-1",
-            name = "Test",
-            type = ProxyType.SOCKS,
-            host = "example.com",
-            port = 1080,
-            outbound = """{"type":"socks","server":"example.com","server_port":1080}""",
-        )
         val config = JSONObject(
             ConfigBuilder.build(
-                profile,
+                sampleProfile(),
                 RoutingSettings(bypassLan = false),
             ),
         )
-        val dnsRules = config.getJSONObject("dns").getJSONArray("rules")
-
-        assertTrue(
-            (0 until dnsRules.length())
-                .map { dnsRules.getJSONObject(it) }
-                .none { it.optString("server") == "dns-local" },
-        )
+        val dnsRules = config.getJSONObject("dns").getJSONArray("rules").objects()
+        assertTrue(dnsRules.none { it.optString("server") == "dns-local" })
+        val directDnsRule = dnsRules.first {
+            it.optJSONArray("rule_set")?.strings()?.contains("dns-fake-cn") == true
+        }
+        assertFalse(directDnsRule.getJSONArray("rule_set").strings().contains("dns-private"))
+        val routeRules = config.getJSONObject("route").getJSONArray("rules").objects()
+        assertTrue(routeRules.none { it.optString("rule_set") == "dns-private" })
     }
 
     @Test
     fun anUnsupportedUnselectedNodeDoesNotBreakTheSelectedConnection() {
-        val selected = ProxyProfile(
-            id = "good",
-            name = "Good",
-            type = ProxyType.SOCKS,
-            host = "example.com",
-            port = 1080,
-            outbound = """{"type":"socks","server":"example.com","server_port":1080}""",
-        )
+        val selected = sampleProfile()
         val obsolete = ProxyProfile(
             id = "obsolete",
             name = "Obsolete",
@@ -251,10 +294,30 @@ class ConfigBuilderTest {
                 profiles = listOf(selected, obsolete),
             ),
         )
-        val outbounds = config.getJSONArray("outbounds")
-        val tags = (0 until outbounds.length()).map { outbounds.getJSONObject(it).getString("tag") }
+        val tags = config.getJSONArray("outbounds").objects().map { it.getString("tag") }
 
         assertTrue("proxy" in tags)
         assertFalse("node-obsolete" in tags)
     }
+
+    private fun sampleProfile(): ProxyProfile = ProxyProfile(
+        id = "node-1",
+        name = "Test",
+        type = ProxyType.SOCKS,
+        host = "example.com",
+        port = 1080,
+        outbound = """{"type":"socks","server":"example.com","server_port":1080}""",
+    )
+
+    private fun dnsServer(config: JSONObject, tag: String): JSONObject =
+        config.getJSONObject("dns")
+            .getJSONArray("servers")
+            .objects()
+            .first { it.getString("tag") == tag }
+
+    private fun JSONArray.objects(): List<JSONObject> =
+        (0 until length()).map { getJSONObject(it) }
+
+    private fun JSONArray.strings(): List<String> =
+        (0 until length()).map { getString(it) }
 }

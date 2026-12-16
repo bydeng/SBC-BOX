@@ -7,6 +7,7 @@ import io.singbox.compose.data.AppSettings
 import io.singbox.compose.data.AppNetworking
 import io.singbox.compose.data.ConfigBuilder
 import io.singbox.compose.data.CustomRouteRule
+import io.singbox.compose.data.DnsDefaults
 import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.RoutingSettings
 import io.singbox.compose.data.SubscriptionDraft
@@ -122,8 +123,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setDnsSettings(directDns: String, remoteDns: String) {
-        val normalizedDirect = directDns.trim().ifBlank { "local" }
-        val normalizedRemote = remoteDns.trim().ifBlank { "https://1.1.1.1/dns-query" }
+        val normalizedDirect = directDns.trim().ifBlank { DnsDefaults.DIRECT_DNS }
+        val normalizedRemote = remoteDns.trim().ifBlank { DnsDefaults.REMOTE_DNS }
         if (ConfigBuilder.dnsValidationError(normalizedDirect) != null ||
             ConfigBuilder.dnsValidationError(normalizedRemote) != null
         ) {

@@ -12,7 +12,22 @@ data class LatencyTestState(
     val errors: Map<String, String> = emptyMap(),
     val running: Boolean = false,
     val error: String = "",
-)
+) {
+    val totalCount: Int
+        get() = expectedProfileIds.size
+
+    val completedCount: Int
+        get() = expectedProfileIds.count { it in results || it in errors }
+
+    val successCount: Int
+        get() = results.size
+
+    val failedCount: Int
+        get() = errors.size
+
+    val progress: Float
+        get() = if (totalCount == 0) 0f else completedCount.toFloat() / totalCount
+}
 
 object LatencyTestBus {
     private val mutableState = MutableStateFlow(LatencyTestState())

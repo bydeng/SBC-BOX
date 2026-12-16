@@ -553,6 +553,8 @@ private fun regionFlagResource(value: String): Int? = when (recognizedRegionCode
     "GB" -> R.drawable.ic_flag_gb
     "DE" -> R.drawable.ic_flag_de
     "AU" -> R.drawable.ic_flag_au
+    "CA" -> R.drawable.ic_flag_ca
+    "FR" -> R.drawable.ic_flag_fr
     "IN" -> R.drawable.ic_flag_in
     "MY" -> R.drawable.ic_flag_my
     "NL" -> R.drawable.ic_flag_nl
@@ -565,6 +567,7 @@ private fun regionFlagResource(value: String): Int? = when (recognizedRegionCode
     "PH" -> R.drawable.ic_flag_ph
     "ES" -> R.drawable.ic_flag_es
     "PL" -> R.drawable.ic_flag_pl
+    "VN" -> R.drawable.ic_flag_vn
     else -> null
 }
 

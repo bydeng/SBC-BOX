@@ -466,14 +466,17 @@ fun SoftIconButton(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     primary: Boolean = false,
+    enabled: Boolean = true,
 ) {
     Surface(
         modifier = modifier
             .size(34.dp)
             .clip(RoundedCornerShape(13.dp))
-            .clickable(onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick),
         shape = RoundedCornerShape(13.dp),
-        color = if (primary) {
+        color = if (!enabled) {
+            MaterialTheme.colorScheme.surface.copy(alpha = 0.62f)
+        } else if (primary) {
             if (LocalIsDarkTheme.current) MaterialTheme.colorScheme.primary else Color(0xFF416B58)
         } else {
             MaterialTheme.colorScheme.surface
@@ -485,7 +488,9 @@ fun SoftIconButton(
             Icon(
                 painterResource(iconRes),
                 contentDescription = contentDescription,
-                tint = if (primary) {
+                tint = if (!enabled) {
+                    AppSemanticColors.subtle.copy(alpha = 0.6f)
+                } else if (primary) {
                     if (LocalIsDarkTheme.current) MaterialTheme.colorScheme.onPrimary else Color.White
                 } else {
                     AppSemanticColors.muted

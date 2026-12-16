@@ -25,3 +25,20 @@ routing:
 - AI: `geo/geosite/category-ai-!cn.srs`
 - YouTube: `geo/geosite/youtube.srs`
 - Telegram: `geo/geoip/telegram.srs`
+
+## Pinned runtime rule sets
+
+The routing and DNS policy also loads these rule sets from immutable commits:
+
+- `geo/geosite/private.srs`
+- `geo/geosite/microsoft@cn.srs`
+- `geo/geosite/apple@cn.srs`
+- `geo/geosite/steam@cn.srs`
+- `geo/geosite/geolocation-!cn.srs`
+- `rules/fakeipfilter-cn.json`
+- `rules/fakeipfilter-!cn.json`
+
+The first five files come from MetaCubeX at the commit above. The two
+FakeIP filter lists come from
+`https://github.com/qichiyuhub/rule` at commit
+`0ab739e77758cfafb8a146e7afcd99cb7e146dd7`.

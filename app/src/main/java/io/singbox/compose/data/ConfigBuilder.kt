@@ -33,9 +33,29 @@ object ConfigBuilder {
         }
 
         val rules = JSONArray()
-            .put(JSONObject().put("port", 53).put("action", "hijack-dns"))
-            .put(JSONObject().put("protocol", "dns").put("action", "hijack-dns"))
-            .put(JSONObject().put("action", "sniff"))
+        val ruleSets = JSONArray()
+        fun addRemoteRuleSet(
+            tag: String,
+            url: String,
+            format: String = "binary",
+            initialFile: String? = null,
+        ) {
+            val exists = (0 until ruleSets.length()).any {
+                ruleSets.getJSONObject(it).optString("tag") == tag
+            }
+            if (!exists) {
+                ruleSets.put(remoteRuleSet(tag, url, format, initialFile))
+            }
+        }
+
+        rules.put(
+            JSONObject()
+                .put("action", "sniff")
+                .put("sniffer", JSONArray(listOf("http", "tls", "stun", "quic", "dns")))
+                .put("timeout", "100ms"),
+        )
+        rules.put(JSONObject().put("port", 53).put("action", "hijack-dns"))
+        rules.put(JSONObject().put("protocol", "dns").put("action", "hijack-dns"))
         if (!appSettings.ipv6Enabled) {
             // Always capture IPv6 in the TUN, then reject it here. Without
             // an IPv6 route Android can send IPv6 traffic over the physical
@@ -56,7 +76,6 @@ object ConfigBuilder {
                     .put("outbound", "proxy"),
             )
         }
-        val ruleSets = JSONArray()
         if (routing.bypassLan) {
             rules.put(
                 JSONObject()
@@ -86,8 +105,42 @@ object ConfigBuilder {
                     )
                     .put("outbound", "direct"),
             )
+            if (routing.mode == RoutingMode.RULES) {
+                rules.put(ruleSetRule("dns-private", "direct"))
+            }
         }
+        if (routing.mode != RoutingMode.DIRECT) {
+            rules.put(
+                JSONObject()
+                    .put("ip_cidr", JSONArray(listOf("8.218.1.244/32")))
+                    .put("outbound", "direct"),
+            )
+        }
+        rules.put(JSONObject().put("network", "icmp").put("action", "resolve"))
+        rules.put(JSONObject().put("network", "icmp").put("outbound", "direct"))
         if (routing.mode == RoutingMode.RULES) {
+            addRemoteRuleSet(
+                tag = "cn-domain",
+                url = RuleSources.chinaDomains,
+                initialFile = "geosite-cn.srs",
+            )
+            addRemoteRuleSet(
+                tag = "cn-ip",
+                url = RuleSources.chinaIp,
+                initialFile = "geoip-cn.srs",
+            )
+            addRemoteRuleSet("dns-private", RuleSources.privateDomains)
+            addRemoteRuleSet("dns-ms-cn", RuleSources.microsoftCn)
+            addRemoteRuleSet("dns-apple-cn", RuleSources.appleCn)
+            addRemoteRuleSet("dns-steam-cn", RuleSources.steamCn)
+            addRemoteRuleSet("dns-fake-cn", RuleSources.fakeIpFilterCn, format = "source")
+            addRemoteRuleSet(
+                "dns-fake-foreign",
+                RuleSources.fakeIpFilterNotCn,
+                format = "source",
+            )
+            addRemoteRuleSet("dns-not-cn", RuleSources.geolocationNotCn)
+
             customRules.filter { it.enabled }.forEach { customRule ->
                 val target = RouteTargetResolver.resolve(customRule, profiles, profile) ?: profile
                 val outboundTag = if (target.id == profile.id) {
@@ -119,12 +172,10 @@ object ConfigBuilder {
             )
             if (routing.blockAds) {
                 rules.put(ruleSetRule("ads", "block"))
-                ruleSets.put(
-                    remoteRuleSet(
-                        tag = "ads",
-                        url = RuleSources.ads,
-                        initialFile = "geosite-category-ads-all.srs",
-                    ),
+                addRemoteRuleSet(
+                    tag = "ads",
+                    url = RuleSources.ads,
+                    initialFile = "geosite-category-ads-all.srs",
                 )
             }
             if (routing.googlePlay) {
@@ -136,31 +187,34 @@ object ConfigBuilder {
             }
             if (routing.chinaDomains) {
                 rules.put(ruleSetRule("cn-domain", "direct"))
-                ruleSets.put(
-                    remoteRuleSet(
-                        tag = "cn-domain",
-                        url = RuleSources.chinaDomains,
-                        initialFile = "geosite-cn.srs",
-                    ),
-                )
+                rules.put(ruleSetRule("dns-ms-cn", "direct"))
+                rules.put(ruleSetRule("dns-apple-cn", "direct"))
+                rules.put(ruleSetRule("dns-steam-cn", "direct"))
             }
+            rules.put(
+                JSONObject()
+                    .put("inbound", JSONArray(listOf("mixed-in")))
+                    .put("action", "resolve"),
+            )
             if (routing.chinaIp) {
                 rules.put(ruleSetRule("cn-ip", "direct"))
-                ruleSets.put(
-                    remoteRuleSet(
-                        tag = "cn-ip",
-                        url = RuleSources.chinaIp,
-                        initialFile = "geoip-cn.srs",
-                    ),
-                )
             }
             if (routing.blockQuic) {
                 rules.put(
                     JSONObject()
-                        .put("protocol", "quic")
-                        .put("outbound", "block"),
+                        .put("type", "logical")
+                        .put("mode", "or")
+                        .put(
+                            "rules",
+                            JSONArray()
+                                .put(JSONObject().put("port", 853))
+                                .put(JSONObject().put("protocol", JSONArray(listOf("stun", "quic")))),
+                        )
+                        .put("action", "reject")
+                        .put("no_drop", true),
                 )
             }
+            rules.put(ruleSetRule("dns-not-cn", "proxy"))
         }
 
         val finalOutbound = when (routing.mode) {
@@ -265,7 +319,9 @@ object ConfigBuilder {
                         "cache_file",
                         JSONObject()
                             .put("enabled", true)
-                            .put("path", "cache.db"),
+                            .put("path", "cache.db")
+                            .put("store_dns", true)
+                            .put("store_fakeip", true),
                     )
                     .put(
                         "clash_api",
@@ -284,12 +340,21 @@ object ConfigBuilder {
         .put("rule_set", tag)
         .put("outbound", outbound)
 
-    private fun remoteRuleSet(tag: String, url: String, initialFile: String): JSONObject = JSONObject()
+    private fun remoteRuleSet(
+        tag: String,
+        url: String,
+        format: String = "binary",
+        initialFile: String? = null,
+    ): JSONObject = JSONObject()
         .put("type", "remote")
         .put("tag", tag)
-        .put("format", "binary")
+        .put("format", format)
         .put("url", url)
-        .put("initial_path", "rules/$initialFile")
+        .apply {
+            if (!initialFile.isNullOrBlank()) {
+                put("initial_path", "rules/$initialFile")
+            }
+        }
         .put("download_detour", "proxy")
         .put("update_interval", "7d")
 
@@ -309,9 +374,12 @@ object ConfigBuilder {
         appSettings: AppSettings,
         routing: RoutingSettings,
     ): Pair<JSONObject, String> {
+        val fakeIpEnabled =
+            appSettings.runtimeMode == RuntimeMode.VPN && routing.mode != RoutingMode.DIRECT
         val localServer = JSONObject()
             .put("type", "local")
             .put("tag", "dns-local")
+            .put("prefer_go", true)
             .put("detour", "direct")
         val directServer = buildDnsServer(
             value = appSettings.directDns,
@@ -329,7 +397,25 @@ object ConfigBuilder {
             .put(localServer)
             .put(directServer)
             .put(remoteServer)
+        if (fakeIpEnabled) {
+            servers.put(
+                JSONObject()
+                    .put("type", "fakeip")
+                    .put("tag", "dns-fake")
+                    .put("inet4_range", "198.19.0.0/16")
+                    .apply {
+                        if (appSettings.ipv6Enabled) {
+                            put("inet6_range", "fc00::/18")
+                        }
+                    },
+            )
+        }
         val rules = JSONArray()
+        rules.put(
+            JSONObject()
+                .put("query_type", JSONArray(listOf("HTTPS", "SVCB")))
+                .put("action", "reject"),
+        )
         if (routing.bypassLan || routing.mode == RoutingMode.DIRECT) {
             rules.put(
                 JSONObject()
@@ -337,59 +423,102 @@ object ConfigBuilder {
                     .put("server", "dns-local"),
             )
         }
-        if (routing.mode != RoutingMode.DIRECT) {
-            val forcedRemoteDomains = if (routing.googlePlay) {
-                forcedProxyDomains + googlePlayDomains
-            } else {
-                forcedProxyDomains
-            }.distinct()
-            rules.put(
-                JSONObject()
-                    .put("domain_suffix", JSONArray(forcedRemoteDomains))
-                    .put("server", "dns-remote"),
-            )
-        }
-        if (routing.mode == RoutingMode.RULES) {
-            rules.put(
-                JSONObject()
-                    .put("domain_suffix", JSONArray(bilibiliDomains))
-                    .put("server", "dns-direct"),
-            )
-        }
-        if (routing.mode == RoutingMode.RULES && routing.chinaDomains) {
-            rules.put(
-                JSONObject()
-                    .put("rule_set", "cn-domain")
-                    .put("server", "dns-direct"),
-            )
-        }
-        if (appSettings.runtimeMode == RuntimeMode.VPN) {
-            servers.put(
-                JSONObject()
-                    .put("type", "fakeip")
-                    .put("tag", "dns-fake")
-                    .put("inet4_range", "198.18.0.0/15")
-                    .apply {
-                        if (appSettings.ipv6Enabled) {
-                            put("inet6_range", "fc00::/18")
-                        }
-                    },
-            )
-            rules.put(
-                JSONObject()
-                    .put("inbound", JSONArray(listOf("tun-in")))
-                    .put("server", "dns-fake")
-                    .put("disable_cache", true),
-            )
+        val finalResolver = when (routing.mode) {
+            RoutingMode.DIRECT -> "dns-direct"
+            RoutingMode.GLOBAL -> {
+                if (fakeIpEnabled) {
+                    rules.put(
+                        JSONObject()
+                            .put("query_type", JSONArray(listOf("A", "AAAA")))
+                            .put("server", "dns-fake")
+                            .put("rewrite_ttl", 1),
+                    )
+                }
+                "dns-remote"
+            }
+            RoutingMode.RULES -> {
+                val forcedRemoteDomains = if (routing.googlePlay) {
+                    forcedProxyDomains + googlePlayDomains
+                } else {
+                    forcedProxyDomains
+                }.distinct()
+                rules.put(
+                    JSONObject()
+                        .put("domain_suffix", JSONArray(forcedRemoteDomains))
+                        .put("server", "dns-remote"),
+                )
+                rules.put(
+                    JSONObject()
+                        .put("domain_suffix", JSONArray(bilibiliDomains))
+                        .put("server", "dns-direct"),
+                )
+                val directRuleSets = buildList {
+                    add("dns-fake-cn")
+                    add("cn-domain")
+                    add("dns-ms-cn")
+                    add("dns-apple-cn")
+                    if (routing.bypassLan) add("dns-private")
+                }
+                rules.put(
+                    JSONObject()
+                        .put("rule_set", JSONArray(directRuleSets))
+                        .put("server", "dns-direct"),
+                )
+                rules.put(
+                    JSONObject()
+                        .put("rule_set", "dns-fake-foreign")
+                        .put("server", "dns-remote"),
+                )
+                rules.put(
+                    JSONObject()
+                        .put("type", "logical")
+                        .put("mode", "and")
+                        .put(
+                            "rules",
+                            JSONArray()
+                                .put(
+                                    JSONObject()
+                                        .put("query_type", JSONArray(listOf("A", "AAAA"))),
+                                )
+                                .put(
+                                    JSONObject()
+                                        .put("rule_set", "dns-not-cn")
+                                        .put("invert", true),
+                                ),
+                        )
+                        .put("action", "evaluate")
+                        .put("server", "dns-remote")
+                        .put("client_subnet", "223.5.5.0/24")
+                        .put("timeout", "2s"),
+                )
+                rules.put(
+                    JSONObject()
+                        .put("match_response", true)
+                        .put("rule_set", "cn-ip")
+                        .put("server", "dns-direct"),
+                )
+                if (fakeIpEnabled) {
+                    rules.put(
+                        JSONObject()
+                            .put("query_type", JSONArray(listOf("A", "AAAA")))
+                            .put("server", "dns-fake")
+                            .put("rewrite_ttl", 1),
+                    )
+                }
+                "dns-remote"
+            }
         }
         return JSONObject()
             .put("servers", servers)
             .put("rules", rules)
-            .put("final", "dns-remote")
+            .put("final", finalResolver)
             .put(
                 "strategy",
                 if (appSettings.ipv6Enabled) "prefer_ipv4" else "ipv4_only",
-            ) to "dns-remote"
+            )
+            .put("cache_capacity", 8192)
+            .put("optimistic", JSONObject().put("enabled", true))
+            .put("reverse_mapping", true) to finalResolver
     }
 
     private fun buildDnsServer(
@@ -403,6 +532,7 @@ object ConfigBuilder {
             return JSONObject()
                 .put("type", "local")
                 .put("tag", tag)
+                .put("prefer_go", true)
                 .put("detour", detour)
         }
         val withScheme = if ("://" in normalized) normalized else "udp://$normalized"

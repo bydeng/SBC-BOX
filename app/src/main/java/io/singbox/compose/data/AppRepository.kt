@@ -19,6 +19,28 @@ class AppRepository(private val context: Context) {
             }
         }.getOrDefault(emptyList())
 
+        var storedDirectDns = preferences.getString(KEY_DIRECT_DNS, null)
+        var storedRemoteDns = preferences.getString(KEY_REMOTE_DNS, null)
+        val dnsPolicyVersion = preferences.getInt(KEY_DNS_POLICY_VERSION, 0)
+        if (dnsPolicyVersion < DnsDefaults.POLICY_VERSION) {
+            // The DNS and FakeIP policy changed together. Drop stale DNS/FakeIP
+            // mappings so the old 198.18.0.0/15 range cannot be reused.
+            CacheManager.clear(context)
+        }
+        if (dnsPolicyVersion < DnsDefaults.POLICY_VERSION &&
+            storedDirectDns == DnsDefaults.LEGACY_DIRECT_DNS &&
+            storedRemoteDns == DnsDefaults.LEGACY_REMOTE_DNS
+        ) {
+            storedDirectDns = DnsDefaults.DIRECT_DNS
+            storedRemoteDns = DnsDefaults.REMOTE_DNS
+        }
+        if (dnsPolicyVersion < DnsDefaults.POLICY_VERSION) {
+            preferences.edit()
+                .putString(KEY_DIRECT_DNS, storedDirectDns ?: DnsDefaults.DIRECT_DNS)
+                .putString(KEY_REMOTE_DNS, storedRemoteDns ?: DnsDefaults.REMOTE_DNS)
+                .putInt(KEY_DNS_POLICY_VERSION, DnsDefaults.POLICY_VERSION)
+                .apply()
+        }
         val settings = AppSettings(
             themeMode = enumValue(
                 preferences.getString(KEY_THEME, ThemeMode.SYSTEM.name),
@@ -36,11 +58,8 @@ class AppRepository(private val context: Context) {
             appPackages = readStringSet(KEY_APP_PACKAGES),
             appListAccessConfirmed = preferences.getBoolean(KEY_APP_LIST_ACCESS_CONFIRMED, false),
             blockedWifiSsids = readStringSet(KEY_BLOCKED_WIFI),
-            directDns = preferences.getString(KEY_DIRECT_DNS, "local").orEmpty(),
-            remoteDns = preferences.getString(
-                KEY_REMOTE_DNS,
-                "https://1.1.1.1/dns-query",
-            ).orEmpty(),
+            directDns = storedDirectDns ?: DnsDefaults.DIRECT_DNS,
+            remoteDns = storedRemoteDns ?: DnsDefaults.REMOTE_DNS,
             runtimeMode = enumValue(
                 preferences.getString(KEY_RUNTIME_MODE, RuntimeMode.VPN.name),
                 RuntimeMode.VPN,
@@ -305,6 +324,7 @@ class AppRepository(private val context: Context) {
         const val KEY_BLOCKED_WIFI = "blocked_wifi"
         const val KEY_DIRECT_DNS = "direct_dns"
         const val KEY_REMOTE_DNS = "remote_dns"
+        const val KEY_DNS_POLICY_VERSION = "dns_policy_version"
         const val KEY_RUNTIME_MODE = "runtime_mode"
         const val KEY_TUN_IMPLEMENTATION = "tun_implementation"
         const val KEY_IPV6_ENABLED = "ipv6_enabled"

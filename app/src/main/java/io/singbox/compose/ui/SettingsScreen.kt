@@ -90,6 +90,7 @@ import io.singbox.compose.core.WifiSsidReader
 import io.singbox.compose.data.AppNetworking
 import io.singbox.compose.data.AppProxyMode
 import io.singbox.compose.data.ConfigBuilder
+import io.singbox.compose.data.DnsDefaults
 import io.singbox.compose.data.RuntimeMode
 import io.singbox.compose.data.ThemeMode
 import io.singbox.compose.data.TunImplementation
@@ -1505,7 +1506,7 @@ private fun DnsSettingsDialog(
         onConfirm = { onApply(directDns, remoteDns) },
     ) {
         Text(
-            "采用默认智能 DNS 逻辑：远程 DNS 作为默认解析，直连域名和绕过内核的流量使用直连 DNS，并启用 FakeDNS。",
+            "国内域名与本地域名走直连 DNS，国外域名走远程 DNS；VPN 运行时使用 FakeDNS 优化分流。",
             style = MaterialTheme.typography.bodyMedium,
             color = AppSemanticColors.muted,
         )
@@ -1515,7 +1516,7 @@ private fun DnsSettingsDialog(
             onValueChange = { directDns = it },
             modifier = Modifier.fillMaxWidth(),
             label = { Text("直连 DNS") },
-            placeholder = { Text("local 或 https://…/dns-query") },
+            placeholder = { Text(DnsDefaults.DIRECT_DNS) },
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
             isError = directDnsError != null,
@@ -1531,7 +1532,7 @@ private fun DnsSettingsDialog(
             onValueChange = { remoteDns = it },
             modifier = Modifier.fillMaxWidth(),
             label = { Text("远程 DNS") },
-            placeholder = { Text("https://1.1.1.1/dns-query") },
+            placeholder = { Text(DnsDefaults.REMOTE_DNS) },
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
             isError = remoteDnsError != null,
@@ -1542,7 +1543,7 @@ private fun DnsSettingsDialog(
             },
         )
         Text(
-            "直连 DNS 默认 local；远程 DNS 默认使用 Cloudflare DoH。",
+            "直连 DNS 默认使用阿里 DoH；远程 DNS 默认使用 Google DoH 并通过当前节点访问。",
             modifier = Modifier.padding(top = 8.dp),
             style = MaterialTheme.typography.labelSmall,
             color = AppSemanticColors.subtle,
@@ -1704,24 +1705,24 @@ private fun <T> ChoiceDialog(
 }
 
 private fun dnsSummary(snapshot: UiSnapshot): String {
-    val remote = if (snapshot.settings.remoteDns.contains("1.1.1.1")) {
-        "Cloudflare DoH"
-    } else {
-        snapshot.settings.remoteDns
+    val remote = when {
+        snapshot.settings.remoteDns.contains("8.8.8.8") -> "Google DoH"
+        snapshot.settings.remoteDns.contains("1.1.1.1") -> "Cloudflare DoH"
+        else -> snapshot.settings.remoteDns
     }
     return "直连 ${snapshot.settings.directDns} · 远程 $remote"
 }
 
 private fun dnsCompactSummary(snapshot: UiSnapshot): String {
-    val direct = if (snapshot.settings.directDns.equals("local", ignoreCase = true)) {
-        "local"
-    } else {
-        "直连 DNS"
+    val direct = when {
+        snapshot.settings.directDns.contains("223.5.5.5") -> "AliDNS"
+        snapshot.settings.directDns.equals("local", ignoreCase = true) -> "local"
+        else -> "直连 DNS"
     }
-    val remote = if (snapshot.settings.remoteDns.contains("1.1.1.1")) {
-        "Cloudflare"
-    } else {
-        "远程 DNS"
+    val remote = when {
+        snapshot.settings.remoteDns.contains("8.8.8.8") -> "Google"
+        snapshot.settings.remoteDns.contains("1.1.1.1") -> "Cloudflare"
+        else -> "远程 DNS"
     }
     return "$direct · $remote"
 }

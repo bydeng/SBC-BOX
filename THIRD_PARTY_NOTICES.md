@@ -16,16 +16,12 @@ GNU General Public License version 3 or later.
 The bundled and pinned binary rule sets are generated from
 `https://github.com/MetaCubeX/meta-rules-dat` at commit
 `417f5fadc68c7655c32f026d2b11526437eb3799`.
+The pinned FakeIP filter lists are from
+`https://github.com/qichiyuhub/rule` at commit
+`0ab739e77758cfafb8a146e7afcd99cb7e146dd7`.
 
 They are used for the default routing profile:
 
 - advertisement and tracker blocking
 - China domain direct routing
 - China IP direct routing
-
-## UI icons
-
-Application navigation, category, action and country/region flag artwork is
-sourced from [`lige47/lige_icon`](https://github.com/lige47/lige_icon), using
-the `05icon` and `01Country` collections. Copyright belongs to the original
-author.

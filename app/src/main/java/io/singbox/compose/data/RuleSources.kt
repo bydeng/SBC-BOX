@@ -13,6 +13,7 @@ object RuleSources {
     val chinaDomains = url("geo/geosite/cn.srs")
     val chinaIp = url("geo/geoip/cn.srs")
     val ai = url("geo/geosite/category-ai-!cn.srs")
+    val bilibili = url("geo/geosite/bilibili.srs")
     val youtube = url("geo/geosite/youtube.srs")
     val telegram = url("geo/geoip/telegram.srs")
     val google = url("geo/geosite/google.srs")

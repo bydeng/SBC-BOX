@@ -146,6 +146,8 @@ object ConnectionLabels {
         "dns-not-cn" to "国外网站",
         "cn-domain" to "中国大陆域名",
         "cn-ip" to "中国大陆 IP",
+        "bilibili" to "哔哩哔哩直连",
+        "youtube" to "YouTube QUIC 拦截",
         "ads" to "广告拦截",
         "dns-private" to "局域网直连",
         "dns-ms-cn" to "Microsoft 国内",
@@ -227,6 +229,7 @@ object ConnectionLabels {
             raw.contains("inbound=mixed-in") -> "本机代理"
             raw.contains("bilibili.com") ||
                 raw.contains("hdslb.com") ||
+                raw.contains("szbdyd.com") ||
                 raw.contains("b23.tv") -> "哔哩哔哩直连"
             raw.contains("browserleaks.com") ||
                 raw.contains("github.com") ||

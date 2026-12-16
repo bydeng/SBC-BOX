@@ -197,7 +197,7 @@ fun RoutingScreen(
             CompactSettingRow(
                 iconRes = R.drawable.ic_block,
                 iconTint = semantic.rose,
-                title = "阻止国外 QUIC / STUN / DoT",
+                title = "仅拦截 YouTube QUIC",
                 trailing = {
                     MorandiSwitch(
                         checked = routing.blockQuic,

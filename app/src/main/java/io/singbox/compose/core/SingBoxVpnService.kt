@@ -334,19 +334,21 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
     private fun copyBundledRules(working: File) {
         val rules = File(working, "rules").apply { mkdirs() }
         listOf(
-            "geosite-category-ads-all.srs",
-            "geosite-cn.srs",
-            "geoip-cn.srs",
-            "geosite-private.srs",
-            "geosite-microsoft@cn.srs",
-            "geosite-apple@cn.srs",
-            "geosite-steam@cn.srs",
-            "geosite-geolocation-!cn.srs",
-            "fakeipfilter-cn.json",
-            "fakeipfilter-!cn.json",
-        ).forEach { name ->
-            val target = File(rules, name)
-            assets.open("rules/$name").use { input ->
+            "geosite-category-ads-all.srs" to "geosite-category-ads-all.srs",
+            "geosite-cn.srs" to "geosite-cn.srs",
+            "geosite-bilibili.srs" to "geosite-bilibili.srs",
+            "geoip-cn.srs" to "geoip-cn.srs",
+            "geosite-private.srs" to "geosite-private.srs",
+            "geosite-microsoft@cn.srs" to "geosite-microsoft@cn.srs",
+            "geosite-apple@cn.srs" to "geosite-apple@cn.srs",
+            "geosite-steam@cn.srs" to "geosite-steam@cn.srs",
+            "geosite-geolocation-!cn.srs" to "geosite-geolocation-!cn.srs",
+            "builtin/youtube.srs" to "geosite-youtube.srs",
+            "fakeipfilter-cn.json" to "fakeipfilter-cn.json",
+            "fakeipfilter-!cn.json" to "fakeipfilter-!cn.json",
+        ).forEach { (assetName, targetName) ->
+            val target = File(rules, targetName)
+            assets.open("rules/$assetName").use { input ->
                 target.outputStream().use(input::copyTo)
             }
         }

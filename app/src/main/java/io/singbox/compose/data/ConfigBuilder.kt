@@ -133,6 +133,11 @@ object ConfigBuilder {
                 initialFile = "geosite-cn.srs",
             )
             addRemoteRuleSet(
+                tag = "bilibili",
+                url = RuleSources.bilibili,
+                initialFile = "geosite-bilibili.srs",
+            )
+            addRemoteRuleSet(
                 tag = "cn-ip",
                 url = RuleSources.chinaIp,
                 initialFile = "geoip-cn.srs",
@@ -183,9 +188,10 @@ object ConfigBuilder {
                 rules.put(ruleSetRule("dns-steam-cn", "direct"))
             }
 
+            rules.put(ruleSetRule("bilibili", "direct"))
             rules.put(
                 JSONObject()
-                    .put("domain_suffix", JSONArray(bilibiliDomains))
+                    .put("domain_suffix", JSONArray(bilibiliSupplementaryDomains))
                     .put("outbound", "direct"),
             )
             if (routing.blockAds) {
@@ -211,18 +217,23 @@ object ConfigBuilder {
             if (routing.chinaIp) {
                 rules.put(ruleSetRule("cn-ip", "direct"))
             }
-            // All explicit domestic/direct rules above intentionally bypass
-            // this guard. Remaining QUIC/STUN/DoT traffic is proxy-bound.
+            // Domestic/direct rules above intentionally bypass this guard.
+            // Only YouTube QUIC is rejected so playback falls back to TCP.
             if (routing.blockQuic) {
+                addRemoteRuleSet(
+                    tag = "youtube",
+                    url = RuleSources.youtube,
+                    initialFile = "geosite-youtube.srs",
+                )
                 rules.put(
                     JSONObject()
                         .put("type", "logical")
-                        .put("mode", "or")
+                        .put("mode", "and")
                         .put(
                             "rules",
                             JSONArray()
-                                .put(JSONObject().put("port", 853))
-                                .put(JSONObject().put("protocol", JSONArray(listOf("stun", "quic")))),
+                                .put(JSONObject().put("rule_set", "youtube"))
+                                .put(JSONObject().put("protocol", JSONArray(listOf("quic")))),
                         )
                         .put("action", "reject")
                         .put("no_drop", true),
@@ -527,11 +538,12 @@ object ConfigBuilder {
                 )
                 rules.put(
                     JSONObject()
-                        .put("domain_suffix", JSONArray(bilibiliDomains))
+                        .put("domain_suffix", JSONArray(bilibiliSupplementaryDomains))
                         .put("action", "route")
                         .put("server", "dns-direct"),
                 )
                 val directRuleSets = buildList {
+                    add("bilibili")
                     add("dns-fake-cn")
                     add("cn-domain")
                     add("dns-ms-cn")
@@ -696,16 +708,8 @@ object ConfigBuilder {
         "googleusercontent.com",
     )
 
-    private val bilibiliDomains = listOf(
-        "bilibili.com",
-        "bilibili.tv",
-        "biliapi.net",
-        "biliapi.com",
-        "hdslb.com",
-        "bilivideo.com",
-        "bilivideo.cn",
-        "bstarstatic.com",
-        "b23.tv",
+    private val bilibiliSupplementaryDomains = listOf(
+        "szbdyd.com",
     )
 
     private val localIpv4BypassRoutes = listOf(

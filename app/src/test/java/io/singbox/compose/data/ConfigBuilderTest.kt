@@ -48,19 +48,24 @@ class ConfigBuilderTest {
         assertTrue(routeText.contains("browserleaks.com"))
         assertTrue(routeText.contains("gvt1.com"))
         assertTrue(routeText.contains("8.218.1.244/32"))
-        assertTrue(
-            routeRules.any {
-                it.optJSONArray("rules")?.objects()?.any { nested ->
-                    nested.optJSONArray("protocol")?.strings()?.contains("quic") == true
-                } == true
-            },
-        )
 
-        val bilibiliIndex = routeRules.indexOfFirst { it.toString().contains("bilibili.com") }
+        val bilibiliIndex = routeRules.indexOfFirst {
+            it.optString("rule_set") == "bilibili" && it.optString("outbound") == "direct"
+        }
         val chinaDomainIndex = routeRules.indexOfFirst { it.optString("rule_set") == "cn-domain" && it.optString("outbound") == "direct" }
         val blockIndex = routeRules.indexOfFirst {
             it.optString("action") == "reject" && it.optBoolean("no_drop")
         }
+        val quicBlockConditions = routeRules[blockIndex].getJSONArray("rules").objects()
+        assertEquals("and", routeRules[blockIndex].getString("mode"))
+        assertTrue(quicBlockConditions.any { it.optString("rule_set") == "youtube" })
+        assertTrue(
+            quicBlockConditions.any {
+                it.optJSONArray("protocol")?.strings() == listOf("quic")
+            },
+        )
+        assertTrue(quicBlockConditions.none { it.optJSONArray("protocol")?.strings()?.contains("stun") == true })
+        assertTrue(quicBlockConditions.none { it.has("port") })
         val foreignProxyIndex = routeRules.indexOfFirst {
             it.optString("rule_set") == "dns-not-cn" && it.optString("outbound") == "proxy"
         }
@@ -148,7 +153,18 @@ class ConfigBuilderTest {
         assertTrue(forcedDnsIndex in 0 until directSetsIndex)
         assertEquals("dns-remote", dnsRules[forcedDnsIndex].getString("server"))
         val directSets = dnsRules[directSetsIndex].getJSONArray("rule_set").strings()
-        assertTrue(directSets.containsAll(listOf("dns-fake-cn", "cn-domain", "dns-ms-cn", "dns-apple-cn", "dns-private")))
+        assertTrue(
+            directSets.containsAll(
+                listOf(
+                    "bilibili",
+                    "dns-fake-cn",
+                    "cn-domain",
+                    "dns-ms-cn",
+                    "dns-apple-cn",
+                    "dns-private",
+                ),
+            ),
+        )
         assertEquals("dns-direct", dnsRules[directSetsIndex].getString("server"))
 
         assertTrue(dnsRules.any { it.optString("rule_set") == "dns-fake-foreign" && it.optString("server") == "dns-remote" })
@@ -254,6 +270,8 @@ class ConfigBuilderTest {
         assertEquals(
             setOf(
                 "cn-domain",
+                "bilibili",
+                "youtube",
                 "cn-ip",
                 "dns-private",
                 "dns-ms-cn",
@@ -295,6 +313,26 @@ class ConfigBuilderTest {
             "rules/fakeipfilter-!cn.json",
             ruleSets.first { it.getString("tag") == "dns-fake-foreign" }.getString("initial_path"),
         )
+        assertEquals(
+            "rules/geosite-youtube.srs",
+            ruleSets.first { it.getString("tag") == "youtube" }.getString("initial_path"),
+        )
+    }
+
+    @Test
+    fun youtubeQuicBlockCanBeDisabled() {
+        val config = JSONObject(
+            ConfigBuilder.build(
+                sampleProfile(),
+                RoutingSettings(blockQuic = false),
+            ),
+        )
+        val route = config.getJSONObject("route")
+        val routeRules = route.getJSONArray("rules").objects()
+        val tags = route.getJSONArray("rule_set").objects().map { it.getString("tag") }
+
+        assertTrue(routeRules.none { it.optJSONArray("rules")?.toString()?.contains("youtube") == true })
+        assertFalse("youtube" in tags)
     }
 
     @Test
@@ -468,6 +506,37 @@ class ConfigBuilderTest {
         assertEquals("dns-direct", directDnsRule.getString("server"))
         assertEquals("cn-ip", responseDnsRule.getString("rule_set"))
         assertEquals("dns-direct", responseDnsRule.getString("server"))
+    }
+
+    @Test
+    fun piliPlusCdnDomainsUseDirectDnsAndDirectRouting() {
+        val config = JSONObject(ConfigBuilder.build(sampleProfile(), RoutingSettings()))
+        val routeRules = config.getJSONObject("route").getJSONArray("rules").objects()
+        val dnsRules = config.getJSONObject("dns").getJSONArray("rules").objects()
+
+        assertTrue(
+            routeRules.any {
+                it.optString("rule_set") == "bilibili" && it.optString("outbound") == "direct"
+            },
+        )
+        assertTrue(
+            routeRules.any {
+                it.optJSONArray("domain_suffix")?.strings()?.contains("szbdyd.com") == true &&
+                    it.optString("outbound") == "direct"
+            },
+        )
+        assertTrue(
+            dnsRules.any {
+                it.optJSONArray("rule_set")?.strings()?.contains("bilibili") == true &&
+                    it.optString("server") == "dns-direct"
+            },
+        )
+        assertTrue(
+            dnsRules.any {
+                it.optJSONArray("domain_suffix")?.strings()?.contains("szbdyd.com") == true &&
+                    it.optString("server") == "dns-direct"
+            },
+        )
     }
 
     @Test

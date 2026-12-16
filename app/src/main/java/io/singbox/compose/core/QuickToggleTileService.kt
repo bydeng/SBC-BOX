@@ -183,30 +183,30 @@ class QuickToggleTileService : TileService() {
         when (state.status) {
             VpnStatus.CONNECTED -> {
                 tile.state = Tile.STATE_ACTIVE
-                tile.label = state.nodeName.ifBlank { "SBC 已连接" }
+                tile.label = "SBC 已连接"
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    tile.subtitle = "SBC · 已连接"
+                    tile.subtitle = state.nodeName.ifBlank { "已连接" }
                 }
             }
             VpnStatus.CONNECTING -> {
                 tile.state = Tile.STATE_INACTIVE
-                tile.label = "正在连接 SBC"
+                tile.label = "SBC 连接中"
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    tile.subtitle = state.nodeName.ifBlank { "请稍候" }
+                    tile.subtitle = state.nodeName.ifBlank { "正在连接" }
                 }
             }
             VpnStatus.ERROR -> {
                 tile.state = Tile.STATE_INACTIVE
-                tile.label = "连接 SBC"
+                tile.label = "SBC 连接失败"
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    tile.subtitle = "连接失败"
+                    tile.subtitle = "点按重试"
                 }
             }
             VpnStatus.DISCONNECTED -> {
                 tile.state = Tile.STATE_INACTIVE
                 tile.label = "连接 SBC"
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    tile.subtitle = "SBC-BOX"
+                    tile.subtitle = "未连接"
                 }
             }
         }

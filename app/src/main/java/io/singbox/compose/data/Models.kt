@@ -96,6 +96,12 @@ enum class ThemeMode {
     DARK,
 }
 
+enum class NodeSortOrder(val label: String) {
+    LATENCY("延迟"),
+    REGION("地区"),
+    NAME("名字"),
+}
+
 enum class RoutingMode {
     RULES,
     GLOBAL,
@@ -141,6 +147,7 @@ data class AppSettings(
     val runtimeMode: RuntimeMode = RuntimeMode.VPN,
     val tunImplementation: TunImplementation = TunImplementation.GVISOR,
     val ipv6Enabled: Boolean = false,
+    val nodeSortOrder: NodeSortOrder = NodeSortOrder.LATENCY,
 )
 
 data class RoutingSettings(

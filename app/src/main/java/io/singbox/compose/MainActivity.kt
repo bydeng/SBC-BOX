@@ -96,6 +96,7 @@ class MainActivity : ComponentActivity() {
                     },
                     onLatencies = viewModel::updateLatencies,
                     onFavorite = viewModel::setFavorite,
+                    onNodeSort = viewModel::setNodeSortOrder,
                     onImport = viewModel::importProfiles,
                     onUpdateSubscription = ::updateSubscription,
                     onUpdateAllSubscriptions = ::updateAllSubscriptions,

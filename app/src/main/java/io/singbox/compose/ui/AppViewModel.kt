@@ -9,6 +9,7 @@ import io.singbox.compose.data.ConfigBuilder
 import io.singbox.compose.data.CustomRouteRule
 import io.singbox.compose.data.DnsDefaults
 import io.singbox.compose.data.ProxyProfile
+import io.singbox.compose.data.NodeSortOrder
 import io.singbox.compose.data.RoutingSettings
 import io.singbox.compose.data.SubscriptionDraft
 import io.singbox.compose.data.SubscriptionMerger
@@ -148,6 +149,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setIpv6Enabled(enabled: Boolean) {
         updateSettings { it.copy(ipv6Enabled = enabled) }
+    }
+
+    fun setNodeSortOrder(order: NodeSortOrder) {
+        updateSettings { it.copy(nodeSortOrder = order) }
     }
 
     fun setAllowLan(enabled: Boolean) {

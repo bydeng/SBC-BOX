@@ -29,6 +29,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -65,6 +67,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.singbox.compose.core.LatencyTestBus
 import io.singbox.compose.core.LatencyTestState
 import io.singbox.compose.R
+import io.singbox.compose.data.NodeSortOrder
 import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.ShareLinkParser
 import io.singbox.compose.data.SubscriptionDraft
@@ -73,9 +76,12 @@ import io.singbox.compose.data.UiSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 private const val UNGROUPED_ID = "__ungrouped__"
 private const val ALL_NODES_ID = "__all_nodes__"
+private val nodeRegionOrder = RegionCatalog.regions.withIndex()
+    .associate { (index, region) -> region.code to index }
 
 private data class SubscriptionSection(
     val id: String,
@@ -91,6 +97,7 @@ fun NodesScreen(
     onDelete: (String) -> Unit,
     onLatencies: (Map<String, Int>) -> Unit,
     onFavorite: (String, Boolean) -> Unit,
+    onSort: (NodeSortOrder) -> Unit,
     onImport: (List<ProxyProfile>, SubscriptionDraft?) -> Unit,
     onUpdateSubscription: (String) -> Unit,
     onRequestLatencyTest: () -> Unit,
@@ -107,14 +114,18 @@ fun NodesScreen(
         }
     }
 
-    val sections = remember(snapshot.subscriptions, snapshot.profiles) {
+    val sortOrder = snapshot.settings.nodeSortOrder
+    val sortedProfiles = remember(snapshot.profiles, sortOrder) {
+        sortNodeProfiles(snapshot.profiles, sortOrder)
+    }
+    val sections = remember(snapshot.subscriptions, sortedProfiles) {
         buildList {
             add(
                 SubscriptionSection(
                     id = ALL_NODES_ID,
                     name = "全部节点",
                     updatedAt = null,
-                    profiles = snapshot.profiles,
+                    profiles = sortedProfiles,
                 ),
             )
             snapshot.subscriptions
@@ -125,13 +136,13 @@ fun NodesScreen(
                             id = subscription.id,
                             name = subscription.name,
                             updatedAt = subscription.updatedAt,
-                            profiles = snapshot.profiles.filter {
+                            profiles = sortedProfiles.filter {
                                 it.subscriptionId == subscription.id
                             },
                         ),
                     )
                 }
-            val ungrouped = snapshot.profiles.filter { it.subscriptionId == null }
+            val ungrouped = sortedProfiles.filter { it.subscriptionId == null }
             if (ungrouped.isNotEmpty()) {
                 add(
                     SubscriptionSection(
@@ -227,11 +238,16 @@ fun NodesScreen(
                         color = AppSemanticColors.muted,
                         fontWeight = FontWeight.SemiBold,
                     )
+                    NodeSortMenu(
+                        current = sortOrder,
+                        onSelect = onSort,
+                    )
                     if (
                         activeSection != null &&
                         activeSection.id != UNGROUPED_ID &&
                         activeSection.id != ALL_NODES_ID
                     ) {
+                        Spacer(Modifier.size(6.dp))
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
@@ -338,7 +354,7 @@ fun NodesScreen(
 
     if (showSearch) {
         NodeSearchDialog(
-            profiles = snapshot.profiles,
+            profiles = sortedProfiles,
             selectedProfileId = snapshot.selectedProfileId,
             onSelect = { profileId ->
                 onSelect(profileId)
@@ -346,6 +362,92 @@ fun NodesScreen(
             },
             onDismiss = { showSearch = false },
         )
+    }
+}
+
+@Composable
+private fun NodeSortMenu(
+    current: NodeSortOrder,
+    onSelect: (NodeSortOrder) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        Surface(
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .clickable { expanded = true },
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.76f),
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                AppSemanticColors.line.copy(alpha = 0.9f),
+            ),
+            tonalElevation = 0.dp,
+        ) {
+            Row(
+                modifier = Modifier.padding(start = 9.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Text(
+                    current.label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp,
+                        lineHeight = 13.sp,
+                        letterSpacing = 0.sp,
+                    ),
+                    color = AppSemanticColors.muted,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+                Icon(
+                    painterResource(R.drawable.ic_arrow_down),
+                    contentDescription = null,
+                    tint = AppSemanticColors.subtle,
+                    modifier = Modifier.size(11.dp),
+                )
+            }
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            NodeSortOrder.entries.forEach { option ->
+                val selected = option == current
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            option.label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        )
+                    },
+                    onClick = {
+                        onSelect(option)
+                        expanded = false
+                    },
+                    trailingIcon = if (selected) {
+                        {
+                            Icon(
+                                painterResource(R.drawable.ic_check),
+                                contentDescription = "当前排序",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                    modifier = Modifier.height(40.dp),
+                )
+            }
+        }
     }
 }
 
@@ -642,6 +744,36 @@ internal fun filterNodeSearchResults(
         regionOnly || extraNeedles.all { needle -> compactText.contains(needle) }
     }
 }
+
+internal fun sortNodeProfiles(
+    profiles: List<ProxyProfile>,
+    order: NodeSortOrder,
+): List<ProxyProfile> = when (order) {
+    NodeSortOrder.LATENCY -> profiles.sortedWith(
+        compareBy<ProxyProfile> { it.latencyMs ?: Int.MAX_VALUE }
+            .thenBy { nodeRegionRank(it) }
+            .thenBy { nodeSortName(it) }
+            .thenBy { it.id },
+    )
+    NodeSortOrder.REGION -> profiles.sortedWith(
+        compareBy<ProxyProfile> { nodeRegionRank(it) }
+            .thenBy { it.latencyMs ?: Int.MAX_VALUE }
+            .thenBy { nodeSortName(it) }
+            .thenBy { it.id },
+    )
+    NodeSortOrder.NAME -> profiles.sortedWith(
+        compareBy<ProxyProfile> { nodeSortName(it) }
+            .thenBy { nodeRegionRank(it) }
+            .thenBy { it.latencyMs ?: Int.MAX_VALUE }
+            .thenBy { it.id },
+    )
+}
+
+private fun nodeRegionRank(profile: ProxyProfile): Int =
+    RegionCatalog.resolve(profile.name)?.let { nodeRegionOrder[it.code] } ?: Int.MAX_VALUE
+
+private fun nodeSortName(profile: ProxyProfile): String =
+    profile.compactDisplayName().trim().lowercase(Locale.ROOT)
 
 private fun normalizeNodeSearch(value: String): String = buildString {
     value.lowercase().forEach { char ->

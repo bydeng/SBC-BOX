@@ -72,6 +72,10 @@ class AppRepository(private val context: Context) {
                 TunImplementation.GVISOR,
             ),
             ipv6Enabled = preferences.getBoolean(KEY_IPV6_ENABLED, false),
+            nodeSortOrder = enumValue(
+                preferences.getString(KEY_NODE_SORT_ORDER, NodeSortOrder.LATENCY.name),
+                NodeSortOrder.LATENCY,
+            ),
         )
         val routing = RoutingSettings(
             mode = enumValue(
@@ -160,6 +164,7 @@ class AppRepository(private val context: Context) {
             .putString(KEY_RUNTIME_MODE, settings.runtimeMode.name)
             .putString(KEY_TUN_IMPLEMENTATION, settings.tunImplementation.name)
             .putBoolean(KEY_IPV6_ENABLED, settings.ipv6Enabled)
+            .putString(KEY_NODE_SORT_ORDER, settings.nodeSortOrder.name)
             .apply()
     }
 
@@ -275,6 +280,7 @@ class AppRepository(private val context: Context) {
         const val KEY_RUNTIME_MODE = "runtime_mode"
         const val KEY_TUN_IMPLEMENTATION = "tun_implementation"
         const val KEY_IPV6_ENABLED = "ipv6_enabled"
+        const val KEY_NODE_SORT_ORDER = "node_sort_order"
         const val KEY_ROUTING_MODE = "routing_mode"
         const val KEY_BYPASS_LAN = "bypass_lan"
         const val KEY_BLOCK_QUIC = "block_quic"

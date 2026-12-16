@@ -61,6 +61,7 @@ import io.singbox.compose.core.VpnConnectionState
 import io.singbox.compose.core.VpnStatus
 import io.singbox.compose.data.AppProxyMode
 import io.singbox.compose.data.CustomRouteRule
+import io.singbox.compose.data.NodeSortOrder
 import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.RoutingMode
 import io.singbox.compose.data.RuntimeMode
@@ -90,6 +91,7 @@ fun SingBoxApp(
     onDeleteProfile: (String) -> Unit,
     onLatencies: (Map<String, Int>) -> Unit,
     onFavorite: (String, Boolean) -> Unit,
+    onNodeSort: (NodeSortOrder) -> Unit,
     onImport: (List<ProxyProfile>, SubscriptionDraft?) -> Unit,
     onUpdateSubscription: (String) -> Unit,
     onUpdateAllSubscriptions: () -> Unit,
@@ -215,6 +217,7 @@ fun SingBoxApp(
                             onDelete = onDeleteProfile,
                             onLatencies = onLatencies,
                             onFavorite = onFavorite,
+                            onSort = onNodeSort,
                             onImport = onImport,
                             onUpdateSubscription = onUpdateSubscription,
                             onRequestLatencyTest = {

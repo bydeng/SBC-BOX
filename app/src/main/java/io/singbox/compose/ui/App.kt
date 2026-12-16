@@ -3,7 +3,6 @@ package io.singbox.compose.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,12 +20,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountTree
@@ -55,10 +55,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.singbox.compose.core.ServiceController
 import io.singbox.compose.core.VpnConnectionState
 import io.singbox.compose.core.VpnStatus
@@ -331,14 +331,16 @@ private fun BottomBar(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 8.dp),
+            .padding(horizontal = 17.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp),
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
-            shape = RoundedCornerShape(28.dp),
-            shadowElevation = 14.dp,
+            shape = RoundedCornerShape(25.dp),
+            shadowElevation = 12.dp,
             tonalElevation = 0.dp,
             border = BorderStroke(
                 1.dp,
@@ -349,9 +351,8 @@ private fun BottomBar(
         ) {
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceAround,
+                    .fillMaxSize()
+                    .padding(5.dp),
             ) {
                 AppTab.entries.forEach { tab ->
                     val active = tab == selected
@@ -360,49 +361,36 @@ private fun BottomBar(
                         animationSpec = tween(220),
                         label = "bottom nav selection",
                     )
-                    val iconScale by animateFloatAsState(
-                        targetValue = if (active) 1f else 0.88f,
-                        animationSpec = tween(220),
-                        label = "bottom nav icon scale",
-                    )
                     val labelColor by animateColorAsState(
-                        if (active) MaterialTheme.colorScheme.primary else AppSemanticColors.subtle,
+                        if (active) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            AppSemanticColors.subtle
+                        },
                         animationSpec = tween(220),
                         label = "bottom nav label color",
                     )
                     Column(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(18.dp))
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(19.dp))
+                            .background(container)
                             .clickable { onSelect(tab) }
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                            .padding(vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(container)
-                                .graphicsLayer {
-                                    scaleX = iconScale
-                                    scaleY = iconScale
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                tab.icon,
-                                contentDescription = tab.label,
-                                tint = if (active) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    AppSemanticColors.subtle
-                                },
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                        Spacer(Modifier.size(2.dp))
+                        Icon(
+                            tab.icon,
+                            contentDescription = tab.label,
+                            tint = labelColor,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.size(3.dp))
                         Text(
                             tab.label,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                             color = labelColor,
                         )
                     }

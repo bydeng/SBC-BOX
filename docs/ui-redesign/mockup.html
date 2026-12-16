@@ -1,0 +1,1143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SBC-BOX UI Refresh Mockup</title>
+  <style>
+    :root {
+      --bg: #ebe6de;
+      --surface: #faf8f4;
+      --surface-2: #f1ede6;
+      --ink: #303733;
+      --muted: #747c76;
+      --subtle: #9aa09a;
+      --line: #ddd6cc;
+      --sage: #86a393;
+      --sage-deep: #416b58;
+      --sage-dark: #294c3e;
+      --sage-soft: #dfeae2;
+      --blue: #8fa7b8;
+      --blue-soft: #e0e8ed;
+      --rose: #b99591;
+      --rose-soft: #efe1df;
+      --sand: #c2a273;
+      --sand-soft: #f1e6d2;
+      --shadow: 0 18px 48px rgba(57, 59, 48, 0.15);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      font-family: "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background:
+        radial-gradient(circle at 12% 8%, rgba(255,255,255,.7), transparent 28%),
+        radial-gradient(circle at 88% 92%, rgba(143,167,151,.15), transparent 30%),
+        #e4ded4;
+    }
+
+    svg.ico {
+      width: 20px;
+      height: 20px;
+      display: block;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .board {
+      width: 1800px;
+      min-height: 1040px;
+      padding: 54px 64px 48px;
+      margin: 0 auto;
+    }
+
+    .board-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding: 0 18px;
+    }
+
+    .board-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--sage-deep);
+      letter-spacing: 1.8px;
+      margin-bottom: 8px;
+    }
+
+    .board-title {
+      margin: 0;
+      font-size: 34px;
+      line-height: 1.15;
+      letter-spacing: -1px;
+      font-weight: 750;
+    }
+
+    .board-subtitle {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .board-notes {
+      display: flex;
+      gap: 10px;
+      padding-bottom: 4px;
+    }
+
+    .note-pill {
+      padding: 8px 13px;
+      border: 1px solid rgba(65,107,88,.18);
+      border-radius: 999px;
+      background: rgba(250,248,244,.65);
+      color: #51635a;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .phones {
+      display: grid;
+      grid-template-columns: repeat(4, 336px);
+      gap: 34px;
+      justify-content: center;
+      margin-top: 38px;
+    }
+
+    .slot {
+      width: 336px;
+      height: 727px;
+      position: relative;
+    }
+
+    .slot .phone {
+      transform: scale(.8615);
+      transform-origin: top left;
+    }
+
+    .caption {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 742px;
+      text-align: center;
+      color: #68716b;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .3px;
+    }
+
+    .phone {
+      width: 390px;
+      height: 844px;
+      position: relative;
+      overflow: hidden;
+      border-radius: 44px;
+      border: 1px solid rgba(255,255,255,.8);
+      background: var(--bg);
+      box-shadow: var(--shadow), 0 0 0 7px rgba(255,255,255,.28);
+    }
+
+    .status-bar {
+      height: 34px;
+      padding: 9px 22px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: #313733;
+      position: relative;
+      z-index: 5;
+    }
+
+    .island {
+      position: absolute;
+      width: 88px;
+      height: 25px;
+      top: 9px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-radius: 18px;
+      background: #19201d;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.04);
+    }
+
+    .status-icons {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .signal {
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 11px;
+    }
+
+    .signal i {
+      display: block;
+      width: 2.5px;
+      border-radius: 2px;
+      background: currentColor;
+    }
+
+    .signal i:nth-child(1){height:4px}
+    .signal i:nth-child(2){height:6px}
+    .signal i:nth-child(3){height:8px}
+    .signal i:nth-child(4){height:11px}
+
+    .battery {
+      width: 19px;
+      height: 10px;
+      border: 1.5px solid currentColor;
+      border-radius: 3px;
+      padding: 1px;
+    }
+
+    .battery:after {
+      content: "";
+      display: block;
+      width: 74%;
+      height: 100%;
+      background: currentColor;
+      border-radius: 1px;
+    }
+
+    .screen {
+      position: absolute;
+      inset: 34px 0 0;
+      overflow: hidden;
+    }
+
+    .scroll {
+      height: 100%;
+      padding: 9px 18px 104px;
+      overflow: hidden;
+    }
+
+    .dock {
+      position: absolute;
+      left: 17px;
+      right: 17px;
+      bottom: 20px;
+      height: 64px;
+      padding: 5px;
+      border-radius: 25px;
+      background: rgba(251,249,245,.96);
+      border: 1px solid rgba(255,255,255,.9);
+      box-shadow: 0 12px 26px rgba(62, 65, 54, .13);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      z-index: 4;
+    }
+
+    .nav-item {
+      border-radius: 19px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      color: #929891;
+      font-size: 9.5px;
+      font-weight: 600;
+    }
+
+    .nav-item svg.ico { width: 19px; height: 19px; stroke-width: 1.9; }
+
+    .nav-item.active {
+      color: var(--sage-deep);
+      background: var(--sage-soft);
+    }
+
+    .gesture {
+      position: absolute;
+      bottom: 7px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 112px;
+      height: 4px;
+      border-radius: 4px;
+      background: #4c514e;
+      z-index: 6;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+
+    /* HOME */
+    .home-head {
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .wordmark {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: .7px;
+      color: #34433b;
+    }
+
+    .mini-action {
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 13px;
+      border: 1px solid var(--line);
+      background: rgba(250,248,244,.68);
+      color: #5d6b63;
+      font-size: 11px;
+      font-weight: 650;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mini-action svg.ico { width: 14px; height: 14px; }
+
+    .hero {
+      height: 318px;
+      padding: 16px 16px 14px;
+      border-radius: 31px;
+      background:
+        radial-gradient(circle at 50% 22%, rgba(255,255,255,.85), transparent 37%),
+        linear-gradient(150deg, #e2ece5 0%, #d3e2d8 100%);
+      border: 1px solid rgba(255,255,255,.8);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .orb-wrap {
+      width: 172px;
+      height: 168px;
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+
+    .orb-ring {
+      position: absolute;
+      border-radius: 50%;
+      border: 1px solid rgba(81,125,104,.15);
+    }
+
+    .orb-ring.r1 { width: 162px; height: 162px; background: rgba(255,255,255,.22); }
+    .orb-ring.r2 { width: 132px; height: 132px; background: rgba(255,255,255,.3); }
+
+    .orb {
+      width: 86px;
+      height: 86px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      color: white;
+      background: linear-gradient(145deg, #628d78, #345f4e);
+      box-shadow: 0 14px 28px rgba(52,95,78,.28), inset 0 1px 0 rgba(255,255,255,.25);
+      position: relative;
+      z-index: 1;
+    }
+
+    .orb svg.ico { width: 34px; height: 34px; stroke-width: 2; }
+
+    .hero-status {
+      font-size: 22px;
+      line-height: 28px;
+      font-weight: 760;
+      color: #315443;
+      margin-top: -3px;
+    }
+
+    .hero-time {
+      font-size: 12px;
+      color: #688274;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: .5px;
+    }
+
+    .traffic {
+      width: 100%;
+      height: 48px;
+      padding: 0 12px;
+      margin-top: 13px;
+      border-radius: 17px;
+      background: rgba(255,255,255,.57);
+      display: flex;
+      align-items: center;
+    }
+
+    .traffic-item {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      font-size: 11px;
+      color: #6c7d73;
+    }
+
+    .traffic-item strong {
+      display: block;
+      color: #34473d;
+      font-size: 12.5px;
+      font-weight: 720;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .traffic-item span { display: block; }
+    .traffic-arrow { color: #557b69; font-size: 15px; font-weight: 700; }
+    .traffic-divider { width: 1px; height: 24px; background: rgba(82,115,98,.18); }
+
+    .current-card {
+      height: 72px;
+      margin-top: 13px;
+      padding: 0 13px;
+      border-radius: 23px;
+      background: var(--surface);
+      border: 1px solid rgba(255,255,255,.9);
+      display: flex;
+      align-items: center;
+      box-shadow: 0 7px 18px rgba(67,69,58,.06);
+    }
+
+    .flag-bubble {
+      width: 42px;
+      height: 42px;
+      border-radius: 15px;
+      background: var(--surface-2);
+      display: grid;
+      place-items: center;
+      font-size: 21px;
+      flex: 0 0 auto;
+    }
+
+    .current-copy {
+      flex: 1;
+      min-width: 0;
+      padding-left: 11px;
+    }
+
+    .current-title {
+      font-size: 15px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .current-meta {
+      margin-top: 3px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .route-tag {
+      padding: 5px 8px;
+      border-radius: 10px;
+      background: var(--blue-soft);
+      color: #587488;
+      font-size: 10px;
+      font-weight: 650;
+      margin-left: 8px;
+    }
+
+    .chevron { color: #8e9690; }
+    .chevron svg.ico { width: 17px; height: 17px; }
+
+    .section-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 16px 4px 8px;
+    }
+
+    .section-line h3 {
+      font-size: 13px;
+      font-weight: 700;
+      color: #505a54;
+    }
+
+    .section-line span {
+      font-size: 11px;
+      color: var(--sage-deep);
+      font-weight: 650;
+    }
+
+    .favorite-card {
+      border-radius: 22px;
+      background: var(--surface);
+      border: 1px solid rgba(255,255,255,.9);
+      overflow: hidden;
+      box-shadow: 0 7px 18px rgba(67,69,58,.05);
+    }
+
+    .favorite-row {
+      height: 62px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+    }
+
+    .favorite-row + .favorite-row { border-top: 1px solid #eee8df; }
+    .favorite-row .flag-bubble { width: 38px; height: 38px; border-radius: 13px; font-size: 19px; }
+    .favorite-row .current-copy { padding-left: 10px; }
+    .latency { font-size: 11.5px; color: #6b766f; font-variant-numeric: tabular-nums; }
+    .star { width: 28px; margin-left: 8px; display: grid; place-items: center; color: var(--sand); }
+    .star svg.ico { width: 17px; height: 17px; fill: currentColor; stroke-width: 1.4; }
+
+    /* COMMON HEADERS */
+    .screen-head {
+      height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .screen-title {
+      font-size: 26px;
+      line-height: 34px;
+      font-weight: 760;
+      letter-spacing: -.4px;
+    }
+
+    .title-count {
+      font-size: 11px;
+      color: var(--muted);
+      margin-left: 8px;
+      font-weight: 500;
+      letter-spacing: 0;
+    }
+
+    .head-actions { display: flex; gap: 7px; }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 13px;
+      display: grid;
+      place-items: center;
+      background: rgba(250,248,244,.76);
+      border: 1px solid var(--line);
+      color: #5d6b63;
+    }
+
+    .icon-btn.primary {
+      color: white;
+      background: var(--sage-deep);
+      border-color: var(--sage-deep);
+    }
+
+    .icon-btn svg.ico { width: 17px; height: 17px; }
+
+    /* NODES */
+    .search {
+      height: 42px;
+      padding: 0 13px;
+      border-radius: 17px;
+      background: rgba(250,248,244,.78);
+      border: 1px solid rgba(221,214,204,.85);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: #919891;
+      font-size: 12px;
+    }
+
+    .search svg.ico { width: 17px; height: 17px; }
+
+    .chips {
+      display: flex;
+      gap: 8px;
+      margin: 10px 0 13px;
+      overflow: hidden;
+    }
+
+    .chip {
+      height: 31px;
+      padding: 0 12px;
+      border-radius: 13px;
+      background: rgba(250,248,244,.72);
+      border: 1px solid #ddd6cc;
+      color: #69726c;
+      font-size: 11px;
+      font-weight: 650;
+      display: flex;
+      align-items: center;
+      white-space: nowrap;
+    }
+
+    .chip.active {
+      color: white;
+      background: var(--sage-deep);
+      border-color: var(--sage-deep);
+    }
+
+    .chip.add {
+      width: 31px;
+      padding: 0;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 500;
+    }
+
+    .group-head {
+      height: 29px;
+      padding: 0 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .group-head strong { font-size: 11.5px; color: #5b665f; }
+    .group-head span { font-size: 10px; color: var(--subtle); }
+
+    .node-card {
+      border-radius: 21px;
+      background: var(--surface);
+      border: 1px solid rgba(255,255,255,.92);
+      overflow: hidden;
+      box-shadow: 0 7px 18px rgba(67,69,58,.05);
+      margin-bottom: 10px;
+    }
+
+    .node-row {
+      height: 59px;
+      padding: 0 11px;
+      display: flex;
+      align-items: center;
+      position: relative;
+    }
+
+    .node-row + .node-row { border-top: 1px solid #eee8df; }
+
+    .node-row.selected {
+      background: #e6efe8;
+    }
+
+    .node-row.selected:before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 13px;
+      bottom: 13px;
+      width: 3px;
+      border-radius: 0 4px 4px 0;
+      background: var(--sage-deep);
+    }
+
+    .node-row .flag-bubble {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      font-size: 18px;
+    }
+
+    .node-copy { flex: 1; min-width: 0; padding-left: 10px; }
+    .node-name { font-size: 13.5px; font-weight: 690; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .node-meta { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+    .latency.small { font-size: 11px; margin-right: 3px; }
+    .latency.good { color: #4c806c; font-weight: 700; }
+    .latency.mid { color: #9a7b4e; font-weight: 650; }
+
+    /* ROUTING */
+    .mode-switch {
+      height: 50px;
+      padding: 4px;
+      border-radius: 19px;
+      background: rgba(250,248,244,.75);
+      border: 1px solid #ddd7ce;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 3px;
+    }
+
+    .mode-option {
+      border-radius: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #7d857f;
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    .mode-option.active {
+      color: white;
+      background: var(--sage-deep);
+      box-shadow: 0 5px 12px rgba(65,107,88,.2);
+    }
+
+    .section-label {
+      height: 20px;
+      margin: 13px 4px 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .section-label h3 { font-size: 12.5px; font-weight: 720; color: #536059; }
+    .section-label span { font-size: 11px; font-weight: 650; color: var(--sage-deep); }
+
+    .group-card {
+      border-radius: 21px;
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid rgba(255,255,255,.92);
+      box-shadow: 0 7px 18px rgba(67,69,58,.05);
+    }
+
+    .policy-row, .rule-row {
+      height: 47px;
+      padding: 0 11px;
+      display: flex;
+      align-items: center;
+      position: relative;
+    }
+
+    .policy-row + .policy-row, .rule-row + .rule-row { border-top: 1px solid #eee8df; }
+
+    .mini-icon {
+      width: 29px;
+      height: 29px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .mini-icon svg.ico { width: 15px; height: 15px; }
+    .mini-icon.sage { background: var(--sage-soft); color: var(--sage-deep); }
+    .mini-icon.rose { background: var(--rose-soft); color: #9b6864; }
+    .mini-icon.blue { background: var(--blue-soft); color: #5d7c92; }
+    .mini-icon.sand { background: var(--sand-soft); color: #967443; }
+
+    .row-title {
+      flex: 1;
+      padding-left: 10px;
+      font-size: 13px;
+      font-weight: 620;
+      color: #3f4642;
+    }
+
+    .switch {
+      width: 40px;
+      height: 24px;
+      border-radius: 14px;
+      background: #d8d9d4;
+      position: relative;
+      flex: 0 0 auto;
+    }
+
+    .switch:after {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      top: 3px;
+      left: 3px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(0,0,0,.12);
+    }
+
+    .switch.on { background: var(--sage); }
+    .switch.on:after { left: 19px; }
+    .rule-row { height: 51px; }
+    .rule-target { font-size: 10.5px; color: var(--muted); margin-right: 8px; white-space: nowrap; }
+
+    /* SETTINGS */
+    .profile-card {
+      height: 70px;
+      padding: 0 12px;
+      border-radius: 22px;
+      background: var(--surface);
+      border: 1px solid rgba(255,255,255,.92);
+      box-shadow: 0 7px 18px rgba(67,69,58,.05);
+      display: flex;
+      align-items: center;
+      margin-bottom: 2px;
+    }
+
+    .app-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      color: white;
+      font-weight: 800;
+      font-size: 17px;
+      background: linear-gradient(145deg, #759987, #3e6957);
+      box-shadow: 0 6px 13px rgba(62,105,87,.2);
+    }
+
+    .profile-copy { flex: 1; padding-left: 11px; }
+    .profile-copy strong { display: block; font-size: 14px; letter-spacing: .2px; }
+    .profile-copy span { display: block; margin-top: 3px; color: var(--muted); font-size: 10.5px; }
+
+    .latest-pill {
+      padding: 5px 8px;
+      border-radius: 10px;
+      background: var(--sage-soft);
+      color: var(--sage-deep);
+      font-size: 9.5px;
+      font-weight: 700;
+    }
+
+    .settings-row {
+      height: 45px;
+      padding: 0 11px;
+      display: flex;
+      align-items: center;
+    }
+
+    .settings-row + .settings-row { border-top: 1px solid #eee8df; }
+    .settings-row .mini-icon { width: 28px; height: 28px; border-radius: 10px; }
+    .settings-row .row-title { font-size: 12.5px; padding-left: 9px; }
+    .value { color: #78817b; font-size: 11px; margin-right: 6px; white-space: nowrap; }
+    .chevron.small svg.ico { width: 14px; height: 14px; }
+
+    .theme-select {
+      height: 46px;
+      padding: 4px;
+      border-radius: 18px;
+      background: rgba(250,248,244,.8);
+      border: 1px solid #ddd7ce;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 3px;
+    }
+
+    .theme-option {
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      color: #7e857f;
+      font-size: 11px;
+      font-weight: 620;
+    }
+
+    .theme-option svg.ico { width: 14px; height: 14px; }
+    .theme-option.active { background: var(--surface); color: var(--sage-deep); box-shadow: 0 3px 9px rgba(70,73,62,.08); }
+
+    /* Individual render mode */
+    body.single {
+      width: 390px;
+      height: 844px;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    body.single .board {
+      width: 390px;
+      min-height: 844px;
+      padding: 0;
+      background: transparent;
+    }
+
+    body.single .board-header,
+    body.single .caption {
+      display: none;
+    }
+
+    body.single .phones {
+      display: block;
+      margin: 0;
+    }
+
+    body.single .slot {
+      display: none;
+      width: 390px;
+      height: 844px;
+    }
+
+    body.single .slot.selected { display: block; }
+
+    body.single .slot.selected .phone {
+      transform: none;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="7" rx="2"/><rect x="4" y="14" width="16" height="7" rx="2"/><path d="M8 6.5h.01M8 17.5h.01M12 6.5h4M12 17.5h4"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h4a3 3 0 0 1 3 3v6a3 3 0 0 0 3 3"/><path d="M14 9h3a2 2 0 0 1 2 2v5"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 6v5h-5"/><path d="M4 18v-5h5"/><path d="M18.3 9A7 7 0 0 0 6.7 6.7L4 11"/><path d="M5.7 15A7 7 0 0 0 17.3 17.3L20 13"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.5 6.3-.9z"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M4.5 9.5a11 11 0 0 1 15 0"/><path d="M7.5 12.5a6.5 6.5 0 0 1 9 0"/><path d="M10.5 15.5a2.2 2.2 0 0 1 3 0"/><circle cx="12" cy="19" r=".7" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+    <symbol id="i-apps" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></symbol>
+    <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7" ry="3"/><path d="M5 5.5v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/><path d="M5 11.5v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5.2-3.4 8.5-8 10-4.6-1.5-8-4.8-8-10V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  </svg>
+
+  <main class="board">
+    <header class="board-header">
+      <div>
+        <div class="board-kicker">SBC-BOX · UI REFRESH</div>
+        <h1 class="board-title">更安静，也更直接</h1>
+        <p class="board-subtitle">保留莫兰迪气质，减少重复状态与说明文字，让每一步操作更快被看见。</p>
+      </div>
+      <div class="board-notes">
+        <span class="note-pill">一个状态只出现一次</span>
+        <span class="note-pill">当前节点只强调一次</span>
+        <span class="note-pill">标题 + 当前值优先</span>
+      </div>
+    </header>
+
+    <section class="phones">
+      <!-- HOME -->
+      <div class="slot" data-screen="home">
+        <div class="phone">
+          <div class="status-bar"><span>9:41</span><span class="island"></span><span class="status-icons"><span class="signal"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"></span></span></div>
+          <div class="screen"><div class="scroll">
+            <div class="home-head">
+              <div class="wordmark">SBC-BOX</div>
+              <div class="mini-action"><svg class="ico"><use href="#i-refresh"/></svg>更新订阅</div>
+            </div>
+
+            <section class="hero">
+              <div class="orb-wrap">
+                <div class="orb-ring r1"></div><div class="orb-ring r2"></div>
+                <div class="orb"><svg class="ico"><use href="#i-power"/></svg></div>
+              </div>
+              <div class="hero-status">已连接</div>
+              <div class="hero-time">02:14:36</div>
+              <div class="traffic">
+                <div class="traffic-item"><span class="traffic-arrow">↑</span><div><strong>128 KB/s</strong><span>上传</span></div></div>
+                <div class="traffic-divider"></div>
+                <div class="traffic-item"><span class="traffic-arrow">↓</span><div><strong>2.4 MB/s</strong><span>下载</span></div></div>
+              </div>
+            </section>
+
+            <div class="current-card">
+              <div class="flag-bubble">🇯🇵</div>
+              <div class="current-copy"><div class="current-title">东京 01</div><div class="current-meta">VLESS · 42 ms</div></div>
+              <span class="route-tag">规则分流</span>
+              <span class="chevron"><svg class="ico"><use href="#i-chevron"/></svg></span>
+            </div>
+
+            <div class="section-line"><h3>常用节点</h3><span>管理</span></div>
+            <div class="favorite-card">
+              <div class="favorite-row">
+                <div class="flag-bubble">🇸🇬</div>
+                <div class="current-copy"><div class="current-title">新加坡 02</div><div class="current-meta">Trojan · 68 ms</div></div>
+                <span class="star"><svg class="ico"><use href="#i-star"/></svg></span>
+              </div>
+              <div class="favorite-row">
+                <div class="flag-bubble">🇺🇸</div>
+                <div class="current-copy"><div class="current-title">洛杉矶 01</div><div class="current-meta">VLESS · 156 ms</div></div>
+                <span class="star"><svg class="ico"><use href="#i-star"/></svg></span>
+              </div>
+            </div>
+          </div></div>
+          <nav class="dock">
+            <div class="nav-item active"><svg class="ico"><use href="#i-home"/></svg><span>首页</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-server"/></svg><span>节点</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-route"/></svg><span>分流</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-sliders"/></svg><span>设置</span></div>
+          </nav>
+          <div class="gesture"></div>
+        </div>
+        <div class="caption">01 · 首页：只保留一个连接状态与一条当前线路</div>
+      </div>
+
+      <!-- NODES -->
+      <div class="slot" data-screen="nodes">
+        <div class="phone">
+          <div class="status-bar"><span>9:41</span><span class="island"></span><span class="status-icons"><span class="signal"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"></span></span></div>
+          <div class="screen"><div class="scroll">
+            <div class="screen-head">
+              <div class="screen-title">节点<span class="title-count">24 个节点</span></div>
+              <div class="head-actions">
+                <div class="icon-btn"><svg class="ico"><use href="#i-search"/></svg></div>
+                <div class="icon-btn primary"><svg class="ico"><use href="#i-plus"/></svg></div>
+              </div>
+            </div>
+            <div class="search"><svg class="ico"><use href="#i-search"/></svg><span>搜索名称、地区或协议</span></div>
+            <div class="chips">
+              <div class="chip active">机场 A 18</div><div class="chip">备用 6</div><div class="chip add">＋</div>
+            </div>
+
+            <div class="group-head"><strong>18 个节点</strong><span>12 分钟前更新</span></div>
+            <div class="node-card">
+              <div class="node-row selected">
+                <div class="flag-bubble">🇯🇵</div>
+                <div class="node-copy"><div class="node-name">东京 01</div><div class="node-meta">VLESS · 日本</div></div>
+                <span class="latency small good">42 ms</span><span class="star"><svg class="ico"><use href="#i-star"/></svg></span>
+              </div>
+              <div class="node-row">
+                <div class="flag-bubble">🇯🇵</div>
+                <div class="node-copy"><div class="node-name">东京 02</div><div class="node-meta">VMess · 日本</div></div>
+                <span class="latency small good">56 ms</span><span class="star"><svg class="ico"><use href="#i-star"/></svg></span>
+              </div>
+              <div class="node-row">
+                <div class="flag-bubble">🇯🇵</div>
+                <div class="node-copy"><div class="node-name">大阪 01</div><div class="node-meta">VLESS · 日本</div></div>
+                <span class="latency small good">61 ms</span><span class="star"><svg class="ico"><use href="#i-star"/></svg></span>
+              </div>
+              <div class="node-row">
+                <div class="flag-bubble">🇸🇬</div>
+                <div class="node-copy"><div class="node-name">新加坡 01</div><div class="node-meta">Trojan · 新加坡</div></div>
+                <span class="latency small good">68 ms</span><span class="star"><svg class="ico"><use href="#i-star"/></svg></span>
+              </div>
+              <div class="node-row">
+                <div class="flag-bubble">🇸🇬</div>
+                <div class="node-copy"><div class="node-name">新加坡 02</div><div class="node-meta">Trojan · 新加坡</div></div>
+                <span class="latency small good">74 ms</span><span class="star"><svg class="ico"><use href="#i-star"/></svg></span>
+              </div>
+              <div class="node-row">
+                <div class="flag-bubble">🇰🇷</div>
+                <div class="node-copy"><div class="node-name">首尔 01</div><div class="node-meta">VLESS · 韩国</div></div>
+                <span class="latency small good">89 ms</span><span class="star"><svg class="ico"><use href="#i-star"/></svg></span>
+              </div>
+              <div class="node-row">
+                <div class="flag-bubble">🇭🇰</div>
+                <div class="node-copy"><div class="node-name">香港 03</div><div class="node-meta">Hysteria2 · 香港</div></div>
+                <span class="latency small good">38 ms</span><span class="star"><svg class="ico"><use href="#i-star"/></svg></span>
+              </div>
+            </div>
+          </div></div>
+          <nav class="dock">
+            <div class="nav-item"><svg class="ico"><use href="#i-home"/></svg><span>首页</span></div>
+            <div class="nav-item active"><svg class="ico"><use href="#i-server"/></svg><span>节点</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-route"/></svg><span>分流</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-sliders"/></svg><span>设置</span></div>
+          </nav>
+          <div class="gesture"></div>
+        </div>
+        <div class="caption">02 · 节点：选择订阅分组，列表只显示当前订阅的节点</div>
+      </div>
+
+      <!-- ROUTING -->
+      <div class="slot" data-screen="routing">
+        <div class="phone">
+          <div class="status-bar"><span>9:41</span><span class="island"></span><span class="status-icons"><span class="signal"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"></span></span></div>
+          <div class="screen"><div class="scroll">
+            <div class="screen-head"><div class="screen-title">分流</div><div class="head-actions"><div class="icon-btn"><svg class="ico"><use href="#i-refresh"/></svg></div></div></div>
+            <div class="mode-switch">
+              <div class="mode-option active">规则分流</div><div class="mode-option">全局代理</div><div class="mode-option">直接连接</div>
+            </div>
+
+            <div class="section-label"><h3>默认策略</h3></div>
+            <div class="group-card">
+              <div class="policy-row"><div class="mini-icon sage"><svg class="ico"><use href="#i-wifi"/></svg></div><div class="row-title">局域网与本地域名直连</div><div class="switch on"></div></div>
+              <div class="policy-row"><div class="mini-icon rose"><svg class="ico"><use href="#i-shield"/></svg></div><div class="row-title">阻止 QUIC</div><div class="switch on"></div></div>
+              <div class="policy-row"><div class="mini-icon rose"><svg class="ico"><use href="#i-shield"/></svg></div><div class="row-title">广告与跟踪</div><div class="switch on"></div></div>
+              <div class="policy-row"><div class="mini-icon blue"><svg class="ico"><use href="#i-apps"/></svg></div><div class="row-title">Google Play 代理</div><div class="switch on"></div></div>
+              <div class="policy-row"><div class="mini-icon sand"><svg class="ico"><use href="#i-globe"/></svg></div><div class="row-title">中国域名直连</div><div class="switch on"></div></div>
+              <div class="policy-row"><div class="mini-icon sand"><svg class="ico"><use href="#i-globe"/></svg></div><div class="row-title">中国 IP 直连</div><div class="switch on"></div></div>
+            </div>
+
+            <div class="section-label"><h3>自定义规则</h3><span>＋ 新建</span></div>
+            <div class="group-card">
+              <div class="rule-row"><div class="mini-icon blue">AI</div><div class="row-title">AI 服务</div><span class="rule-target">东京 01</span><div class="switch on"></div></div>
+              <div class="rule-row"><div class="mini-icon rose">▶</div><div class="row-title">YouTube</div><span class="rule-target">东京 01</span><div class="switch on"></div></div>
+              <div class="rule-row"><div class="mini-icon blue">✈</div><div class="row-title">Telegram</div><span class="rule-target">新加坡 02</span><div class="switch on"></div></div>
+            </div>
+          </div></div>
+          <nav class="dock">
+            <div class="nav-item"><svg class="ico"><use href="#i-home"/></svg><span>首页</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-server"/></svg><span>节点</span></div>
+            <div class="nav-item active"><svg class="ico"><use href="#i-route"/></svg><span>分流</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-sliders"/></svg><span>设置</span></div>
+          </nav>
+          <div class="gesture"></div>
+        </div>
+        <div class="caption">03 · 分流：模式置顶，规则只保留标题、目标与状态</div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div class="slot" data-screen="settings">
+        <div class="phone">
+          <div class="status-bar"><span>9:41</span><span class="island"></span><span class="status-icons"><span class="signal"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"></span></span></div>
+          <div class="screen"><div class="scroll">
+            <div class="screen-head"><div class="screen-title">设置</div></div>
+            <div class="profile-card">
+              <div class="app-mark">S</div>
+              <div class="profile-copy"><strong>SBC-BOX</strong><span>v0.1.32 · sing-box 1.14.9</span></div>
+              <span class="latest-pill">已是最新</span>
+              <span class="chevron"><svg class="ico"><use href="#i-chevron"/></svg></span>
+            </div>
+
+            <div class="section-label"><h3>连接</h3></div>
+            <div class="group-card">
+              <div class="settings-row"><div class="mini-icon sage"><svg class="ico"><use href="#i-route"/></svg></div><div class="row-title">运行模式</div><span class="value">VPN</span><span class="chevron small"><svg class="ico"><use href="#i-chevron"/></svg></span></div>
+              <div class="settings-row"><div class="mini-icon blue"><svg class="ico"><use href="#i-globe"/></svg></div><div class="row-title">代理端口</div><span class="value">2080</span><span class="chevron small"><svg class="ico"><use href="#i-chevron"/></svg></span></div>
+              <div class="settings-row"><div class="mini-icon sand"><svg class="ico"><use href="#i-sliders"/></svg></div><div class="row-title">TUN 模式</div><span class="value">gVisor</span><span class="chevron small"><svg class="ico"><use href="#i-chevron"/></svg></span></div>
+              <div class="settings-row"><div class="mini-icon sage"><svg class="ico"><use href="#i-globe"/></svg></div><div class="row-title">IPv6</div><span class="value">关闭</span><div class="switch"></div></div>
+              <div class="settings-row"><div class="mini-icon blue"><svg class="ico"><use href="#i-wifi"/></svg></div><div class="row-title">允许局域网访问</div><div class="switch"></div></div>
+            </div>
+
+            <div class="section-label"><h3>网络与隐私</h3></div>
+            <div class="group-card">
+              <div class="settings-row"><div class="mini-icon blue"><svg class="ico"><use href="#i-apps"/></svg></div><div class="row-title">应用代理</div><span class="value">全部应用</span><span class="chevron small"><svg class="ico"><use href="#i-chevron"/></svg></span></div>
+              <div class="settings-row"><div class="mini-icon rose"><svg class="ico"><use href="#i-wifi"/></svg></div><div class="row-title">Wi-Fi 自动断开</div><span class="value">未设置</span><span class="chevron small"><svg class="ico"><use href="#i-chevron"/></svg></span></div>
+              <div class="settings-row"><div class="mini-icon sand"><svg class="ico"><use href="#i-globe"/></svg></div><div class="row-title">DNS</div><span class="value">local · Cloudflare</span><span class="chevron small"><svg class="ico"><use href="#i-chevron"/></svg></span></div>
+              <div class="settings-row"><div class="mini-icon rose"><svg class="ico"><use href="#i-db"/></svg></div><div class="row-title">清理缓存</div><span class="value">DNS · FakeIP · 临时文件</span><span class="chevron small"><svg class="ico"><use href="#i-chevron"/></svg></span></div>
+            </div>
+
+            <div class="section-label"><h3>外观</h3></div>
+            <div class="theme-select">
+              <div class="theme-option active"><svg class="ico"><use href="#i-shield"/></svg>跟随系统</div>
+              <div class="theme-option"><svg class="ico"><use href="#i-sun"/></svg>浅色</div>
+              <div class="theme-option"><svg class="ico"><use href="#i-moon"/></svg>深色</div>
+            </div>
+          </div></div>
+          <nav class="dock">
+            <div class="nav-item"><svg class="ico"><use href="#i-home"/></svg><span>首页</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-server"/></svg><span>节点</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-route"/></svg><span>分流</span></div>
+            <div class="nav-item active"><svg class="ico"><use href="#i-sliders"/></svg><span>设置</span></div>
+          </nav>
+          <div class="gesture"></div>
+        </div>
+        <div class="caption">04 · 设置：版本与更新合并，项目只显示当前值</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const single = new URLSearchParams(location.search).get("single");
+    if (single) {
+      document.body.classList.add("single");
+      document.querySelectorAll(".slot").forEach((slot) => {
+        slot.classList.toggle("selected", slot.dataset.screen === single);
+      });
+    }
+  </script>
+</body>
+</html>

@@ -122,10 +122,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setDnsSettings(directDns: String, remoteDns: String) {
+        val normalizedDirect = directDns.trim().ifBlank { "local" }
+        val normalizedRemote = remoteDns.trim().ifBlank { "https://1.1.1.1/dns-query" }
+        if (ConfigBuilder.dnsValidationError(normalizedDirect) != null ||
+            ConfigBuilder.dnsValidationError(normalizedRemote) != null
+        ) {
+            return
+        }
         updateSettings {
             it.copy(
-                directDns = directDns.trim().ifBlank { "local" },
-                remoteDns = remoteDns.trim().ifBlank { "https://1.1.1.1/dns-query" },
+                directDns = normalizedDirect,
+                remoteDns = normalizedRemote,
             )
         }
     }

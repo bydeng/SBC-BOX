@@ -27,11 +27,17 @@ object CacheManager {
 
         val temporaryDirectory = File(context.cacheDir, "singbox")
         if (temporaryDirectory.exists()) {
-            filesRemoved += temporaryDirectory.walkTopDown().count { it.isFile }
-            bytesFreed += temporaryDirectory.walkTopDown()
-                .filter { it.isFile }
-                .sumOf { it.length() }
-            temporaryDirectory.deleteRecursively()
+            temporaryDirectory.walkBottomUp().forEach { entry ->
+                if (entry.isFile) {
+                    val size = entry.length()
+                    if (entry.delete()) {
+                        filesRemoved++
+                        bytesFreed += size
+                    }
+                } else {
+                    entry.delete()
+                }
+            }
         }
         return CacheClearResult(filesRemoved, bytesFreed)
     }

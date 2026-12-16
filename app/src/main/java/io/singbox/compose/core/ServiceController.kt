@@ -2,6 +2,7 @@ package io.singbox.compose.core
 
 import android.content.Context
 import android.content.Intent
+import android.os.ResultReceiver
 import androidx.core.content.ContextCompat
 import io.singbox.compose.MainActivity
 
@@ -10,11 +11,16 @@ object ServiceController {
     const val ACTION_RESTART = "io.singbox.compose.action.RESTART"
     const val ACTION_TEST_LATENCY = "io.singbox.compose.action.TEST_LATENCY"
     const val ACTION_TRAFFIC_FOREGROUND = "io.singbox.compose.action.TRAFFIC_FOREGROUND"
+    const val ACTION_CLEAR_CACHE = "io.singbox.compose.action.CLEAR_CACHE"
     const val ACTION_STOP = "io.singbox.compose.action.STOP"
     const val EXTRA_CONFIG = "config"
     const val EXTRA_NODE_NAME = "node_name"
     const val EXTRA_OPEN_NODES = "open_nodes"
     const val EXTRA_INTERNAL_START_TOKEN = "internal_start_token"
+    const val EXTRA_RESULT_RECEIVER = "result_receiver"
+    const val EXTRA_CACHE_FILES_REMOVED = "cache_files_removed"
+    const val EXTRA_CACHE_BYTES_FREED = "cache_bytes_freed"
+    const val EXTRA_CACHE_ERROR = "cache_error"
 
     fun start(context: Context, config: String, nodeName: String) {
         val intent = Intent(context, SingBoxVpnService::class.java)
@@ -42,6 +48,14 @@ object ServiceController {
         context.startService(
             Intent(context, SingBoxVpnService::class.java)
                 .setAction(ACTION_TEST_LATENCY),
+        )
+    }
+
+    fun clearCache(context: Context, receiver: ResultReceiver) {
+        context.startService(
+            Intent(context, SingBoxVpnService::class.java)
+                .setAction(ACTION_CLEAR_CACHE)
+                .putExtra(EXTRA_RESULT_RECEIVER, receiver),
         )
     }
 

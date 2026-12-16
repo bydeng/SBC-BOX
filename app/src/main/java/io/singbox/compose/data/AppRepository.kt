@@ -74,7 +74,7 @@ class AppRepository(private val context: Context) {
                 }
             }
         }.getOrDefault(emptyList())
-        val customRules = seedBuiltInRules(storedCustomRules)
+        val customRules = migrateBuiltInRuleSources(seedBuiltInRules(storedCustomRules))
         val subscriptions = runCatching {
             val array = JSONArray(preferences.getString(KEY_SUBSCRIPTIONS, "[]"))
             buildList {
@@ -221,20 +221,17 @@ class AppRepository(private val context: Context) {
             Triple(
                 "builtin-ai",
                 "AI",
-                "category-ai-not-cn.srs" to
-                    "https://github.com/MetaCubeX/meta-rules-dat/raw/refs/heads/sing/geo/geosite/category-ai-!cn.srs",
+                "category-ai-not-cn.srs" to RuleSources.ai,
             ),
             Triple(
                 "builtin-youtube",
                 "YouTube",
-                "youtube.srs" to
-                    "https://github.com/MetaCubeX/meta-rules-dat/raw/refs/heads/sing/geo/geosite/youtube.srs",
+                "youtube.srs" to RuleSources.youtube,
             ),
             Triple(
                 "builtin-telegram",
                 "Telegram",
-                "telegram.srs" to
-                    "https://github.com/MetaCubeX/meta-rules-dat/raw/refs/heads/sing/geo/geoip/telegram.srs",
+                "telegram.srs" to RuleSources.telegram,
             ),
         )
         return definitions.map { (id, name, definition) ->
@@ -255,6 +252,27 @@ class AppRepository(private val context: Context) {
                 enabled = true,
             )
         }
+    }
+
+    private fun migrateBuiltInRuleSources(
+        stored: List<CustomRouteRule>,
+    ): List<CustomRouteRule> {
+        val pinnedSources = mapOf(
+            "builtin-ai" to RuleSources.ai,
+            "builtin-youtube" to RuleSources.youtube,
+            "builtin-telegram" to RuleSources.telegram,
+        )
+        val migrated = stored.map { rule ->
+            pinnedSources[rule.id]?.let { sourceUrl ->
+                if (rule.sourceUrl == sourceUrl) rule else rule.copy(sourceUrl = sourceUrl)
+            } ?: rule
+        }
+        if (migrated != stored) {
+            val array = JSONArray()
+            migrated.forEach { array.put(it.toJson()) }
+            preferences.edit().putString(KEY_CUSTOM_RULES, array.toString()).apply()
+        }
+        return migrated
     }
 
     private inline fun <reified T : Enum<T>> enumValue(name: String?, fallback: T): T =

@@ -15,7 +15,9 @@ object ConfigBuilder {
         profiles: List<ProxyProfile> = listOf(profile),
         customRules: List<CustomRouteRule> = emptyList(),
     ): String {
-        val proxy = JSONObject(profile.outbound).put("tag", "proxy")
+        val proxy = OutboundSanitizer.sanitize(JSONObject(profile.outbound))
+            .outbound
+            .put("tag", "proxy")
         val outbounds = JSONArray()
             .put(proxy)
             .put(JSONObject().put("type", "direct").put("tag", "direct"))
@@ -23,14 +25,27 @@ object ConfigBuilder {
         val profileTags = mutableMapOf<String, String>()
         profiles.distinctBy { it.id }.forEach { node ->
             val tag = profileNodeTag(node.id)
+            val outbound = runCatching {
+                OutboundSanitizer.sanitize(JSONObject(node.outbound)).outbound.put("tag", tag)
+            }.getOrNull() ?: return@forEach
             profileTags[node.id] = tag
-            outbounds.put(JSONObject(node.outbound).put("tag", tag))
+            outbounds.put(outbound)
         }
 
         val rules = JSONArray()
             .put(JSONObject().put("port", 53).put("action", "hijack-dns"))
             .put(JSONObject().put("protocol", "dns").put("action", "hijack-dns"))
             .put(JSONObject().put("action", "sniff"))
+        if (!appSettings.ipv6Enabled) {
+            // Always capture IPv6 in the TUN, then reject it here. Without
+            // an IPv6 route Android can send IPv6 traffic over the physical
+            // network and bypass the VPN entirely.
+            rules.put(
+                JSONObject()
+                    .put("ip_version", 6)
+                    .put("action", "reject"),
+            )
+        }
         if (routing.mode != RoutingMode.DIRECT) {
             rules.put(
                 JSONObject()
@@ -107,7 +122,7 @@ object ConfigBuilder {
                 ruleSets.put(
                     remoteRuleSet(
                         tag = "ads",
-                        url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/category-ads-all.srs",
+                        url = RuleSources.ads,
                         initialFile = "geosite-category-ads-all.srs",
                     ),
                 )
@@ -124,7 +139,7 @@ object ConfigBuilder {
                 ruleSets.put(
                     remoteRuleSet(
                         tag = "cn-domain",
-                        url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/cn.srs",
+                        url = RuleSources.chinaDomains,
                         initialFile = "geosite-cn.srs",
                     ),
                 )
@@ -134,7 +149,7 @@ object ConfigBuilder {
                 ruleSets.put(
                     remoteRuleSet(
                         tag = "cn-ip",
-                        url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/cn.srs",
+                        url = RuleSources.chinaIp,
                         initialFile = "geoip-cn.srs",
                     ),
                 )
@@ -165,16 +180,11 @@ object ConfigBuilder {
         if (appSettings.runtimeMode == RuntimeMode.VPN) {
             val tunAddresses = buildList {
                 add("172.19.0.1/30")
-                if (appSettings.ipv6Enabled) add("fdfe:dcba:9876::1/126")
+                add("fdfe:dcba:9876::1/126")
             }
             val tunRoutes = buildList {
                 add("0.0.0.0/0")
-                if (appSettings.ipv6Enabled) {
-                    add("fc00::/18")
-                    // Route global IPv6 through the tunnel while leaving
-                    // private and link-local IPv6 outside the core.
-                    add("2000::/3")
-                }
+                add("::/0")
             }
             val tunInbound = JSONObject()
                 .put("type", "tun")
@@ -183,6 +193,7 @@ object ConfigBuilder {
                 .put("mtu", 9000)
                 .put("auto_route", true)
                 .put("strict_route", true)
+                .put("dns_mode", "hijack")
                 .put(
                     "stack",
                     when (appSettings.tunImplementation) {
@@ -261,7 +272,7 @@ object ConfigBuilder {
                         JSONObject()
                             .put(
                                 "external_controller",
-                                "127.0.0.1:${findAvailablePort()}",
+                                "127.0.0.1:${findAvailablePort(appSettings.proxyPort)}",
                             )
                             .put("secret", UUID.randomUUID().toString()),
                     ),
@@ -282,6 +293,18 @@ object ConfigBuilder {
         .put("download_detour", "proxy")
         .put("update_interval", "7d")
 
+    fun dnsValidationError(value: String): String? = try {
+        buildDnsServer(
+            value = value,
+            tag = "dns-validation",
+            detour = "direct",
+            bootstrapResolver = "dns-local",
+        )
+        null
+    } catch (error: IllegalArgumentException) {
+        error.message ?: "DNS 地址格式不正确"
+    }
+
     private fun buildDnsOptions(
         appSettings: AppSettings,
         routing: RoutingSettings,
@@ -299,7 +322,7 @@ object ConfigBuilder {
         val remoteServer = buildDnsServer(
             value = appSettings.remoteDns,
             tag = "dns-remote",
-            detour = "proxy",
+            detour = if (routing.mode == RoutingMode.DIRECT) "direct" else "proxy",
             bootstrapResolver = "dns-direct",
         )
         val servers = JSONArray()
@@ -307,11 +330,13 @@ object ConfigBuilder {
             .put(directServer)
             .put(remoteServer)
         val rules = JSONArray()
-            .put(
+        if (routing.bypassLan || routing.mode == RoutingMode.DIRECT) {
+            rules.put(
                 JSONObject()
                     .put("domain_suffix", JSONArray(localDomainSuffixes))
                     .put("server", "dns-local"),
             )
+        }
         if (routing.mode != RoutingMode.DIRECT) {
             val forcedRemoteDomains = if (routing.googlePlay) {
                 forcedProxyDomains + googlePlayDomains
@@ -490,6 +515,15 @@ object ConfigBuilder {
         }
     }
 
-    private fun findAvailablePort(): Int =
-        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
+    private fun findAvailablePort(excludedPort: Int): Int {
+        repeat(16) {
+            val candidate = ServerSocket(
+                0,
+                1,
+                InetAddress.getByName("127.0.0.1"),
+            ).use { it.localPort }
+            if (candidate != excludedPort) return candidate
+        }
+        error("无法分配本地控制端口")
+    }
 }

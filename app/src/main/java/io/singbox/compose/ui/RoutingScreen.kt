@@ -1,11 +1,14 @@
 package io.singbox.compose.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,24 +16,23 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountTree
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Block
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -45,13 +47,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,7 +58,6 @@ import io.singbox.compose.data.CustomRouteRule
 import io.singbox.compose.data.RouteTargetResolver
 import io.singbox.compose.data.RuleDownloader
 import io.singbox.compose.data.RoutingMode
-import io.singbox.compose.data.RoutingSettings
 import io.singbox.compose.data.UiSnapshot
 import java.net.URI
 import kotlinx.coroutines.launch
@@ -88,176 +86,187 @@ fun RoutingScreen(
     var updateSucceeded by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val semantic = AppSemanticColors
+
+    fun updateAllRules() {
+        if (updatingRules) return
+        scope.launch {
+            updatingRules = true
+            updateSucceeded = true
+            val rules = snapshot.customRules
+            val updated = mutableListOf<CustomRouteRule>()
+            var failures = 0
+            var firstError = ""
+            rules.forEachIndexed { index, rule ->
+                updateMessage = "正在更新 ${index + 1}/${rules.size}"
+                runCatching {
+                    RuleDownloader.update(context, rule)
+                }.onSuccess {
+                    updated += it
+                }.onFailure {
+                    failures++
+                    if (firstError.isBlank()) firstError = it.message.orEmpty()
+                }
+            }
+            onUpdateCustomRules(updated)
+            updateSucceeded = failures == 0
+            updateMessage = if (failures == 0) {
+                "已更新 ${updated.size} 条规则"
+            } else {
+                "成功 ${updated.size} 条，失败 $failures 条${
+                    firstError.takeIf(String::isNotBlank)?.let { "：$it" }.orEmpty()
+                }"
+            }
+            updatingRules = false
+        }
+    }
+
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp)
-            .padding(bottom = 28.dp),
+            .padding(bottom = 26.dp),
     ) {
-        Spacer(Modifier.height(14.dp))
-        BrandHeader(
-            title = "分流规则",
-            eyebrow = "SMART ROUTING",
-        )
-        Spacer(Modifier.height(18.dp))
-        RoutingModeCard(routing.mode, onMode)
-        Spacer(Modifier.height(15.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SectionHeading("默认规则", AppSemanticColors.blue)
-            StatusPill("默认全开", AppSemanticColors.sage)
-        }
         Spacer(Modifier.height(9.dp))
-        SectionCard {
-            RuleRow(
-                title = "局域网与本地域名",
-                subtitle = "私有 IP、.local/.lan 等本地域名 · 直连",
-                icon = Icons.Rounded.Wifi,
-                color = AppSemanticColors.sage,
-                checked = routing.bypassLan,
-                enabled = true,
-                onCheckedChange = onBypassLan,
-            )
-            RuleDivider()
-            RuleRow(
-                title = "阻止 QUIC",
-                subtitle = "UDP 443 · 避免应用绕过代理",
-                icon = Icons.Rounded.Block,
-                color = AppSemanticColors.rose,
-                checked = routing.blockQuic,
-                enabled = routing.mode == RoutingMode.RULES,
-                onCheckedChange = onBlockQuic,
-            )
-            RuleDivider()
-            RuleRow(
-                title = "屏蔽广告与跟踪",
-                subtitle = "geosite:category-ads-all · 匹配即阻止",
-                icon = Icons.Rounded.Public,
-                color = AppSemanticColors.rose,
-                checked = routing.blockAds,
-                enabled = routing.mode == RoutingMode.RULES,
-                onCheckedChange = onBlockAds,
-            )
-            RuleDivider()
-            RuleRow(
-                title = "Google Play 商店",
-                subtitle = "Google API、Play 下载与 GVT CDN · 当前节点",
-                icon = Icons.Rounded.Storefront,
-                color = AppSemanticColors.blue,
-                checked = routing.googlePlay,
-                enabled = routing.mode == RoutingMode.RULES,
-                onCheckedChange = onGooglePlay,
-            )
-            RuleDivider()
-            RuleRow(
-                title = "中国域名直连",
-                subtitle = "geosite:cn · 不经过代理",
-                icon = Icons.Rounded.Language,
-                color = AppSemanticColors.blue,
-                checked = routing.chinaDomains,
-                enabled = routing.mode == RoutingMode.RULES,
-                onCheckedChange = onChinaDomains,
-            )
-            RuleDivider()
-            RuleRow(
-                title = "中国 IP 直连",
-                subtitle = "geoip:cn · 降低本地访问延迟",
-                icon = Icons.Rounded.AccountTree,
-                color = AppSemanticColors.sand,
-                checked = routing.chinaIp,
-                enabled = routing.mode == RoutingMode.RULES,
-                onCheckedChange = onChinaIp,
-            )
-        }
+        ScreenHeader(
+            title = "分流",
+            actions = {
+                SoftIconButton(
+                    onClick = ::updateAllRules,
+                    icon = Icons.Rounded.Refresh,
+                    contentDescription = "更新规则",
+                )
+            },
+        )
         Spacer(Modifier.height(12.dp))
-        Text(
-            "局域网与本地域名规则在全局模式下也优先直连。默认规则集引用 MetaCubeX meta-rules-dat，随 APP 离线初始化，并每 7 天尝试更新。",
-            modifier = Modifier.padding(horizontal = 5.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = AppSemanticColors.subtle,
+        RoutingModeCard(routing.mode, onMode)
+        Spacer(Modifier.height(13.dp))
+        SectionLabel(
+            "默认策略",
+            modifier = Modifier.padding(horizontal = 4.dp),
         )
-        Spacer(Modifier.height(18.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SectionHeading("自定义规则", AppSemanticColors.sage)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(
-                    onClick = {
-                        if (updatingRules) return@TextButton
-                        scope.launch {
-                            updatingRules = true
-                            updateSucceeded = true
-                            val rules = snapshot.customRules
-                            val updated = mutableListOf<CustomRouteRule>()
-                            var failures = 0
-                            var firstError = ""
-                            rules.forEachIndexed { index, rule ->
-                                updateMessage = "正在更新 ${index + 1}/${rules.size}"
-                                runCatching {
-                                    RuleDownloader.update(context, rule)
-                                }.onSuccess {
-                                    updated += it
-                                }.onFailure {
-                                    failures++
-                                    if (firstError.isBlank()) firstError = it.message.orEmpty()
-                                }
-                            }
-                            onUpdateCustomRules(updated)
-                            updateSucceeded = failures == 0
-                            updateMessage = if (failures == 0) {
-                                "已更新 ${updated.size} 条规则"
-                            } else {
-                                "成功 ${updated.size} 条，失败 $failures 条${
-                                    firstError.takeIf { it.isNotBlank() }?.let { "：$it" }.orEmpty()
-                                }"
-                            }
-                            updatingRules = false
-                        }
-                    },
-                    enabled = snapshot.customRules.isNotEmpty() && !updatingRules,
-                ) {
-                    if (updatingRules) {
-                        CircularProgressIndicator(modifier = Modifier.size(17.dp), strokeWidth = 2.dp)
-                    } else {
-                        Text("更新规则")
-                    }
-                }
-                FilledTonalButton(onClick = { showAddRule = true }) {
-                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(" 添加规则")
-                }
-            }
+        Spacer(Modifier.height(6.dp))
+        GroupedCard {
+            CompactSettingRow(
+                icon = Icons.Rounded.Wifi,
+                iconTint = semantic.sage,
+                title = "局域网与本地域名直连",
+                trailing = {
+                    MorandiSwitch(
+                        checked = routing.bypassLan,
+                        onCheckedChange = onBypassLan,
+                    )
+                },
+            )
+            CompactDivider()
+            CompactSettingRow(
+                icon = Icons.Rounded.Block,
+                iconTint = semantic.rose,
+                title = "阻止 QUIC",
+                trailing = {
+                    MorandiSwitch(
+                        checked = routing.blockQuic,
+                        onCheckedChange = onBlockQuic,
+                        enabled = routing.mode == RoutingMode.RULES,
+                    )
+                },
+            )
+            CompactDivider()
+            CompactSettingRow(
+                icon = Icons.Rounded.Public,
+                iconTint = semantic.rose,
+                title = "广告与跟踪",
+                trailing = {
+                    MorandiSwitch(
+                        checked = routing.blockAds,
+                        onCheckedChange = onBlockAds,
+                        enabled = routing.mode == RoutingMode.RULES,
+                    )
+                },
+            )
+            CompactDivider()
+            CompactSettingRow(
+                icon = Icons.Rounded.Storefront,
+                iconTint = semantic.blue,
+                title = "Google Play 代理",
+                trailing = {
+                    MorandiSwitch(
+                        checked = routing.googlePlay,
+                        onCheckedChange = onGooglePlay,
+                        enabled = routing.mode == RoutingMode.RULES,
+                    )
+                },
+            )
+            CompactDivider()
+            CompactSettingRow(
+                icon = Icons.Rounded.Language,
+                iconTint = semantic.sand,
+                title = "中国域名直连",
+                trailing = {
+                    MorandiSwitch(
+                        checked = routing.chinaDomains,
+                        onCheckedChange = onChinaDomains,
+                        enabled = routing.mode == RoutingMode.RULES,
+                    )
+                },
+            )
+            CompactDivider()
+            CompactSettingRow(
+                icon = Icons.Rounded.AccountTree,
+                iconTint = semantic.sand,
+                title = "中国 IP 直连",
+                trailing = {
+                    MorandiSwitch(
+                        checked = routing.chinaIp,
+                        onCheckedChange = onChinaIp,
+                        enabled = routing.mode == RoutingMode.RULES,
+                    )
+                },
+            )
         }
-        Spacer(Modifier.height(9.dp))
+        Spacer(Modifier.height(13.dp))
+        SectionLabel(
+            "自定义规则",
+            modifier = Modifier.padding(horizontal = 4.dp),
+            trailing = {
+                TextButton(
+                    onClick = { showAddRule = true },
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                ) {
+                    Text("＋ 新建")
+                }
+            },
+        )
         if (updateMessage.isNotBlank()) {
             Text(
                 updateMessage,
-                modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (updateSucceeded) AppSemanticColors.sage else AppSemanticColors.rose,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                color = if (updatingRules || updateSucceeded) semantic.muted else semantic.rose,
             )
-            Spacer(Modifier.height(6.dp))
         }
+        if (routing.mode != RoutingMode.RULES && snapshot.customRules.isNotEmpty()) {
+            Text(
+                "自定义规则仅在“规则分流”模式下生效",
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                color = semantic.sand,
+            )
+        }
+        Spacer(Modifier.height(4.dp))
         if (snapshot.customRules.isEmpty()) {
-            SectionCard {
+            GroupedCard {
                 Text(
-                    "输入 sing-box .srs 或 source JSON 的 URL，下载后可将匹配流量交给指定节点或自动匹配地区节点。",
+                    "输入 sing-box .srs 或 source JSON 地址，添加自己的分流规则。",
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 15.dp),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = AppSemanticColors.muted,
+                    color = semantic.muted,
                 )
             }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                snapshot.customRules.forEach { rule ->
+            GroupedCard {
+                snapshot.customRules.forEachIndexed { index, rule ->
+                    if (index > 0) CompactDivider()
                     CustomRuleCard(
                         rule = rule,
                         target = RouteTargetResolver.targetLabel(
@@ -268,19 +277,9 @@ fun RoutingScreen(
                         enabled = routing.mode == RoutingMode.RULES,
                         onClick = { editingRule = rule },
                         onToggle = { onToggleCustomRule(rule.id, it) },
-                        onDelete = { onDeleteCustomRule(rule.id) },
                     )
                 }
             }
-        }
-        if (routing.mode != RoutingMode.RULES) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "自定义规则仅在“规则分流”模式下生效。",
-                modifier = Modifier.padding(horizontal = 5.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = AppSemanticColors.sand,
-            )
         }
     }
 
@@ -300,6 +299,10 @@ fun RoutingScreen(
             snapshot = snapshot,
             rule = rule,
             onDismiss = { editingRule = null },
+            onDelete = {
+                onDeleteCustomRule(rule.id)
+                editingRule = null
+            },
             onSave = { updated ->
                 onUpdateCustomRules(listOf(updated))
                 editingRule = null
@@ -315,71 +318,80 @@ private fun CustomRuleCard(
     enabled: Boolean,
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
-    onDelete: () -> Unit,
 ) {
-    Surface(
+    val semantic = AppSemanticColors
+    val lower = "${rule.id} ${rule.name}".lowercase()
+    val background = when {
+        "youtube" in lower -> semantic.roseSoft
+        "telegram" in lower || "youtube" in lower -> semantic.blueSoft
+        "ai" in lower -> semantic.blueSoft
+        else -> semantic.sageSoft
+    }
+    val tint = when {
+        "youtube" in lower -> semantic.rose
+        "telegram" in lower || "ai" in lower -> semantic.blue
+        else -> semantic.sage
+    }
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .alpha(if (enabled) 1f else 0.55f)
-            .clickable(onClick = onClick),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
+            .clickable(onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(AppSemanticColors.sageSoft),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Rounded.Public,
-                    contentDescription = null,
-                    tint = AppSemanticColors.sage,
-                    modifier = Modifier.size(19.dp),
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f).padding(start = 11.dp),
-            ) {
-                Text(
-                    rule.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    "${if (rule.format == io.singbox.compose.data.RuleSetFormat.BINARY) "SRS" else "JSON"} · $target",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = AppSemanticColors.muted,
-                    maxLines = 1,
-                )
-                Text(
-                    sourceHost(rule.sourceUrl),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AppSemanticColors.subtle,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            MorandiSwitch(
-                checked = rule.enabled,
-                onCheckedChange = onToggle,
-                enabled = enabled,
+        when {
+            "youtube" in lower -> MiniBadge(
+                tint = tint,
+                background = background,
+                icon = Icons.Rounded.PlayArrow,
+                size = 31.dp,
+                corner = 11.dp,
             )
-            IconButton(onClick = onDelete) {
-                Icon(
-                    Icons.Rounded.DeleteOutline,
-                    contentDescription = "删除规则",
-                    tint = AppSemanticColors.rose,
-                    modifier = Modifier.size(19.dp),
-                )
-            }
+            "telegram" in lower -> MiniBadge(
+                tint = semantic.blue,
+                background = semantic.blueSoft,
+                icon = Icons.Rounded.Send,
+                size = 31.dp,
+                corner = 11.dp,
+            )
+            "ai" in lower -> MiniBadge(
+                tint = semantic.blue,
+                background = semantic.blueSoft,
+                label = "AI",
+                size = 31.dp,
+                corner = 11.dp,
+            )
+            else -> MiniBadge(
+                tint = tint,
+                background = background,
+                icon = Icons.Rounded.Public,
+                size = 31.dp,
+                corner = 11.dp,
+            )
         }
+        Text(
+            rule.name,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 10.dp),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            target,
+            modifier = Modifier.padding(start = 8.dp, end = 8.dp),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+            color = semantic.muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        MorandiSwitch(
+            checked = rule.enabled,
+            onCheckedChange = onToggle,
+            enabled = enabled,
+        )
     }
 }
 
@@ -388,23 +400,21 @@ private fun EditCustomRuleTargetDialog(
     snapshot: UiSnapshot,
     rule: CustomRouteRule,
     onDismiss: () -> Unit,
+    onDelete: () -> Unit,
     onSave: (CustomRouteRule) -> Unit,
 ) {
     var selectedNodeId by remember(rule.id, rule.targetProfileId) {
         mutableStateOf(rule.targetProfileId)
     }
     UnifiedDialog(
-        title = "更换目标节点",
+        title = "编辑自定义规则",
         onDismissRequest = onDismiss,
         confirmText = "保存",
         onConfirm = {
             onSave(rule.copy(targetProfileId = selectedNodeId))
         },
     ) {
-        Text(
-            rule.name,
-            style = MaterialTheme.typography.titleMedium,
-        )
+        Text(rule.name, style = MaterialTheme.typography.titleMedium)
         Text(
             sourceHost(rule.sourceUrl),
             modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
@@ -416,7 +426,7 @@ private fun EditCustomRuleTargetDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 310.dp),
+                .heightIn(max = 290.dp),
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surfaceVariant,
         ) {
@@ -438,6 +448,13 @@ private fun EditCustomRuleTargetDialog(
                     )
                 }
             }
+        }
+        TextButton(
+            onClick = onDelete,
+            modifier = Modifier.padding(top = 6.dp),
+            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+        ) {
+            Text("删除规则", color = AppSemanticColors.rose)
         }
     }
 }
@@ -505,7 +522,7 @@ private fun AddCustomRuleDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 240.dp),
+                .heightIn(max = 230.dp),
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surfaceVariant,
         ) {
@@ -528,12 +545,6 @@ private fun AddCustomRuleDialog(
                 }
             }
         }
-        Text(
-            "自动匹配会从规则名称和 URL 中识别 HK、US、JP、TW、SG 等地区，并选择对应节点；无法识别时使用主节点。",
-            modifier = Modifier.padding(top = 7.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = AppSemanticColors.subtle,
-        )
         error?.let {
             Text(
                 it,
@@ -572,10 +583,7 @@ private fun TargetNodeRow(
             .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(
-            selected = selected,
-            onClick = onClick,
-        )
+        RadioButton(selected = selected, onClick = onClick)
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -609,111 +617,51 @@ private fun RoutingModeCard(mode: RoutingMode, onMode: (RoutingMode) -> Unit) {
         Triple(RoutingMode.GLOBAL, "全局代理", "全部代理"),
         Triple(RoutingMode.DIRECT, "直接连接", "不使用代理"),
     )
+    val deep = if (LocalIsDarkTheme.current) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        Color(0xFF416B58)
+    }
     Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(19.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+        border = BorderStroke(1.dp, AppSemanticColors.line.copy(alpha = 0.85f)),
+        tonalElevation = 0.dp,
     ) {
         Row(
-            modifier = Modifier.padding(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            modes.forEach { (value, title, subtitle) ->
+            modes.forEach { (value, title, _) ->
                 val selected = mode == value
                 val container by animateColorAsState(
-                    if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                    label = "routing mode color",
+                    if (selected) deep else Color.Transparent,
+                    animationSpec = tween(180),
+                    label = "routing mode container",
                 )
-                Column(
+                val textColor by animateColorAsState(
+                    if (selected) Color.White else AppSemanticColors.muted,
+                    animationSpec = tween(180),
+                    label = "routing mode text",
+                )
+                Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
+                        .height(42.dp)
+                        .clip(RoundedCornerShape(15.dp))
                         .background(container)
-                        .clickable { onMode(value) }
-                        .padding(vertical = 11.dp, horizontal = 5.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                        .clickable { onMode(value) },
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         title,
                         style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                        textAlign = TextAlign.Center,
-                    )
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                        } else {
-                            AppSemanticColors.subtle
-                        },
-                        textAlign = TextAlign.Center,
+                        color = textColor,
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
         }
     }
-}
-
-@Composable
-private fun RuleRow(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    color: Color,
-    checked: Boolean,
-    enabled: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .alpha(if (enabled) 1f else 0.48f)
-            .padding(vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(color.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(19.dp))
-        }
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 11.dp),
-        ) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = AppSemanticColors.muted,
-                maxLines = 1,
-            )
-        }
-        MorandiSwitch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            enabled = enabled,
-        )
-    }
-}
-
-@Composable
-private fun RuleDivider() {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(AppSemanticColors.line.copy(alpha = 0.7f)),
-    )
 }

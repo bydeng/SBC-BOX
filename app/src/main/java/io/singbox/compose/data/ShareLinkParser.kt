@@ -18,7 +18,10 @@ object ShareLinkParser {
         val directLines = trimmed.lineSequence()
             .map(String::trim)
             .filter { it.contains("://") }
-            .filterNot { it.startsWith("http://") || it.startsWith("https://") }
+            .filter { line ->
+                val scheme = line.substringBefore("://").lowercase()
+                scheme != "http" && scheme != "https" || isHttpProxyLink(line)
+            }
             .toList()
         if (directLines.isNotEmpty()) {
             return parseLines(directLines)
@@ -71,9 +74,16 @@ object ShareLinkParser {
         }
     }
 
+    fun isHttpsProxyLink(content: String): Boolean {
+        val link = content.trim()
+        if (link.isEmpty() || link.contains('\n') || link.contains('\r')) return false
+        val uri = runCatching { URI(link) }.getOrNull() ?: return false
+        return uri.scheme.equals("https", ignoreCase = true) && isHttpProxyLink(uri)
+    }
+
     private fun parseVless(link: String): ProxyProfile {
         val uri = URI(link)
-        val uuid = uri.userInfo?.decode().orEmpty()
+        val uuid = uri.rawUserInfo?.decode().orEmpty()
         val host = uri.host ?: throw IllegalArgumentException("VLESS 缺少服务器地址")
         val port = uri.port.takeIf { it in 1..65535 }
             ?: throw IllegalArgumentException("VLESS 端口无效")
@@ -90,7 +100,7 @@ object ShareLinkParser {
         applyTls(outbound, security, query)
         applyTransport(outbound, transport, query)
         return profile(
-            name = uri.fragment?.decode().orEmpty().ifBlank { "$host · VLESS" },
+            name = uri.rawFragment?.decode().orEmpty().ifBlank { "$host · VLESS" },
             type = ProxyType.VLESS,
             host = host,
             port = port,
@@ -150,11 +160,11 @@ object ShareLinkParser {
             .put("tag", "proxy")
             .put("server", host)
             .put("server_port", port)
-            .put("password", uri.userInfo?.decode().orEmpty())
+            .put("password", uri.rawUserInfo?.decode().orEmpty())
         applyTls(outbound, query["security"].orEmpty().ifBlank { "tls" }, query)
         applyTransport(outbound, query["type"].orEmpty().ifBlank { "tcp" }, query)
         return profile(
-            name = uri.fragment?.decode().orEmpty().ifBlank { "$host · Trojan" },
+            name = uri.rawFragment?.decode().orEmpty().ifBlank { "$host · Trojan" },
             type = ProxyType.TROJAN,
             host = host,
             port = port,
@@ -199,7 +209,7 @@ object ShareLinkParser {
         val uri = URI(link)
         val host = uri.host ?: throw IllegalArgumentException("SOCKS 缺少服务器地址")
         val port = uri.port.takeIf { it in 1..65535 } ?: throw IllegalArgumentException("SOCKS 端口无效")
-        val userInfo = uri.userInfo?.decode().orEmpty()
+        val userInfo = uri.rawUserInfo?.decode().orEmpty()
         val outbound = JSONObject()
             .put("type", "socks")
             .put("tag", "proxy")
@@ -211,7 +221,7 @@ object ShareLinkParser {
             outbound.put("password", userInfo.substringAfter(':'))
         }
         return profile(
-            name = uri.fragment?.decode().orEmpty().ifBlank { "$host · SOCKS" },
+            name = uri.rawFragment?.decode().orEmpty().ifBlank { "$host · SOCKS" },
             type = ProxyType.SOCKS,
             host = host,
             port = port,
@@ -223,8 +233,13 @@ object ShareLinkParser {
     private fun parseHttp(link: String): ProxyProfile {
         val uri = URI(link)
         val host = uri.host ?: throw IllegalArgumentException("HTTP 缺少服务器地址")
-        val port = uri.port.takeIf { it in 1..65535 } ?: throw IllegalArgumentException("HTTP 端口无效")
-        val userInfo = uri.userInfo?.decode().orEmpty()
+        val port = when {
+            uri.port in 1..65535 -> uri.port
+            uri.port == -1 && uri.scheme.equals("https", ignoreCase = true) -> 443
+            uri.port == -1 -> 80
+            else -> throw IllegalArgumentException("HTTP 端口无效")
+        }
+        val userInfo = uri.rawUserInfo?.decode().orEmpty()
         val outbound = JSONObject()
             .put("type", "http")
             .put("tag", "proxy")
@@ -238,7 +253,7 @@ object ShareLinkParser {
             outbound.put("tls", JSONObject().put("enabled", true).put("server_name", host))
         }
         return profile(
-            name = uri.fragment?.decode().orEmpty().ifBlank { "$host · HTTP" },
+            name = uri.rawFragment?.decode().orEmpty().ifBlank { "$host · HTTP" },
             type = ProxyType.HTTP,
             host = host,
             port = port,
@@ -258,7 +273,7 @@ object ShareLinkParser {
             .put("tag", "proxy")
             .put("server", host)
             .put("server_port", port)
-            .put("password", uri.userInfo?.decode().orEmpty())
+            .put("password", uri.rawUserInfo?.decode().orEmpty())
         val tls = JSONObject()
             .put("enabled", true)
             .put("server_name", query["sni"].orEmpty().ifBlank { host })
@@ -272,7 +287,7 @@ object ShareLinkParser {
             query["obfs-password"]?.let { outbound.getJSONObject("obfs").put("password", it) }
         }
         return profile(
-            name = uri.fragment?.decode().orEmpty().ifBlank { "$host · Hysteria2" },
+            name = uri.rawFragment?.decode().orEmpty().ifBlank { "$host · Hysteria2" },
             type = ProxyType.HYSTERIA2,
             host = host,
             port = port,
@@ -285,7 +300,7 @@ object ShareLinkParser {
         val uri = URI(link)
         val host = uri.host ?: throw IllegalArgumentException("TUIC 缺少服务器地址")
         val port = uri.port.takeIf { it in 1..65535 } ?: throw IllegalArgumentException("TUIC 端口无效")
-        val userInfo = uri.userInfo?.decode().orEmpty()
+        val userInfo = uri.rawUserInfo?.decode().orEmpty()
         val query = uri.queryParameters()
         val outbound = JSONObject()
             .put("type", "tuic")
@@ -305,7 +320,7 @@ object ShareLinkParser {
                     .put("alpn", JSONArray(listOf("h3"))),
             )
         return profile(
-            name = uri.fragment?.decode().orEmpty().ifBlank { "$host · TUIC" },
+            name = uri.rawFragment?.decode().orEmpty().ifBlank { "$host · TUIC" },
             type = ProxyType.TUIC,
             host = host,
             port = port,
@@ -316,53 +331,40 @@ object ShareLinkParser {
 
     private fun parseJsonMany(content: String): List<ProxyProfile> {
         val root = JSONObject(content)
-        val outbounds = if (root.has("outbounds")) {
+        if (root.has("outbounds")) {
             val array = root.getJSONArray("outbounds")
-            buildList {
+            val profiles = buildList {
                 for (index in 0 until array.length()) {
                     val outbound = array.optJSONObject(index) ?: continue
-                    if (outbound.isUsableNode()) add(outbound)
+                    val sanitized = runCatching {
+                        OutboundSanitizer.sanitize(outbound)
+                    }.getOrNull() ?: continue
+                    add(jsonOutboundProfile(outbound, sanitized))
                 }
             }
-        } else if (root.has("server")) {
-            listOf(root)
-        } else {
-            emptyList()
+            require(profiles.isNotEmpty()) { "配置中没有可用的出站节点" }
+            return profiles
         }
-        require(outbounds.isNotEmpty()) { "配置中没有可用的出站节点" }
-        return outbounds.map(::jsonOutboundProfile)
+        if (root.has("server")) {
+            val sanitized = runCatching { OutboundSanitizer.sanitize(root) }.getOrNull()
+                ?: error("配置中的出站节点类型不受支持或字段无效")
+            return listOf(jsonOutboundProfile(root, sanitized))
+        }
+        error("配置中没有可用的出站节点")
     }
 
-    private fun JSONObject.isUsableNode(): Boolean {
-        val type = optString("type")
-        return type.isNotBlank() &&
-            type !in setOf("direct", "block", "dns", "selector", "urltest", "loadbalance") &&
-            optString("server").isNotBlank() &&
-            optInt("server_port") in 1..65535
-    }
-
-    private fun jsonOutboundProfile(outbound: JSONObject): ProxyProfile {
-        val server = outbound.optString("server")
-        val port = outbound.optInt("server_port")
-        val typeName = outbound.optString("type")
-        val type = when (typeName) {
-            "vless" -> ProxyType.VLESS
-            "vmess" -> ProxyType.VMESS
-            "trojan" -> ProxyType.TROJAN
-            "shadowsocks" -> ProxyType.SHADOWSOCKS
-            "socks" -> ProxyType.SOCKS
-            "http" -> ProxyType.HTTP
-            "hysteria2" -> ProxyType.HYSTERIA2
-            "tuic" -> ProxyType.TUIC
-            "wireguard" -> ProxyType.WIREGUARD
-            else -> ProxyType.CUSTOM
-        }
+    private fun jsonOutboundProfile(
+        source: JSONObject,
+        sanitized: SanitizedOutbound,
+    ): ProxyProfile {
         return profile(
-            name = outbound.optString("tag").ifBlank { "$server · ${type.label}" },
-            type = type,
-            host = server,
-            port = port,
-            outbound = JSONObject(outbound.toString()).put("tag", "proxy"),
+            name = source.optString("tag").ifBlank {
+                "${sanitized.host} · ${sanitized.type.label}"
+            },
+            type = sanitized.type,
+            host = sanitized.host,
+            port = sanitized.port,
+            outbound = sanitized.outbound.put("tag", "proxy"),
             sourceUri = null,
         )
     }
@@ -461,6 +463,22 @@ object ShareLinkParser {
         return host to port
     }
 
+    private fun isHttpProxyLink(line: String): Boolean {
+        val uri = runCatching { URI(line.trim()) }.getOrNull() ?: return false
+        return isHttpProxyLink(uri)
+    }
+
+    private fun isHttpProxyLink(uri: URI): Boolean {
+        val scheme = uri.scheme?.lowercase()
+        if (scheme != "http" && scheme != "https") return false
+        if (uri.host.isNullOrBlank()) return false
+        val explicitPort = uri.port in 1..65535
+        if (uri.port != -1 && !explicitPort) return false
+        val hasPath = !uri.rawPath.isNullOrBlank() && uri.rawPath != "/"
+        if (hasPath) return false
+        return explicitPort || uri.rawUserInfo != null
+    }
+
     private fun URI.queryParameters(): Map<String, String> {
         val query = rawQuery ?: return emptyMap()
         return query.split('&').mapNotNull { item ->
@@ -470,7 +488,11 @@ object ShareLinkParser {
     }
 
     private fun String.decode(): String =
-        runCatching { URLDecoder.decode(this, StandardCharsets.UTF_8.name()) }.getOrDefault(this)
+        runCatching {
+            // URI components use percent encoding; a literal '+' must not be
+            // converted to a space or credentials containing '+' break.
+            URLDecoder.decode(replace("+", "%2B"), StandardCharsets.UTF_8.name())
+        }.getOrDefault(this)
 
     private fun String?.isTrue(): Boolean =
         this == "1" || this.equals("true", ignoreCase = true)

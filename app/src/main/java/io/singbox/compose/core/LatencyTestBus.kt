@@ -2,8 +2,11 @@ package io.singbox.compose.core
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import java.util.concurrent.atomic.AtomicLong
 
 data class LatencyTestState(
+    val runId: Long = 0,
     val expectedProfileIds: Set<String> = emptySet(),
     val results: Map<String, Int> = emptyMap(),
     val errors: Map<String, String> = emptyMap(),
@@ -14,45 +17,55 @@ data class LatencyTestState(
 object LatencyTestBus {
     private val mutableState = MutableStateFlow(LatencyTestState())
     val state = mutableState.asStateFlow()
+    private val nextRunId = AtomicLong(0)
 
-    fun start(profileIds: Collection<String>) {
+    fun start(profileIds: Collection<String>): Long {
+        val runId = nextRunId.incrementAndGet()
         mutableState.value = LatencyTestState(
+            runId = runId,
             expectedProfileIds = profileIds.toSet(),
             running = true,
         )
+        return runId
     }
 
-    fun update(profileId: String, delay: Int) {
-        val current = mutableState.value
-        if (!current.running || delay <= 0) return
-        val results = current.results + (profileId to delay)
-        mutableState.value = current.copy(
-            results = results,
-            errors = current.errors - profileId,
-            running = !isComplete(current, results, current.errors - profileId),
-        )
+    fun update(runId: Long, profileId: String, delay: Int) {
+        if (delay <= 0) return
+        mutableState.update { current ->
+            if (!current.accepts(runId, profileId)) return@update current
+            val results = current.results + (profileId to delay)
+            val errors = current.errors - profileId
+            current.copy(
+                results = results,
+                errors = errors,
+                running = !isComplete(current, results, errors),
+            )
+        }
     }
 
-    fun failNode(profileId: String, message: String) {
-        val current = mutableState.value
-        if (!current.running) return
-        val errors = current.errors + (profileId to friendlyError(message))
-        mutableState.value = current.copy(
-            errors = errors,
-            running = !isComplete(current, current.results, errors),
-        )
+    fun failNode(runId: Long, profileId: String, message: String) {
+        mutableState.update { current ->
+            if (!current.accepts(runId, profileId)) return@update current
+            val errors = current.errors + (profileId to friendlyError(message))
+            current.copy(
+                errors = errors,
+                running = !isComplete(current, current.results, errors),
+            )
+        }
     }
 
-    fun finish() {
-        mutableState.value = mutableState.value.copy(running = false)
+    fun finish(runId: Long) {
+        mutableState.update { current ->
+            if (current.runId == runId) current.copy(running = false) else current
+        }
     }
 
     fun fail(message: String) {
-        mutableState.value = mutableState.value.copy(
-            running = false,
-            error = message,
-        )
+        mutableState.update { it.copy(running = false, error = message) }
     }
+
+    private fun LatencyTestState.accepts(runId: Long, profileId: String): Boolean =
+        running && this.runId == runId && profileId in expectedProfileIds
 
     private fun isComplete(
         state: LatencyTestState,

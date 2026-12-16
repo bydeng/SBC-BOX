@@ -80,12 +80,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import io.nekohasekai.libbox.Libbox
 import io.singbox.compose.BuildConfig
 import io.singbox.compose.core.WifiSsidReader
 import io.singbox.compose.data.AppNetworking
 import io.singbox.compose.data.AppProxyMode
+import io.singbox.compose.data.ConfigBuilder
 import io.singbox.compose.data.RuntimeMode
 import io.singbox.compose.data.ThemeMode
 import io.singbox.compose.data.TunImplementation
@@ -126,6 +128,7 @@ fun SettingsScreen(
     var showWifi by remember { mutableStateOf(false) }
     var showKernel by remember { mutableStateOf(false) }
     var showClearCache by remember { mutableStateOf(false) }
+    var showLanWarning by remember { mutableStateOf(false) }
     var showUpdate by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     val appListPermissionLauncher = rememberLauncherForActivityResult(
@@ -164,83 +167,158 @@ fun SettingsScreen(
             .padding(horizontal = 18.dp)
             .padding(bottom = 28.dp),
     ) {
-        Spacer(Modifier.height(14.dp))
-        BrandHeader(
-            title = "设置",
-            eyebrow = "PREFERENCES",
-        )
-        Spacer(Modifier.height(18.dp))
-        ThemeSelector(snapshot.settings.themeMode, onTheme)
-        Spacer(Modifier.height(15.dp))
-        SectionHeading("连接与隐私", AppSemanticColors.blue)
-        Spacer(Modifier.height(8.dp))
-        SectionCard {
-            SettingsRow(
+        Spacer(Modifier.height(9.dp))
+        ScreenHeader(title = "设置")
+        Spacer(Modifier.height(10.dp))
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .clickable { showAbout = true },
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 2.dp,
+            tonalElevation = 0.dp,
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            androidx.compose.ui.graphics.Brush.linearGradient(
+                                listOf(
+                                    AppSemanticColors.sage,
+                                    if (LocalIsDarkTheme.current) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        androidx.compose.ui.graphics.Color(0xFF416B58)
+                                    },
+                                ),
+                            ),
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "S",
+                        color = androidx.compose.ui.graphics.Color.White,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 11.dp),
+                ) {
+                    Text(
+                        "SBC-BOX",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        "v$appVersion · sing-box ${coreVersion()}",
+                        modifier = Modifier.padding(top = 2.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                        color = AppSemanticColors.muted,
+                        letterSpacing = 0.sp,
+                    )
+                }
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { showUpdate = true },
+                    shape = RoundedCornerShape(10.dp),
+                    color = AppSemanticColors.sageSoft,
+                    tonalElevation = 0.dp,
+                ) {
+                    Text(
+                        "检查更新",
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Icon(
+                    Icons.Rounded.ArrowForwardIos,
+                    contentDescription = null,
+                    modifier = Modifier.padding(start = 4.dp).size(14.dp),
+                    tint = AppSemanticColors.subtle,
+                )
+            }
+        }
+        Spacer(Modifier.height(13.dp))
+        SectionLabel("连接", modifier = Modifier.padding(horizontal = 4.dp))
+        Spacer(Modifier.height(6.dp))
+        GroupedCard {
+            CompactSettingRow(
+                icon = Icons.Rounded.GridView,
+                iconTint = AppSemanticColors.sage,
                 title = "运行模式",
-                subtitle = runtimeModeSummary(
-                    snapshot.settings.runtimeMode,
-                    snapshot.settings.proxyPort,
-                ),
-                leading = {
-                    Icon(
-                        Icons.Rounded.GridView,
-                        contentDescription = null,
-                        tint = AppSemanticColors.blue,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
-                trailing = {
-                    Icon(
-                        Icons.Rounded.ArrowForwardIos,
-                        contentDescription = null,
-                        tint = AppSemanticColors.subtle,
-                        modifier = Modifier.size(15.dp),
-                    )
-                },
+                value = if (snapshot.settings.runtimeMode == RuntimeMode.VPN) "VPN" else "仅代理",
                 onClick = { showRuntime = true },
             )
-            SettingsDivider()
-            SettingsRow(
+            CompactDivider()
+            CompactSettingRow(
+                icon = Icons.Rounded.Public,
+                iconTint = AppSemanticColors.blue,
                 title = "代理端口",
-                subtitle = "Mixed 代理 ${snapshot.settings.proxyPort}",
-                leading = {
-                    Icon(
-                        Icons.Rounded.Public,
-                        contentDescription = null,
-                        tint = AppSemanticColors.sand,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
-                trailing = {
-                    Icon(
-                        Icons.Rounded.ArrowForwardIos,
-                        contentDescription = null,
-                        tint = AppSemanticColors.subtle,
-                        modifier = Modifier.size(15.dp),
-                    )
-                },
+                value = snapshot.settings.proxyPort.toString(),
                 onClick = { showProxyPort = true },
             )
-            SettingsDivider()
-            SettingsRow(
-                title = "应用代理",
-                subtitle = appProxySummary(snapshot),
-                leading = {
-                    Icon(
-                        Icons.Rounded.Apps,
-                        contentDescription = null,
-                        tint = AppSemanticColors.sage,
-                        modifier = Modifier.size(20.dp),
-                    )
+            CompactDivider()
+            CompactSettingRow(
+                icon = Icons.Rounded.Memory,
+                iconTint = AppSemanticColors.sand,
+                title = "TUN 模式",
+                value = when (snapshot.settings.tunImplementation) {
+                    TunImplementation.GVISOR -> "gVisor"
+                    TunImplementation.SYSTEM -> "System"
+                    TunImplementation.MIXED -> "Mixed"
                 },
+                onClick = { showTun = true },
+            )
+            CompactDivider()
+            CompactSettingRow(
+                icon = Icons.Rounded.Language,
+                iconTint = AppSemanticColors.sage,
+                title = "IPv6",
+                value = if (snapshot.settings.ipv6Enabled) "开启" else "关闭",
                 trailing = {
-                    Icon(
-                        Icons.Rounded.ArrowForwardIos,
-                        contentDescription = null,
-                        tint = AppSemanticColors.subtle,
-                        modifier = Modifier.size(15.dp),
+                    MorandiSwitch(
+                        checked = snapshot.settings.ipv6Enabled,
+                        onCheckedChange = onIpv6,
                     )
                 },
+            )
+            CompactDivider()
+            CompactSettingRow(
+                icon = Icons.Rounded.Wifi,
+                iconTint = AppSemanticColors.blue,
+                title = "允许局域网访问",
+                trailing = {
+                    MorandiSwitch(
+                        checked = snapshot.settings.allowLan,
+                        onCheckedChange = { enabled ->
+                            if (enabled) showLanWarning = true else onAllowLan(false)
+                        },
+                    )
+                },
+            )
+        }
+        Spacer(Modifier.height(13.dp))
+        SectionLabel("网络与隐私", modifier = Modifier.padding(horizontal = 4.dp))
+        Spacer(Modifier.height(6.dp))
+        GroupedCard {
+            CompactSettingRow(
+                icon = Icons.Rounded.Apps,
+                iconTint = AppSemanticColors.blue,
+                title = "应用代理",
+                value = appProxySummary(snapshot),
                 onClick = {
                     if (snapshot.settings.appListAccessConfirmed &&
                         (!requiresVendorInstalledAppsPermission() ||
@@ -253,231 +331,39 @@ fun SettingsScreen(
                     }
                 },
             )
-            SettingsDivider()
-            SettingsRow(
-                title = "DNS 设置",
-                subtitle = dnsSummary(snapshot),
-                leading = {
-                    Icon(
-                        Icons.Rounded.Public,
-                        contentDescription = null,
-                        tint = AppSemanticColors.blue,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
-                trailing = {
-                    Icon(
-                        Icons.Rounded.ArrowForwardIos,
-                        contentDescription = null,
-                        tint = AppSemanticColors.subtle,
-                        modifier = Modifier.size(15.dp),
-                    )
-                },
-                onClick = { showDns = true },
-            )
-            SettingsDivider()
-            SettingsRow(
-                title = "TUN 实现",
-                subtitle = if (snapshot.settings.runtimeMode == RuntimeMode.VPN) {
-                    tunModeSummary(snapshot.settings.tunImplementation)
-                } else {
-                    "仅 VPN 运行模式生效"
-                },
-                leading = {
-                    Icon(
-                        Icons.Rounded.Memory,
-                        contentDescription = null,
-                        tint = AppSemanticColors.sand,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
-                trailing = {
-                    Icon(
-                        Icons.Rounded.ArrowForwardIos,
-                        contentDescription = null,
-                        tint = AppSemanticColors.subtle,
-                        modifier = Modifier.size(15.dp),
-                    )
-                },
-                onClick = { showTun = true },
-            )
-            SettingsDivider()
-            SettingsRow(
-                title = "IPv6",
-                subtitle = if (snapshot.settings.ipv6Enabled) {
-                    "兼容 IPv6，允许 IPv4/IPv6 双栈"
-                } else {
-                    "仅使用 IPv4"
-                },
-                leading = {
-                    Icon(
-                        Icons.Rounded.Language,
-                        contentDescription = null,
-                        tint = AppSemanticColors.blue,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
-                trailing = {
-                    MorandiSwitch(
-                        checked = snapshot.settings.ipv6Enabled,
-                        onCheckedChange = onIpv6,
-                    )
-                },
-            )
-            SettingsDivider()
-            SettingsRow(
-                title = "允许局域网访问",
-                subtitle = if (snapshot.settings.allowLan) {
-                    "其他设备可通过 0.0.0.0:${snapshot.settings.proxyPort} 使用代理"
-                } else {
-                    "仅本机 127.0.0.1:${snapshot.settings.proxyPort} 可访问"
-                },
-                leading = {
-                    Icon(
-                        Icons.Rounded.Wifi,
-                        contentDescription = null,
-                        tint = AppSemanticColors.sage,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
-                trailing = {
-                    MorandiSwitch(
-                        checked = snapshot.settings.allowLan,
-                        onCheckedChange = onAllowLan,
-                    )
-                },
-            )
-            SettingsDivider()
-            SettingsRow(
+            CompactDivider()
+            CompactSettingRow(
+                icon = Icons.Rounded.Wifi,
+                iconTint = AppSemanticColors.rose,
                 title = "Wi-Fi 自动断开",
-                subtitle = if (snapshot.settings.blockedWifiSsids.isEmpty()) {
-                    "未设置，连接指定 Wi-Fi 时自动停止 VPN"
+                value = if (snapshot.settings.blockedWifiSsids.isEmpty()) {
+                    "未设置"
                 } else {
-                    "已设置 ${snapshot.settings.blockedWifiSsids.size} 个 Wi-Fi"
-                },
-                leading = {
-                    Icon(
-                        Icons.Rounded.Wifi,
-                        contentDescription = null,
-                        tint = AppSemanticColors.blue,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
-                trailing = {
-                    Icon(
-                        Icons.Rounded.ArrowForwardIos,
-                        contentDescription = null,
-                        tint = AppSemanticColors.subtle,
-                        modifier = Modifier.size(15.dp),
-                    )
+                    "已设置 ${snapshot.settings.blockedWifiSsids.size} 个"
                 },
                 onClick = { showWifi = true },
             )
-        }
-        Spacer(Modifier.height(15.dp))
-        SectionHeading("内核", AppSemanticColors.sand)
-        Spacer(Modifier.height(8.dp))
-        SectionCard {
-            SettingsRow(
-                title = "官方 sing-box 内核",
-                subtitle = "libbox ${coreVersion()} · arm64",
-                leading = {
-                    Icon(
-                        Icons.Rounded.Memory,
-                        contentDescription = null,
-                        tint = AppSemanticColors.sage,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
-                trailing = {
-                    Icon(
-                        Icons.Rounded.ArrowForwardIos,
-                        contentDescription = null,
-                        tint = AppSemanticColors.subtle,
-                        modifier = Modifier.size(15.dp),
-                    )
-                },
-                onClick = { showKernel = true },
+            CompactDivider()
+            CompactSettingRow(
+                icon = Icons.Rounded.Public,
+                iconTint = AppSemanticColors.sand,
+                title = "DNS",
+                value = dnsCompactSummary(snapshot),
+                onClick = { showDns = true },
             )
-            SettingsDivider()
-            SettingsRow(
+            CompactDivider()
+            CompactSettingRow(
+                icon = Icons.Rounded.DeleteOutline,
+                iconTint = AppSemanticColors.rose,
                 title = "清理缓存",
-                subtitle = "DNS、FakeIP 与内核临时缓存",
-                leading = {
-                    Icon(
-                        Icons.Rounded.DeleteOutline,
-                        contentDescription = null,
-                        tint = AppSemanticColors.rose,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
-                trailing = {
-                    Icon(
-                        Icons.Rounded.ArrowForwardIos,
-                        contentDescription = null,
-                        tint = AppSemanticColors.subtle,
-                        modifier = Modifier.size(15.dp),
-                    )
-                },
+                value = "DNS · FakeIP",
                 onClick = { showClearCache = true },
             )
-            SettingsDivider()
-            SettingsRow(
-                title = "关于 SBC-BOX",
-                subtitle = "应用版本 $appVersion",
-                leading = {
-                    Icon(
-                        Icons.Rounded.Info,
-                        contentDescription = null,
-                        tint = AppSemanticColors.sage,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
-                trailing = {
-                    Icon(
-                        Icons.Rounded.ArrowForwardIos,
-                        contentDescription = null,
-                        tint = AppSemanticColors.subtle,
-                        modifier = Modifier.size(15.dp),
-                    )
-                },
-                onClick = { showAbout = true },
-            )
         }
-        Spacer(Modifier.height(15.dp))
-        SectionHeading("应用更新", AppSemanticColors.blue)
-        Spacer(Modifier.height(8.dp))
-        SectionCard {
-            SettingsRow(
-                title = "检查更新",
-                subtitle = "当前 $appVersion · 从 GitHub 获取最新版本",
-                leading = {
-                    Icon(
-                        Icons.Rounded.SystemUpdate,
-                        contentDescription = null,
-                        tint = AppSemanticColors.blue,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
-                trailing = {
-                    Icon(
-                        Icons.Rounded.ArrowForwardIos,
-                        contentDescription = null,
-                        tint = AppSemanticColors.subtle,
-                        modifier = Modifier.size(15.dp),
-                    )
-                },
-                onClick = { showUpdate = true },
-            )
-        }
-        Spacer(Modifier.height(18.dp))
-        Text(
-            "SBC-BOX · $appVersion",
-            modifier = Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.labelSmall,
-            color = AppSemanticColors.subtle,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
+        Spacer(Modifier.height(13.dp))
+        SectionLabel("外观", modifier = Modifier.padding(horizontal = 4.dp))
+        Spacer(Modifier.height(6.dp))
+        ThemeSelector(snapshot.settings.themeMode, onTheme)
     }
 
     if (showApps) {
@@ -492,6 +378,24 @@ fun SettingsScreen(
                 showApps = false
             },
         )
+    }
+
+    if (showLanWarning) {
+        UnifiedDialog(
+            title = "允许局域网访问？",
+            onDismissRequest = { showLanWarning = false },
+            confirmText = "仍然开启",
+            onConfirm = {
+                onAllowLan(true)
+                showLanWarning = false
+            },
+        ) {
+            Text(
+                "开启后，Mixed 代理会无认证监听 0.0.0.0:${snapshot.settings.proxyPort}。同一局域网内的任何设备都可以借用你的代理与节点流量，并访问手机可直接连接的内网资源。请仅在可信网络中临时开启。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppSemanticColors.muted,
+            )
+        }
     }
 
     if (showDns) {
@@ -605,6 +509,18 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = AppSemanticColors.muted,
             )
+            TextButton(
+                onClick = {
+                    showAbout = false
+                    showKernel = true
+                },
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    horizontal = 0.dp,
+                    vertical = 6.dp,
+                ),
+            ) {
+                Text("检查官方内核更新")
+            }
         }
     }
 }
@@ -616,40 +532,46 @@ private fun ThemeSelector(selected: ThemeMode, onSelected: (ThemeMode) -> Unit) 
         Triple(ThemeMode.LIGHT, "浅色", Icons.Rounded.LightMode),
         Triple(ThemeMode.DARK, "深色", Icons.Rounded.DarkMode),
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        themes.forEach { (mode, label, icon) ->
-            val active = selected == mode
-            Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(MaterialTheme.shapes.medium)
-                    .clickable { onSelected(mode) },
-                shape = MaterialTheme.shapes.medium,
-                color = if (active) AppSemanticColors.sageSoft else MaterialTheme.colorScheme.surface,
-                border = if (active) {
-                    androidx.compose.foundation.BorderStroke(
-                        1.dp,
-                        AppSemanticColors.sage.copy(alpha = 0.55f),
-                    )
-                } else {
-                    null
-                },
-            ) {
-                Column(
-                    modifier = Modifier.padding(vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            AppSemanticColors.line.copy(alpha = 0.85f),
+        ),
+        tonalElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            themes.forEach { (mode, label, icon) ->
+                val active = selected == mode
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            if (active) MaterialTheme.colorScheme.surface else Color.Transparent,
+                        )
+                        .clickable { onSelected(mode) },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
                         icon,
                         contentDescription = null,
                         tint = if (active) AppSemanticColors.sage else AppSemanticColors.muted,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(15.dp),
                     )
                     Text(
                         label,
-                        modifier = Modifier.padding(top = 6.dp),
-                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(start = 5.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         color = if (active) AppSemanticColors.sage else AppSemanticColors.muted,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                     )
                 }
             }
@@ -674,7 +596,10 @@ private fun AppProxyDialog(
     var loading by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         try {
-            apps = withContext(Dispatchers.IO) { loadInstalledApps(context) }
+            val loaded = withContext(Dispatchers.IO) { loadInstalledApps(context) }
+            val installedPackages = loaded.mapTo(mutableSetOf()) { it.packageName }
+            selected = selected.filterTo(mutableSetOf()) { it in installedPackages }
+            apps = loaded
         } finally {
             loading = false
         }
@@ -1554,10 +1479,16 @@ private fun DnsSettingsDialog(
 ) {
     var directDns by remember { mutableStateOf(initialDirectDns) }
     var remoteDns by remember { mutableStateOf(initialRemoteDns) }
+    val directDnsError = ConfigBuilder.dnsValidationError(directDns)
+    val remoteDnsError = if (remoteDns.isBlank()) {
+        "请输入远程 DNS 地址"
+    } else {
+        ConfigBuilder.dnsValidationError(remoteDns)
+    }
     UnifiedDialog(
         title = "DNS 设置",
         onDismissRequest = onDismiss,
-        confirmEnabled = remoteDns.isNotBlank(),
+        confirmEnabled = directDnsError == null && remoteDnsError == null,
         onConfirm = { onApply(directDns, remoteDns) },
     ) {
         Text(
@@ -1574,6 +1505,12 @@ private fun DnsSettingsDialog(
             placeholder = { Text("local 或 https://…/dns-query") },
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
+            isError = directDnsError != null,
+            supportingText = if (directDnsError != null) {
+                { Text(directDnsError) }
+            } else {
+                null
+            },
         )
         Spacer(Modifier.height(9.dp))
         OutlinedTextField(
@@ -1584,6 +1521,12 @@ private fun DnsSettingsDialog(
             placeholder = { Text("https://1.1.1.1/dns-query") },
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
+            isError = remoteDnsError != null,
+            supportingText = if (remoteDnsError != null) {
+                { Text(remoteDnsError) }
+            } else {
+                null
+            },
         )
         Text(
             "直连 DNS 默认 local；远程 DNS 默认使用 Cloudflare DoH。",
@@ -1615,7 +1558,7 @@ private fun ProxyPortDialog(
         },
     ) {
         Text(
-            "Mixed 代理使用此端口，应用更新、订阅和规则下载会自动跟随修改。修改后当前连接将重新启动。",
+            "Mixed 代理使用此端口，应用更新、订阅和规则下载会自动跟随修改。修改后请按页面提示手动重启当前连接。",
             style = MaterialTheme.typography.bodyMedium,
             color = AppSemanticColors.muted,
         )
@@ -1756,6 +1699,20 @@ private fun dnsSummary(snapshot: UiSnapshot): String {
     return "直连 ${snapshot.settings.directDns} · 远程 $remote"
 }
 
+private fun dnsCompactSummary(snapshot: UiSnapshot): String {
+    val direct = if (snapshot.settings.directDns.equals("local", ignoreCase = true)) {
+        "local"
+    } else {
+        "直连 DNS"
+    }
+    val remote = if (snapshot.settings.remoteDns.contains("1.1.1.1")) {
+        "Cloudflare"
+    } else {
+        "远程 DNS"
+    }
+    return "$direct · $remote"
+}
+
 private fun runtimeModeSummary(mode: RuntimeMode, proxyPort: Int): String = when (mode) {
     RuntimeMode.VPN -> "VPN · 接管系统流量"
     RuntimeMode.PROXY -> "仅代理 · 127.0.0.1:$proxyPort"
@@ -1770,4 +1727,4 @@ private fun tunModeSummary(mode: TunImplementation): String = when (mode) {
 private fun coreVersion(): String = runCatching { Libbox.version() }
     .getOrNull()
     ?.takeUnless { it.isBlank() || it.equals("unknown", ignoreCase = true) }
-    ?: "1.14.7"
+    ?: BuildConfig.CORE_VERSION

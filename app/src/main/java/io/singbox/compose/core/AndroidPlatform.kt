@@ -11,7 +11,7 @@ import android.net.NetworkRequest
 import android.net.ProxyInfo
 import android.os.Build
 import android.os.Handler
-import android.os.Looper
+import android.os.HandlerThread
 import android.os.ParcelFileDescriptor
 import android.net.VpnService
 import androidx.annotation.RequiresApi
@@ -33,7 +33,6 @@ import io.nekohasekai.libbox.ShellSession
 import io.nekohasekai.libbox.StringIterator
 import io.nekohasekai.libbox.TunOptions
 import io.nekohasekai.libbox.WIFIState
-import java.io.File
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
@@ -43,9 +42,13 @@ class AndroidPlatform(
     private val service: SingBoxVpnService,
 ) : PlatformInterface {
     private val connectivity = service.getSystemService(ConnectivityManager::class.java)
-    private val handler = Handler(Looper.getMainLooper())
+    private val callbackThread = HandlerThread("sbc-network").apply { start() }
+    private val handler = Handler(callbackThread.looper)
     private val monitorCallbacks =
         Collections.synchronizedMap(mutableMapOf<InterfaceUpdateListener, ConnectivityManager.NetworkCallback>())
+    private val localDnsResolver = AndroidLocalDnsResolver {
+        underlyingNetwork ?: findUnderlyingNetwork()
+    }
     private var tunConnection: ParcelFileDescriptor? = null
     @Volatile
     private var underlyingNetwork: Network? = null
@@ -71,23 +74,12 @@ class AndroidPlatform(
         }
 
         var routeCount = 0
-        readRoutePrefixes(options.getInet4RouteAddress()).forEach {
-            builder.addRoute(it.address, it.prefix)
-            routeCount++
-        }
-        readRoutePrefixes(options.getInet6RouteAddress()).forEach {
-            builder.addRoute(it.address, it.prefix)
-            routeCount++
-        }
-        readRoutePrefixes(options.getInet4RouteRange()).forEach {
-            builder.addRoute(it.address, it.prefix)
-            routeCount++
-        }
-        readRoutePrefixes(options.getInet6RouteRange()).forEach {
-            builder.addRoute(it.address, it.prefix)
-            routeCount++
-        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            (readRoutePrefixes(options.getInet4RouteAddress()) +
+                readRoutePrefixes(options.getInet6RouteAddress())).forEach {
+                builder.addRoute(it.address, it.prefix)
+                routeCount++
+            }
             val excludedRoutes = readRoutePrefixes(options.getInet4RouteExcludeAddress()) +
                 readRoutePrefixes(options.getInet6RouteExcludeAddress())
             excludedRoutes.distinct().forEach { prefix ->
@@ -99,6 +91,14 @@ class AndroidPlatform(
                         ),
                     )
                 }
+            }
+        } else {
+            // Before Android 13 excludeRoute is unavailable. libbox instead
+            // supplies the already-split effective route ranges.
+            (readRoutePrefixes(options.getInet4RouteRange()) +
+                readRoutePrefixes(options.getInet6RouteRange())).forEach {
+                builder.addRoute(it.address, it.prefix)
+                routeCount++
             }
         }
         if (routeCount == 0) {
@@ -115,13 +115,18 @@ class AndroidPlatform(
         val excluded = readStrings(options.getExcludePackage())
             .filter(String::isNotBlank)
         if (included.isNotEmpty()) {
+            var addedCount = 0
             included.forEach { packageName ->
                 try {
                     builder.addAllowedApplication(packageName)
+                    addedCount++
                 } catch (error: Exception) {
-                    throw IllegalStateException("无法将白名单应用加入 VPN：$packageName", error)
+                    if (error !is android.content.pm.PackageManager.NameNotFoundException) {
+                        throw IllegalStateException("无法将白名单应用加入 VPN：$packageName", error)
+                    }
                 }
             }
+            check(addedCount > 0) { "白名单应用均已卸载，请重新选择" }
             runCatching { builder.addDisallowedApplication(service.packageName) }
         } else {
             (excluded + service.packageName).distinct().forEach { packageName ->
@@ -203,7 +208,9 @@ class AndroidPlatform(
                 network: Network,
                 networkCapabilities: NetworkCapabilities,
             ) {
-                updateUnderlyingNetwork(listener, network, networkCapabilities)
+                if (underlyingNetwork == null || network == underlyingNetwork) {
+                    updateUnderlyingNetwork(listener, network, networkCapabilities)
+                }
             }
 
             override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
@@ -213,18 +220,34 @@ class AndroidPlatform(
             }
 
             override fun onLost(network: Network) {
-                if (underlyingNetwork == network) underlyingNetwork = null
+                if (underlyingNetwork == network) {
+                    underlyingNetwork = null
+                    handler.post {
+                        runCatching {
+                            listener.updateDefaultInterface("", -1, false, false)
+                        }
+                    }
+                }
             }
         }
-        runCatching {
-            val request = NetworkRequest.Builder()
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-                .build()
-            connectivity.registerNetworkCallback(request, callback, handler)
-            monitorCallbacks[listener] = callback
+        val request = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .build()
+        when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+                connectivity.registerBestMatchingNetworkCallback(request, callback, handler)
+            }
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> {
+                connectivity.requestNetwork(request, callback, handler)
+            }
+            else -> {
+                connectivity.registerDefaultNetworkCallback(callback, handler)
+            }
         }
+        monitorCallbacks[listener] = callback
     }
 
     private fun updateUnderlyingNetwork(
@@ -246,16 +269,20 @@ class AndroidPlatform(
 
     private fun isUnderlyingNetworkMetered(): Boolean {
         val network = underlyingNetwork
-            ?: connectivity.allNetworks.firstOrNull { candidate ->
-                val capabilities = connectivity.getNetworkCapabilities(candidate)
-                capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
-                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
-                    !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
-            }
+            ?: findUnderlyingNetwork()
             ?: return true
         val capabilities = connectivity.getNetworkCapabilities(network) ?: return true
         return !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }
+
+    @SuppressLint("MissingPermission")
+    private fun findUnderlyingNetwork(): Network? =
+        connectivity.allNetworks.firstOrNull { candidate ->
+            val capabilities = connectivity.getNetworkCapabilities(candidate)
+            capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
+                !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+        }
 
     override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
         monitorCallbacks.remove(listener)?.let { callback ->
@@ -279,37 +306,54 @@ class AndroidPlatform(
         }
     }
 
+    @SuppressLint("MissingPermission")
     override fun getInterfaces(): NetworkInterfaceIterator {
+        val networkInterfaces = runCatching {
+            NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+        }.getOrDefault(emptyList())
         val interfaces = buildList {
-            val enumeration = NetworkInterface.getNetworkInterfaces() ?: return@buildList
-            for (networkInterface in enumeration) {
-                if (!networkInterface.isUp ||
-                    networkInterface.isLoopback ||
-                    networkInterface.name.startsWith("dummy")
-                ) {
-                    continue
-                }
+            for (network in connectivity.allNetworks) {
+                val capabilities = connectivity.getNetworkCapabilities(network) ?: continue
+                if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue
+                val properties = connectivity.getLinkProperties(network) ?: continue
+                val name = interfaceName(properties) ?: continue
+                val networkInterface = networkInterfaces.firstOrNull { it.name == name } ?: continue
+                if (!networkInterface.isUp || networkInterface.isLoopback) continue
                 val addresses = networkInterface.interfaceAddresses.mapNotNull { interfaceAddress ->
                     interfaceAddress.address?.hostAddress?.let {
                         "$it/${interfaceAddress.networkPrefixLength}"
                     }
                 }.filterNot { it.contains('%') }
                 if (addresses.isEmpty()) continue
-                val properties = findLinkProperties(networkInterface.name)
-                val dns = properties?.dnsServers?.mapNotNull { it.hostAddress }.orEmpty()
-                val gateways = properties?.routes?.mapNotNull { it.gateway?.hostAddress }
-                    ?.distinct().orEmpty()
+                val dns = properties.dnsServers.mapNotNull { it.hostAddress }
+                val gateways = properties.routes
+                    .filter { it.destination.prefixLength == 0 }
+                    .mapNotNull { it.gateway }
+                    .filterNot { it.isAnyLocalAddress }
+                    .mapNotNull { it.hostAddress }
+                    .distinct()
+                val type = when {
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ->
+                        Libbox.InterfaceTypeWIFI
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ->
+                        Libbox.InterfaceTypeCellular
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ->
+                        Libbox.InterfaceTypeEthernet
+                    else -> Libbox.InterfaceTypeOther
+                }
                 add(
                     LibboxNetworkInterface().apply {
                         index = networkInterface.index
                         mtu = runCatching { networkInterface.mtu }.getOrDefault(1500)
-                        name = networkInterface.name
+                        this.name = name
                         setAddresses(StringArrayIterator(addresses))
                         flags = flags(networkInterface)
-                        type = interfaceType(networkInterface.name)
+                        this.type = type
                         setDNSServer(StringArrayIterator(dns))
                         setGateway(StringArrayIterator(gateways))
-                        metered = isMetered(networkInterface.name)
+                        metered = !capabilities.hasCapability(
+                            NetworkCapabilities.NET_CAPABILITY_NOT_METERED,
+                        )
                     },
                 )
             }
@@ -377,11 +421,13 @@ class AndroidPlatform(
         throw UnsupportedOperationException("桥接服务未启用")
     }
 
-    override fun localDNSTransport(): LocalDNSTransport? = null
+    override fun localDNSTransport(): LocalDNSTransport? = localDnsResolver
 
     fun close() {
         monitorCallbacks.keys.toList().forEach(::closeDefaultInterfaceMonitor)
         closeTun()
+        handler.removeCallbacksAndMessages(null)
+        callbackThread.quitSafely()
     }
 
     private fun closeTun() {
@@ -389,32 +435,8 @@ class AndroidPlatform(
         tunConnection = null
     }
 
-    @SuppressLint("MissingPermission")
-    private fun findLinkProperties(interfaceName: String): LinkProperties? {
-        return connectivity.allNetworks.firstNotNullOfOrNull { network ->
-            val properties = connectivity.getLinkProperties(network)
-            if (properties != null && interfaceName(properties) == interfaceName) properties else null
-        }
-    }
-
-    @SuppressLint("MissingPermission")
-    private fun isMetered(interfaceName: String): Boolean {
-        return connectivity.allNetworks.any { network ->
-            val properties = connectivity.getLinkProperties(network)
-            val capabilities = connectivity.getNetworkCapabilities(network)
-            properties != null &&
-                capabilities != null &&
-                interfaceName(properties) == interfaceName &&
-                !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-        }
-    }
-
     private fun interfaceName(properties: LinkProperties): String? {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            return properties.interfaceName
-                ?: parseInterfaceName(properties.toString())
-        }
-        return parseInterfaceName(properties.toString())
+        return properties.interfaceName ?: parseInterfaceName(properties.toString())
     }
 
     private fun parseInterfaceName(value: String): String? {
@@ -425,14 +447,6 @@ class AndroidPlatform(
 
     private fun networkIndex(name: String): Int =
         runCatching { NetworkInterface.getByName(name)?.index ?: -1 }.getOrDefault(-1)
-
-    private fun interfaceType(name: String): Int = when {
-        name.startsWith("wlan") || name.startsWith("wifi") -> Libbox.InterfaceTypeWIFI
-        name.startsWith("rmnet") || name.startsWith("ccmni") || name.startsWith("pdp") ->
-            Libbox.InterfaceTypeCellular
-        name.startsWith("eth") -> Libbox.InterfaceTypeEthernet
-        else -> Libbox.InterfaceTypeOther
-    }
 
     private fun flags(networkInterface: NetworkInterface): Int {
         var value = 0

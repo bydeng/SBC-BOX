@@ -1,19 +1,9 @@
 package io.singbox.compose.ui
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,19 +18,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowForwardIos
 import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,26 +37,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.repeatOnLifecycle
-import io.singbox.compose.BuildConfig
-import io.singbox.compose.core.ConnectionStateBus
 import io.singbox.compose.core.VpnConnectionState
 import io.singbox.compose.core.VpnStatus
 import io.singbox.compose.data.ProxyProfile
+import io.singbox.compose.data.RoutingMode
 import io.singbox.compose.data.UiSnapshot
-import io.nekohasekai.libbox.Libbox
 import kotlinx.coroutines.delay
 
 @Composable
@@ -82,130 +62,108 @@ fun HomeScreen(
     onSelectProfile: (String) -> Unit,
     onFavorite: (String, Boolean) -> Unit,
     onUpdateSubscription: (String) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val selected = snapshot.selectedProfile
-    val favorites = snapshot.profiles.filter { it.favorite }
+    val favorites = snapshot.profiles.filter { it.favorite && it.id != selected?.id }
     val activeSubscription = selected?.subscriptionId
         ?.let { id -> snapshot.subscriptions.firstOrNull { it.id == id } }
         ?: snapshot.subscriptions.maxByOrNull { it.updatedAt }
-    val coreVersion = remember {
-        runCatching { Libbox.version() }
-            .getOrNull()
-            ?.takeUnless { it.isBlank() || it.equals("unknown", ignoreCase = true) }
-            ?: BuildConfig.CORE_VERSION
-    }
+    val semantic = AppSemanticColors
+
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp)
             .padding(bottom = 24.dp),
     ) {
-        Spacer(Modifier.height(14.dp))
-        BrandHeader(
-            title = "连接中心",
-            eyebrow = "PRIVATE NETWORK",
-            onMore = onOpenRouting,
-        )
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(9.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().height(36.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "SBC-BOX",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.8.sp,
+                ),
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Surface(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(13.dp))
+                    .clickable(enabled = activeSubscription != null) {
+                        activeSubscription?.let { onUpdateSubscription(it.id) }
+                    },
+                shape = RoundedCornerShape(13.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                border = BorderStroke(1.dp, semantic.line.copy(alpha = 0.85f)),
+                tonalElevation = 0.dp,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        Icons.Rounded.Sync,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Text(
+                        "更新订阅",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = semantic.muted,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+
         ConnectionHero(
             connection = connection,
             selected = selected,
             onToggle = onToggleConnection,
         )
-        Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HomeAction(
-                title = "切换节点",
-                subtitle = selected?.let {
-                    "${it.listDisplayName()} · ${
-                        it.latencyMs?.let { latency -> "$latency ms" } ?: "未测速"
-                    }"
-                } ?: "尚未选择节点",
-                icon = {
-                    Icon(Icons.Rounded.SwapHoriz, contentDescription = null, tint = AppSemanticColors.blue)
-                },
-                modifier = Modifier.weight(1f),
-                onClick = onOpenNodes,
-            )
-            HomeAction(
-                title = "更新订阅",
-                subtitle = activeSubscription?.name
-                    ?: snapshot.subscriptionName.ifBlank { "尚未添加订阅" },
-                icon = {
-                    Icon(Icons.Rounded.Sync, contentDescription = null, tint = AppSemanticColors.sage)
-                },
-                modifier = Modifier.weight(1f),
-                onClick = { activeSubscription?.let { onUpdateSubscription(it.id) } },
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HomeAction(
-                title = "分流模式",
-                subtitle = when (snapshot.routing.mode) {
-                    io.singbox.compose.data.RoutingMode.RULES -> "规则分流"
-                    io.singbox.compose.data.RoutingMode.GLOBAL -> "全局代理"
-                    io.singbox.compose.data.RoutingMode.DIRECT -> "直接连接"
-                },
-                icon = {
-                    Icon(
-                        Icons.Rounded.AccountTree,
-                        contentDescription = null,
-                        tint = AppSemanticColors.sand,
-                    )
-                },
-                modifier = Modifier.weight(1f),
-                onClick = onOpenRouting,
-            )
-            HomeAction(
-                title = "运行状态",
-                subtitle = "sing-box $coreVersion",
-                icon = {
-                    Icon(Icons.Rounded.Bolt, contentDescription = null, tint = AppSemanticColors.rose)
-                },
-                modifier = Modifier.weight(1f),
-                onClick = {},
-            )
-        }
+
+        Spacer(Modifier.height(13.dp))
+        CurrentLineCard(
+            profile = selected,
+            routingMode = snapshot.routing.mode,
+            onOpenNodes = onOpenNodes,
+            onOpenRouting = onOpenRouting,
+        )
+
         Spacer(Modifier.height(16.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 3.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "收藏节点",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                "${favorites.size} 个",
-                style = MaterialTheme.typography.labelSmall,
-                color = AppSemanticColors.subtle,
-            )
-        }
-        Spacer(Modifier.height(8.dp))
+        SectionLabel(
+            text = "常用节点",
+            modifier = Modifier.padding(horizontal = 4.dp),
+            trailing = {
+                TextButton(onClick = onOpenNodes) {
+                    Text("管理", color = MaterialTheme.colorScheme.primary)
+                }
+            },
+        )
+        Spacer(Modifier.height(3.dp))
         if (favorites.isEmpty()) {
-            SectionCard {
+            GroupedCard {
                 Text(
-                    "在节点列表点星标收藏常用节点，之后可从这里直接切换。",
+                    "收藏其他节点后，可在这里快速切换。",
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 16.dp),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = AppSemanticColors.muted,
+                    color = semantic.muted,
                 )
             }
         } else {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                favorites.forEach { profile ->
+            GroupedCard {
+                favorites.forEachIndexed { index, profile ->
+                    if (index > 0) CompactDivider()
                     NodeCard(
                         profile = profile,
-                        selected = profile.id == selected?.id,
+                        selected = false,
                         onClick = { onSelectProfile(profile.id) },
                         onFavorite = { onFavorite(profile.id, !profile.favorite) },
                         onMore = onOpenNodes,
@@ -223,324 +181,317 @@ private fun ConnectionHero(
     onToggle: () -> Unit,
 ) {
     val semantic = AppSemanticColors
-    val accent by animateColorAsState(
-        targetValue = when (connection.status) {
-            VpnStatus.CONNECTED -> semantic.sage
-            VpnStatus.CONNECTING -> semantic.blue
-            VpnStatus.ERROR -> semantic.rose
-            VpnStatus.DISCONNECTED -> semantic.warmGray
-        },
-        animationSpec = tween(280),
-        label = "connection accent",
-    )
+    val connected = connection.status == VpnStatus.CONNECTED
     val statusText = when (connection.status) {
         VpnStatus.CONNECTED -> "已连接"
-        VpnStatus.CONNECTING -> "正在建立连接"
-        VpnStatus.ERROR -> "连接没有完成"
-        VpnStatus.DISCONNECTED -> "未连接"
-    }
-    val pillText = when (connection.status) {
-        VpnStatus.CONNECTED -> "已连接 · 安全"
         VpnStatus.CONNECTING -> "正在连接"
         VpnStatus.ERROR -> "连接失败"
         VpnStatus.DISCONNECTED -> "未连接"
     }
+    val statusColor = when (connection.status) {
+        VpnStatus.CONNECTED -> Color(0xFF315443)
+        VpnStatus.CONNECTING -> semantic.blue
+        VpnStatus.ERROR -> semantic.rose
+        VpnStatus.DISCONNECTED -> semantic.muted
+    }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val traffic by ConnectionStateBus.traffic.collectAsStateWithLifecycle()
-    LaunchedEffect(connection.status, connection.startedAt, lifecycleOwner) {
-        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while (connection.status == VpnStatus.CONNECTED) {
-                now = System.currentTimeMillis()
-                delay(1000)
-            }
+    LaunchedEffect(connection.status, connection.startedAt) {
+        while (connection.status == VpnStatus.CONNECTED) {
+            now = System.currentTimeMillis()
+            delay(1_000)
         }
     }
-    val elapsed = if (connection.status == VpnStatus.CONNECTED && connection.startedAt > 0) {
-        ((now - connection.startedAt) / 1000).coerceAtLeast(0)
+    val elapsed = if (connected && connection.startedAt > 0) {
+        ((now - connection.startedAt) / 1_000).coerceAtLeast(0)
     } else {
-        0
+        0L
+    }
+    val detail = when {
+        connected -> formatElapsed(elapsed)
+        connection.message.isNotBlank() -> connection.message
+        connection.status == VpnStatus.CONNECTING -> selected?.name.orEmpty()
+        else -> "轻触电源按钮开始连接"
     }
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(30.dp))
+            .clip(RoundedCornerShape(31.dp))
             .background(
-                androidx.compose.ui.graphics.Brush.linearGradient(
-                    listOf(semantic.heroStart, semantic.heroEnd),
-                ),
+                Brush.linearGradient(listOf(semantic.heroStart, semantic.heroEnd)),
             )
-            .padding(horizontal = 17.dp, vertical = 16.dp),
+            .border(
+                1.dp,
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                RoundedCornerShape(31.dp),
+            )
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                StatusPill(pillText, accent)
-                Text(
-                    text = formatElapsed(elapsed),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = semantic.muted,
-                )
-            }
-            ConnectionOrb(
-                status = connection.status,
-                accent = accent,
-                onClick = onToggle,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(196.dp),
-            )
-            AnimatedContent(targetState = statusText, label = "connection status") {
-                Text(
-                    text = it,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-            }
-            Text(
-                text = connection.nodeName.ifBlank {
-                    selected?.let { "${it.name} · ${it.type.label}" } ?: "请先导入一个节点"
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 5.dp),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodyMedium,
-                color = semantic.muted,
-                maxLines = 1,
-            )
-            if ((connection.status == VpnStatus.ERROR ||
-                    connection.status == VpnStatus.DISCONNECTED) &&
-                connection.message.isNotBlank()
-            ) {
-                Text(
-                    text = connection.message,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (connection.status == VpnStatus.ERROR) {
-                        semantic.rose
-                    } else {
-                        semantic.sand
-                    },
-                    maxLines = 3,
-                )
-            }
-            Spacer(Modifier.height(14.dp))
-            Canvas(modifier = Modifier.fillMaxWidth().height(1.dp)) {
-                drawLine(
-                    color = semantic.line.copy(alpha = 0.8f),
-                    start = Offset.Zero,
-                    end = Offset(size.width, 0f),
-                    strokeWidth = 1.dp.toPx(),
-                )
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp),
-            ) {
-                TrafficValue(
-                    label = "上传速度",
-                    value = formatRate(traffic.uplink),
-                    icon = {
-                        Icon(
-                            Icons.Rounded.ArrowUpward,
-                            contentDescription = null,
-                            tint = semantic.muted,
-                            modifier = Modifier.size(14.dp),
-                        )
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                Box(
-                    Modifier
-                        .widthOnePx()
-                        .height(34.dp)
-                        .background(semantic.line),
-                )
-                TrafficValue(
-                    label = "下载速度",
-                    value = formatRate(traffic.downlink),
-                    icon = {
-                        Icon(
-                            Icons.Rounded.ArrowDownward,
-                            contentDescription = null,
-                            tint = semantic.muted,
-                            modifier = Modifier.size(14.dp),
-                        )
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ConnectionOrb(
-    status: VpnStatus,
-    accent: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val pulse = remember { Animatable(1f) }
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (pressed) 0.92f else 1f,
-        animationSpec = spring(dampingRatio = 0.58f, stiffness = 520f),
-        label = "orb press scale",
-    )
-    LaunchedEffect(status) {
-        if (status == VpnStatus.CONNECTING) {
-            pulse.animateTo(
-                targetValue = 1.08f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(850),
-                    repeatMode = RepeatMode.Reverse,
-                ),
-            )
-        } else {
-            pulse.animateTo(1f, tween(220))
-        }
-    }
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(156.dp)) {
-            val center = Offset(size.width / 2f, size.height / 2f)
-            drawCircle(
-                color = accent.copy(alpha = 0.08f),
-                radius = size.minDimension * 0.5f * pulse.value,
-                center = center,
-            )
-            drawCircle(
-                color = accent.copy(alpha = 0.18f),
-                radius = size.minDimension * 0.39f * pulse.value,
-                center = center,
-            )
-            drawCircle(
-                color = accent.copy(alpha = 0.34f),
-                radius = size.minDimension * 0.32f,
-                center = center,
-                style = Stroke(width = 1.2.dp.toPx()),
-            )
-        }
-        Surface(
-            modifier = Modifier
-                .size(86.dp)
-                .clip(CircleShape)
-                .graphicsLayer {
-                    scaleX = pressScale
-                    scaleY = pressScale
-                }
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = LocalIndication.current,
-                    onClick = onClick,
-                ),
-            color = accent,
-            shape = CircleShape,
-            shadowElevation = 7.dp,
+        Box(
+            modifier = Modifier.size(172.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(162.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.20f))
+                    .border(1.dp, semantic.sage.copy(alpha = 0.15f), CircleShape),
+            )
+            Box(
+                Modifier
+                    .size(132.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.28f))
+                    .border(1.dp, semantic.sage.copy(alpha = 0.13f), CircleShape),
+            )
+            Box(
+                modifier = Modifier
+                    .size(86.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                if (connected) Color(0xFF628D78) else semantic.warmGray,
+                                if (connected) Color(0xFF345F4E) else semantic.muted,
+                            ),
+                        ),
+                    )
+                    .clickable(onClick = onToggle),
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(
                     Icons.Rounded.PowerSettingsNew,
-                    contentDescription = if (status == VpnStatus.CONNECTED) "断开连接" else "连接",
+                    contentDescription = if (connected || connection.status == VpnStatus.CONNECTING) {
+                        "断开连接"
+                    } else {
+                        "连接"
+                    },
                     tint = Color.White,
                     modifier = Modifier.size(34.dp),
                 )
             }
         }
+        Text(
+            statusText,
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontSize = 22.sp,
+                lineHeight = 28.sp,
+                fontWeight = FontWeight.ExtraBold,
+            ),
+            color = statusColor,
+        )
+        Text(
+            detail,
+            modifier = Modifier.padding(top = 2.dp),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = if (connected) 12.sp else 11.sp,
+                letterSpacing = 0.sp,
+            ),
+            color = if (connection.status == VpnStatus.ERROR) semantic.rose else semantic.muted,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(11.dp))
+        TrafficPanel()
     }
 }
 
 @Composable
-private fun TrafficValue(
-    label: String,
-    value: String,
-    icon: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
+private fun TrafficPanel() {
+    val traffic by io.singbox.compose.core.ConnectionStateBus.traffic.collectAsStateWithLifecycle()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(RoundedCornerShape(17.dp))
+            .background(Color.White.copy(alpha = 0.56f))
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            icon()
-            Text(
-                text = " $value",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = AppSemanticColors.subtle,
+        TrafficValue(
+            icon = Icons.Rounded.ArrowUpward,
+            value = formatRate(traffic.uplink),
+            label = "上传",
+            modifier = Modifier.weight(1f),
+        )
+        Box(
+            Modifier
+                .size(width = 1.dp, height = 24.dp)
+                .background(AppSemanticColors.sage.copy(alpha = 0.18f)),
+        )
+        TrafficValue(
+            icon = Icons.Rounded.ArrowDownward,
+            value = formatRate(traffic.downlink),
+            label = "下载",
+            modifier = Modifier.weight(1f),
         )
     }
 }
 
 @Composable
-private fun HomeAction(
-    title: String,
-    subtitle: String,
-    icon: @Composable () -> Unit,
+private fun TrafficValue(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    value: String,
+    label: String,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit,
 ) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = AppSemanticColors.sage,
+            modifier = Modifier.size(15.dp),
+        )
+        Column(modifier = Modifier.padding(start = 6.dp)) {
+            Text(
+                value,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 9.sp,
+                    letterSpacing = 0.sp,
+                ),
+                color = AppSemanticColors.muted,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CurrentLineCard(
+    profile: ProxyProfile?,
+    routingMode: RoutingMode,
+    onOpenNodes: () -> Unit,
+    onOpenRouting: () -> Unit,
+) {
+    val semantic = AppSemanticColors
     Surface(
-        modifier = modifier
-            .clip(MaterialTheme.shapes.medium)
-            .clickable(onClick = onClick),
-        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(23.dp))
+            .clickable(onClick = onOpenNodes),
+        shape = RoundedCornerShape(23.dp),
         color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 2.dp,
         tonalElevation = 0.dp,
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center,
-            ) {
-                icon()
-            }
+            RegionBadge(profile?.name.orEmpty(), 42.dp, 15.dp, 21.sp)
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 9.dp),
-                verticalArrangement = Arrangement.spacedBy(1.dp),
+                    .padding(start = 11.dp),
             ) {
                 Text(
-                    title,
-                    style = MaterialTheme.typography.labelLarge,
+                    profile?.listDisplayName().orEmpty().ifBlank { "尚未选择节点" },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (profile != null) {
+                    Text(
+                        buildString {
+                            append(profile.type.label)
+                            profile.latencyMs?.let { append(" · $it ms") }
+                        },
+                        modifier = Modifier.padding(top = 2.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        color = semantic.muted,
+                        letterSpacing = 0.sp,
+                    )
+                }
+            }
+            Surface(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onOpenRouting),
+                shape = RoundedCornerShape(10.dp),
+                color = semantic.blueSoft,
+                tonalElevation = 0.dp,
+            ) {
                 Text(
-                    subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AppSemanticColors.muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    when (routingMode) {
+                        RoutingMode.RULES -> "规则分流"
+                        RoutingMode.GLOBAL -> "全局代理"
+                        RoutingMode.DIRECT -> "直接连接"
+                    },
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    color = semantic.blue,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
+            Icon(
+                Icons.Rounded.ArrowForwardIos,
+                contentDescription = null,
+                modifier = Modifier
+                    .padding(start = 5.dp)
+                    .size(15.dp),
+                tint = semantic.subtle,
+            )
         }
+    }
+}
+
+@Composable
+internal fun CompactDivider() {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(AppSemanticColors.line.copy(alpha = 0.55f)),
+    )
+}
+
+@Composable
+internal fun RegionBadge(name: String, size: androidx.compose.ui.unit.Dp = 38.dp, corner: androidx.compose.ui.unit.Dp = 13.dp, fontSize: androidx.compose.ui.unit.TextUnit = 14.sp) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(corner))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            regionCode(name),
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = fontSize,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.sp,
+            ),
+            color = AppSemanticColors.muted,
+        )
+    }
+}
+
+private fun regionCode(value: String): String {
+    val lower = value.lowercase()
+    return when {
+        "香港" in value || "hong kong" in lower || "hk" in lower -> "HK"
+        "东京" in value || "大阪" in value || "日本" in value || "japan" in lower || "jp" in lower -> "JP"
+        "新加坡" in value || "singapore" in lower || "sg" in lower -> "SG"
+        "美国" in value || "洛杉矶" in value || "西雅图" in value || "united states" in lower || "us" in lower -> "US"
+        "台湾" in value || "台北" in value || "taiwan" in lower || "tw" in lower -> "TW"
+        "韩国" in value || "首尔" in value || "korea" in lower || "kr" in lower -> "KR"
+        "英国" in value || "伦敦" in value || "united kingdom" in lower || "uk" in lower -> "UK"
+        else -> value.trim().take(2).uppercase().ifBlank { "—" }
     }
 }
 
@@ -560,7 +511,3 @@ private fun formatElapsed(seconds: Long): String {
     val remaining = seconds % 60
     return "%02d:%02d:%02d".format(hours, minutes, remaining)
 }
-
-private fun Modifier.widthOnePx(): Modifier = this.then(
-    Modifier.size(width = 1.dp, height = 1.dp),
-)

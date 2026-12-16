@@ -9,7 +9,10 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
+import android.os.Bundle
 import android.os.IBinder
+import android.os.ResultReceiver
+import androidx.core.content.IntentCompat
 import io.nekohasekai.libbox.CommandClient
 import io.nekohasekai.libbox.CommandClientHandler
 import io.nekohasekai.libbox.CommandClientOptions
@@ -27,6 +30,7 @@ import io.nekohasekai.libbox.SystemProxyStatus
 import io.singbox.compose.BuildConfig
 import io.singbox.compose.data.AppNetworking
 import io.singbox.compose.data.AppRepository
+import io.singbox.compose.data.CacheManager
 import io.singbox.compose.data.TrafficSnapshot
 import java.io.File
 import java.net.HttpURLConnection
@@ -45,6 +49,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
@@ -62,6 +67,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
     private var statusHandler: StatusHandler? = null
     private var activeStatusInterval = 5_000L
     private var activeConfig = ""
+    private var activeNodeName = ""
     private var coreStarted = false
     @Volatile
     private var blockedWifiSsids: Set<String> = emptySet()
@@ -104,6 +110,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
                     scheduleStatusClient(interval, "流量统计刷新失败")
                 }
             }
+            ServiceController.ACTION_CLEAR_CACHE -> handleClearCache(intent)
             ServiceController.ACTION_START -> {
                 val config = intent.getStringExtra(ServiceController.EXTRA_CONFIG)
                 val nodeName = intent.getStringExtra(ServiceController.EXTRA_NODE_NAME).orEmpty()
@@ -133,11 +140,15 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
     override fun onDestroy() {
         desiredRunning.set(false)
         lifecycleRequest.incrementAndGet()
-        shutdownCore()
+        scope.cancel()
+        runBlocking {
+            lifecycleMutex.withLock {
+                shutdownCore()
+            }
+        }
         if (ConnectionStateBus.state.value.status != VpnStatus.DISCONNECTED) {
             ConnectionStateBus.setDisconnected("VPN 服务已停止")
         }
-        scope.cancel()
         super.onDestroy()
     }
 
@@ -180,6 +191,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
                 return
             }
             activeConfig = config
+            activeNodeName = nodeName
             coreStarted = true
 
             val interval = if (AppForegroundState.isForeground) 1_000L else 5_000L
@@ -300,6 +312,9 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
             lifecycleMutex.withLock {
                 if (request != lifecycleRequest.get()) return@withLock
                 shutdownCore()
+                if (request != lifecycleRequest.get() || desiredRunning.get()) {
+                    return@withLock
+                }
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
@@ -317,6 +332,9 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
                 lifecycleMutex.withLock {
                     if (request != lifecycleRequest.get()) return@withLock
                     shutdownCore()
+                    if (request != lifecycleRequest.get() || desiredRunning.get()) {
+                        return@withLock
+                    }
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                 }
@@ -328,8 +346,12 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         stopWifiGuard()
         statusReconnectJob?.cancel()
         statusReconnectJob = null
+        val latencyWasRunning = latencyTestJob?.isActive == true
         latencyTestJob?.cancel()
         latencyTestJob = null
+        if (latencyWasRunning) {
+            LatencyTestBus.fail("连接已断开，测速已取消")
+        }
         clashApiPort = 0
         clashApiSecret = ""
         AppNetworking.setMixedProxyPort(AppNetworking.DEFAULT_MIXED_PROXY_PORT)
@@ -342,6 +364,58 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         runCatching { platform?.close() }
         platform = null
         activeConfig = ""
+        activeNodeName = ""
+    }
+
+    private fun handleClearCache(intent: Intent) {
+        val receiver = IntentCompat.getParcelableExtra(
+            intent,
+            ServiceController.EXTRA_RESULT_RECEIVER,
+            ResultReceiver::class.java,
+        )
+        scope.launch {
+            var filesRemoved = 0
+            var bytesFreed = 0L
+            var errorMessage: String? = null
+            lifecycleMutex.withLock {
+                val request = lifecycleRequest.get()
+                val resumeConfig = activeConfig
+                val resumeNodeName = activeNodeName
+                val shouldResume = coreStarted &&
+                    desiredRunning.get() &&
+                    !stopping.get() &&
+                    ConnectionStateBus.state.value.status == VpnStatus.CONNECTED
+                if (shouldResume) {
+                    ConnectionStateBus.setConnecting(resumeNodeName)
+                }
+                shutdownCore()
+                val result = runCatching {
+                    CacheManager.clear(applicationContext)
+                }.onFailure {
+                    errorMessage = it.message ?: it.javaClass.simpleName
+                }.getOrNull()
+                if (result != null) {
+                    filesRemoved = result.filesRemoved
+                    bytesFreed = result.bytesFreed
+                }
+                if (shouldResume &&
+                    request == lifecycleRequest.get() &&
+                    desiredRunning.get() &&
+                    !stopping.get()
+                ) {
+                    startCore(resumeConfig, resumeNodeName, request)
+                }
+            }
+            val data = Bundle().apply {
+                putInt(ServiceController.EXTRA_CACHE_FILES_REMOVED, filesRemoved)
+                putLong(ServiceController.EXTRA_CACHE_BYTES_FREED, bytesFreed)
+                putString(ServiceController.EXTRA_CACHE_ERROR, errorMessage)
+            }
+            receiver?.send(0, data)
+            if (!desiredRunning.get() && !coreStarted) {
+                stopSelf()
+            }
+        }
     }
 
     private fun startWifiGuard() {
@@ -430,7 +504,9 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
     }
 
     private fun startLatencyTest() {
-        val profileIds = LatencyTestBus.state.value.expectedProfileIds.toList()
+        val testState = LatencyTestBus.state.value
+        val runId = testState.runId
+        val profileIds = testState.expectedProfileIds.toList()
         if (profileIds.isEmpty()) {
             LatencyTestBus.fail("没有可测速的节点")
             return
@@ -442,18 +518,20 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
                 launch {
                     while (isActive) {
                         val profileId = queue.poll() ?: break
-                        testProfileLatency(profileId)
+                        testProfileLatency(runId, profileId)
                     }
                 }
             }
             workers.joinAll()
-            if (LatencyTestBus.state.value.running) {
-                LatencyTestBus.finish()
+            if (LatencyTestBus.state.value.runId == runId &&
+                LatencyTestBus.state.value.running
+            ) {
+                LatencyTestBus.finish(runId)
             }
         }
     }
 
-    private suspend fun testProfileLatency(profileId: String) {
+    private suspend fun testProfileLatency(runId: Long, profileId: String) {
         val tag = io.singbox.compose.data.ConfigBuilder.profileNodeTag(profileId)
         val encodedTag = URLEncoder.encode(tag, StandardCharsets.UTF_8.name())
             .replace("+", "%20")
@@ -474,20 +552,21 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
             if (code in 200..299) {
                 val delay = runCatching { JSONObject(body).optInt("delay") }.getOrDefault(0)
                 if (delay > 0) {
-                    LatencyTestBus.update(profileId, delay)
+                    LatencyTestBus.update(runId, profileId, delay)
                 } else {
-                    LatencyTestBus.failNode(profileId, "未返回延迟")
+                    LatencyTestBus.failNode(runId, profileId, "未返回延迟")
                 }
             } else {
                 val message = runCatching {
                     JSONObject(body).optString("message")
                 }.getOrNull().orEmpty().ifBlank { "HTTP $code" }
-                LatencyTestBus.failNode(profileId, message)
+                LatencyTestBus.failNode(runId, profileId, message)
             }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
             LatencyTestBus.failNode(
+                runId,
                 profileId,
                 error.message ?: error.javaClass.simpleName,
             )

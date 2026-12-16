@@ -3,7 +3,7 @@
 ## sing-box / libbox
 
 This application embeds an Android build of `github.com/sagernet/sing-box/experimental/libbox`
-at commit `36c518d82febfc36a2ce65ab5557ab14948e9afa`.
+at commit `45705f2fd5aaece9b64ee55802b5ec04e658c6a0`.
 
 Copyright (C) 2022 nekohasekai.
 
@@ -13,10 +13,9 @@ GNU General Public License version 3 or later.
 
 ## Rule sets
 
-The bundled binary rule sets are generated from:
-
-- `https://github.com/SagerNet/sing-geosite`
-- `https://github.com/SagerNet/sing-geoip`
+The bundled and pinned binary rule sets are generated from
+`https://github.com/MetaCubeX/meta-rules-dat` at commit
+`417f5fadc68c7655c32f026d2b11526437eb3799`.
 
 They are used for the default routing profile:
 

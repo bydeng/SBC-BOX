@@ -7,6 +7,9 @@ import android.content.pm.PackageManager
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.ResultReceiver
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -24,16 +27,13 @@ import io.singbox.compose.core.QuickToggleTileService
 import io.singbox.compose.core.ServiceController
 import io.singbox.compose.data.AppProxyMode
 import io.singbox.compose.data.AppRepository
-import io.singbox.compose.data.CacheManager
 import io.singbox.compose.data.RuntimeMode
 import io.singbox.compose.data.SubscriptionDraft
 import io.singbox.compose.data.SubscriptionImporter
 import io.singbox.compose.ui.AppViewModel
 import io.singbox.compose.ui.MorandiTheme
 import io.singbox.compose.ui.SingBoxApp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val viewModel by viewModels<AppViewModel>()
@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
                             ConnectionStateBus.setError("白名单模式下请先勾选至少一个应用")
                         } else {
                             ensureVpnForAppProxy()
-                            viewModel.buildConfig()?.let { (config, nodeName) ->
+                            buildConfigOrReportError()?.let { (config, nodeName) ->
                                 requestTunnelStart(config, nodeName)
                             }
                         }
@@ -233,7 +233,7 @@ class MainActivity : ComponentActivity() {
 
     private fun restartVpnNow() {
         val status = ConnectionStateBus.state.value.status
-        viewModel.buildConfig()?.let { (config, nodeName) ->
+        buildConfigOrReportError()?.let { (config, nodeName) ->
             if (status == io.singbox.compose.core.VpnStatus.CONNECTED ||
                 status == io.singbox.compose.core.VpnStatus.CONNECTING
             ) {
@@ -296,42 +296,57 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun clearCache() {
-        val status = ConnectionStateBus.state.value.status
-        val shouldRestart = status == io.singbox.compose.core.VpnStatus.CONNECTED ||
-            status == io.singbox.compose.core.VpnStatus.CONNECTING
-        val request = if (shouldRestart) viewModel.buildConfig() else null
-        lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                CacheManager.clear(this@MainActivity)
-            }
-            if (shouldRestart && request != null) {
-                ServiceController.restart(this@MainActivity, request.first, request.second)
+        val receiver = object : ResultReceiver(Handler(Looper.getMainLooper())) {
+            override fun onReceiveResult(resultCode: Int, resultData: Bundle?) {
+                val error = resultData
+                    ?.getString(ServiceController.EXTRA_CACHE_ERROR)
+                    .orEmpty()
+                if (error.isNotBlank()) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "缓存清理失败：$error",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                    return
+                }
                 Toast.makeText(
                     this@MainActivity,
-                    "缓存已清理，VPN 正在重启",
-                    Toast.LENGTH_SHORT,
-                ).show()
-            } else {
-                Toast.makeText(
-                    this@MainActivity,
-                    "缓存已清理，共删除 ${result.filesRemoved} 个文件",
+                    "缓存已清理，共删除 ${
+                        resultData?.getInt(ServiceController.EXTRA_CACHE_FILES_REMOVED) ?: 0
+                    } 个文件",
                     Toast.LENGTH_SHORT,
                 ).show()
             }
         }
+        Toast.makeText(this, "正在清理缓存…", Toast.LENGTH_SHORT).show()
+        ServiceController.clearCache(this, receiver)
     }
 
     private fun handleExternalStart(intent: Intent?) {
         val token = intent?.getStringExtra(ServiceController.EXTRA_INTERNAL_START_TOKEN) ?: return
         intent.removeExtra(ServiceController.EXTRA_INTERNAL_START_TOKEN)
         if (!AppRepository(this).consumeInternalStartToken(token)) return
-        val request = viewModel.buildConfig()
-        if (request == null) {
+        if (viewModel.snapshot.value.selectedProfile == null) {
             ConnectionStateBus.setError("没有可用的节点")
             return
         }
+        val request = buildConfigOrReportError() ?: return
         val (config, nodeName) = request
         requestTunnelStart(config, nodeName)
+    }
+
+    private fun buildConfigOrReportError(): Pair<String, String>? = try {
+        viewModel.buildConfig()
+    } catch (error: Exception) {
+        val message = error.message ?: error.javaClass.simpleName
+        Toast.makeText(this, "连接配置无效：$message", Toast.LENGTH_LONG).show()
+        val status = ConnectionStateBus.state.value.status
+        if (status != io.singbox.compose.core.VpnStatus.CONNECTED &&
+            status != io.singbox.compose.core.VpnStatus.CONNECTING
+        ) {
+            ConnectionStateBus.setError("连接配置无效：$message")
+        }
+        null
     }
 
     private fun requestNotificationPermission() {

@@ -90,26 +90,38 @@ class QuickToggleTileService : TileService() {
             else -> if (starting.compareAndSet(false, true)) {
                 scope.launch {
                     try {
-                        val prepared = withContext(Dispatchers.IO) {
-                            val snapshot = AppRepository(this@QuickToggleTileService).load()
-                            val profile = snapshot.selectedProfile
-                                ?: return@withContext null
-                            PreparedStart(
-                                config = ConfigBuilder.build(
-                                    profile,
-                                    snapshot.routing,
-                                    snapshot.settings,
-                                    snapshot.profiles,
-                                    snapshot.customRules,
-                                ),
-                                nodeName = profile.name,
-                                runtimeMode = snapshot.settings.runtimeMode,
-                            )
+                        val outcome = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val snapshot = AppRepository(this@QuickToggleTileService).load()
+                                val profile = snapshot.selectedProfile
+                                    ?: return@runCatching null
+                                PreparedStart(
+                                    config = ConfigBuilder.build(
+                                        profile,
+                                        snapshot.routing,
+                                        snapshot.settings,
+                                        snapshot.profiles,
+                                        snapshot.customRules,
+                                    ),
+                                    nodeName = profile.name,
+                                    runtimeMode = snapshot.settings.runtimeMode,
+                                )
+                            }
                         }
-                        if (prepared == null) {
-                            openApp()
-                        } else {
-                            startPreparedProfile(prepared)
+                        val failure = outcome.exceptionOrNull()
+                        val prepared = outcome.getOrNull()
+                        when {
+                            failure != null -> {
+                                val message = failure.message ?: "连接配置无效"
+                                ConnectionStateBus.setError(message)
+                                Toast.makeText(
+                                    this@QuickToggleTileService,
+                                    "无法连接：$message",
+                                    Toast.LENGTH_LONG,
+                                ).show()
+                            }
+                            prepared == null -> openApp()
+                            else -> startPreparedProfile(prepared)
                         }
                     } finally {
                         starting.set(false)

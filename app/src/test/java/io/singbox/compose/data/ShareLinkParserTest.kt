@@ -62,6 +62,36 @@ class ShareLinkParserTest {
     }
 
     @Test
+    fun jsonSubscriptionMigratesLegacyDomainStrategy() {
+        val profiles = ShareLinkParser.parseMany(
+            """
+            {
+              "outbounds": [
+                {
+                  "type": "socks",
+                  "tag": "Legacy",
+                  "server": "example.com",
+                  "server_port": 1080,
+                  "domain_strategy": "ipv4_only"
+                }
+              ]
+            }
+            """.trimIndent(),
+        )
+
+        val outbound = JSONObject(profiles.single().outbound)
+        assertFalse(outbound.has("domain_strategy"))
+        assertEquals(
+            "dns-bootstrap",
+            outbound.getJSONObject("domain_resolver").getString("server"),
+        )
+        assertEquals(
+            "ipv4_only",
+            outbound.getJSONObject("domain_resolver").getString("strategy"),
+        )
+    }
+
+    @Test
     fun parsesPlainHttpAndHttpsProxyLinksWithoutDroppingThemAsSubscriptions() {
         val profiles = ShareLinkParser.parseMany(
             listOf(

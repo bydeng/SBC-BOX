@@ -16,6 +16,7 @@ class OutboundSanitizerTest {
               "tag": "Tokyo",
               "server": "example.com",
               "server_port": 443,
+              "domain_strategy": "prefer_ipv4",
               "uuid": "00000000-0000-0000-0000-000000000000",
               "flow": "xtls-rprx-vision",
               "detour": "direct",
@@ -47,6 +48,20 @@ class OutboundSanitizerTest {
         assertEquals(ProxyType.VLESS, sanitized.type)
         assertEquals("example.com", sanitized.host)
         assertEquals(443, sanitized.port)
+        assertEquals("prefer_ipv4", sanitized.domainStrategy)
+        assertFalse(outbound.has("domain_strategy"))
+        assertEquals(
+            "dns-bootstrap",
+            outbound.getJSONObject("domain_resolver").getString("server"),
+        )
+        assertEquals(
+            "prefer_ipv4",
+            outbound.getJSONObject("domain_resolver").getString("strategy"),
+        )
+        assertEquals(
+            "prefer_ipv4",
+            OutboundSanitizer.sanitize(outbound).domainStrategy,
+        )
         assertEquals("xtls-rprx-vision", outbound.getString("flow"))
         assertFalse(outbound.has("detour"))
         assertFalse(outbound.has("bind_interface"))

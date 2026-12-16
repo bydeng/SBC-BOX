@@ -19,13 +19,24 @@ class ConfigBuilderTest {
         val mixedInbound = config.getJSONArray("inbounds").getJSONObject(1)
 
         assertEquals("proxy", route.getString("final"))
-        assertEquals("dns-remote", route.getString("default_domain_resolver"))
+        assertEquals("dns-direct", route.getString("default_domain_resolver"))
+        assertEquals("rule-download", route.getString("default_http_client"))
         assertEquals(
             "dns-bootstrap",
             config.getJSONArray("outbounds").objects()
                 .first { it.getString("tag") == "proxy" }
                 .getString("domain_resolver"),
         )
+        assertEquals(
+            "dns-direct",
+            config.getJSONArray("outbounds").objects()
+                .first { it.getString("tag") == "direct" }
+                .getString("domain_resolver"),
+        )
+        val httpClients = config.getJSONArray("http_clients").objects()
+        assertEquals(1, httpClients.size)
+        assertEquals("rule-download", httpClients.single().getString("tag"))
+        assertEquals("proxy", httpClients.single().getString("detour"))
         assertEquals("tun", inbound.getString("type"))
         assertEquals("hijack", inbound.getString("dns_mode"))
         assertEquals("mixed", mixedInbound.getString("type"))
@@ -266,6 +277,8 @@ class ConfigBuilderTest {
                 it.getString("initial_path").startsWith("rules/")
             },
         )
+        assertTrue(ruleSets.all { it.optString("download_detour").isBlank() })
+        assertTrue(ruleSets.all { it.optString("http_client").isBlank() })
         assertEquals(
             "source",
             ruleSets.first { it.getString("tag") == "dns-fake-cn" }.getString("format"),
@@ -407,6 +420,54 @@ class ConfigBuilderTest {
             outbounds.first { it.getString("tag") == "node-node-2" }
                 .getString("domain_resolver"),
         )
+    }
+
+    @Test
+    fun migratesLegacyNodeDomainStrategyIntoDomainResolver() {
+        val selected = sampleProfile().copy(
+            outbound = """
+                {
+                  "type": "socks",
+                  "server": "example.com",
+                  "server_port": 1080,
+                  "domain_strategy": "ipv4_only"
+                }
+            """.trimIndent(),
+        )
+        val config = JSONObject(
+            ConfigBuilder.build(
+                selected,
+                RoutingSettings(),
+                profiles = listOf(selected),
+            ),
+        )
+        val outbound = config.getJSONArray("outbounds").objects()
+            .first { it.getString("tag") == "proxy" }
+        val resolver = outbound.getJSONObject("domain_resolver")
+
+        assertFalse(outbound.has("domain_strategy"))
+        assertEquals("dns-bootstrap", resolver.getString("server"))
+        assertEquals("ipv4_only", resolver.getString("strategy"))
+    }
+
+    @Test
+    fun domesticDomainsUseDirectDnsAndDomesticIpsRouteDirect() {
+        val config = JSONObject(ConfigBuilder.build(sampleProfile(), RoutingSettings()))
+        val routeRules = config.getJSONObject("route").getJSONArray("rules").objects()
+        val dnsRules = config.getJSONObject("dns").getJSONArray("rules").objects()
+        val directDnsRule = dnsRules.first {
+            it.optJSONArray("rule_set")?.strings()?.contains("cn-domain") == true
+        }
+        val responseDnsRule = dnsRules.first { it.optBoolean("match_response") }
+
+        assertTrue(
+            routeRules.any {
+                it.optString("rule_set") == "cn-ip" && it.optString("outbound") == "direct"
+            },
+        )
+        assertEquals("dns-direct", directDnsRule.getString("server"))
+        assertEquals("cn-ip", responseDnsRule.getString("rule_set"))
+        assertEquals("dns-direct", responseDnsRule.getString("server"))
     }
 
     @Test

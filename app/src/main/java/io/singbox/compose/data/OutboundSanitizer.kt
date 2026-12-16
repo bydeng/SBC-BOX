@@ -8,6 +8,7 @@ data class SanitizedOutbound(
     val type: ProxyType,
     val host: String,
     val port: Int,
+    val domainStrategy: String? = null,
 )
 
 /**
@@ -20,8 +21,6 @@ object OutboundSanitizer {
         "tag",
         "server",
         "server_port",
-        "domain_strategy",
-        "domain_resolver",
         "connect_timeout",
         "tcp_fast_open",
         "tcp_multi_path",
@@ -149,6 +148,12 @@ object OutboundSanitizer {
     private val transportProtocols = setOf("vless", "vmess", "trojan")
     private val multiplexProtocols = setOf("vless", "vmess", "trojan", "shadowsocks")
     private val udpOverTcpProtocols = setOf("shadowsocks", "socks")
+    private val domainStrategies = setOf(
+        "prefer_ipv4",
+        "prefer_ipv6",
+        "ipv4_only",
+        "ipv6_only",
+    )
 
     fun sanitize(value: JSONObject): SanitizedOutbound {
         val typeName = value.optString("type").trim().lowercase()
@@ -165,6 +170,15 @@ object OutboundSanitizer {
         sanitized.put("type", typeName)
         sanitized.put("server", host)
         sanitized.put("server_port", port)
+        val domainStrategy = value.requestedDomainStrategy()
+        if (domainStrategy != null) {
+            sanitized.put(
+                "domain_resolver",
+                JSONObject()
+                    .put("server", "dns-bootstrap")
+                    .put("strategy", domainStrategy),
+            )
+        }
 
         if (typeName in tlsProtocols) {
             sanitizeTls(value.optJSONObject("tls"))?.let { sanitized.put("tls", it) }
@@ -203,7 +217,17 @@ object OutboundSanitizer {
             type = proxyType,
             host = host,
             port = port,
+            domainStrategy = domainStrategy,
         )
+    }
+
+    private fun JSONObject.requestedDomainStrategy(): String? {
+        val legacy = optString("domain_strategy").trim()
+        if (legacy in domainStrategies) return legacy
+        return optJSONObject("domain_resolver")
+            ?.optString("strategy")
+            ?.trim()
+            ?.takeIf { it in domainStrategies }
     }
 
     private fun sanitizeTls(source: JSONObject?): JSONObject? {

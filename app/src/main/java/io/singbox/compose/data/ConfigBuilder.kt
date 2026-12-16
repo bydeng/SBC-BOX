@@ -15,22 +15,27 @@ object ConfigBuilder {
         profiles: List<ProxyProfile> = listOf(profile),
         customRules: List<CustomRouteRule> = emptyList(),
     ): String {
-        val proxy = OutboundSanitizer.sanitize(JSONObject(profile.outbound))
-            .outbound
+        val sanitizedProxy = OutboundSanitizer.sanitize(JSONObject(profile.outbound))
+        val proxy = sanitizedProxy.outbound
             .put("tag", "proxy")
-            .put("domain_resolver", "dns-bootstrap")
+            .applyBootstrapDomainResolver(sanitizedProxy.domainStrategy)
         val outbounds = JSONArray()
             .put(proxy)
-            .put(JSONObject().put("type", "direct").put("tag", "direct"))
+            .put(
+                JSONObject()
+                    .put("type", "direct")
+                    .put("tag", "direct")
+                    .put("domain_resolver", "dns-direct"),
+            )
         val profileTags = mutableMapOf<String, String>()
         profiles.distinctBy { it.id }.forEach { node ->
             val tag = profileNodeTag(node.id)
-            val outbound = runCatching {
+            val sanitized = runCatching {
                 OutboundSanitizer.sanitize(JSONObject(node.outbound))
-                    .outbound
-                    .put("tag", tag)
-                    .put("domain_resolver", "dns-bootstrap")
             }.getOrNull() ?: return@forEach
+            val outbound = sanitized.outbound
+                .put("tag", tag)
+                .applyBootstrapDomainResolver(sanitized.domainStrategy)
             profileTags[node.id] = tag
             outbounds.put(outbound)
         }
@@ -267,12 +272,13 @@ object ConfigBuilder {
             RoutingMode.GLOBAL -> "proxy"
             RoutingMode.DIRECT -> "direct"
         }
-        val (dnsOptions, resolverTag) = buildDnsOptions(appSettings, routing)
+        val dnsOptions = buildDnsOptions(appSettings, routing)
         val route = JSONObject()
             .put("rules", rules)
             .put("final", finalOutbound)
             .put("auto_detect_interface", true)
-            .put("default_domain_resolver", resolverTag)
+            .put("default_http_client", "rule-download")
+            .put("default_domain_resolver", "dns-direct")
         if (ruleSets.length() > 0) route.put("rule_set", ruleSets)
 
         val inbounds = JSONArray()
@@ -353,6 +359,14 @@ object ConfigBuilder {
                     .put("level", "warn")
                     .put("timestamp", true),
             )
+            .put(
+                "http_clients",
+                JSONArray().put(
+                    JSONObject()
+                        .put("tag", "rule-download")
+                        .put("detour", "proxy"),
+                ),
+            )
             .put("dns", dnsOptions)
             .put("inbounds", inbounds)
             .put("outbounds", outbounds)
@@ -400,8 +414,19 @@ object ConfigBuilder {
                 put("initial_path", "rules/$initialFile")
             }
         }
-        .put("download_detour", "proxy")
         .put("update_interval", "7d")
+
+    private fun JSONObject.applyBootstrapDomainResolver(domainStrategy: String?): JSONObject =
+        if (domainStrategy == null) {
+            put("domain_resolver", "dns-bootstrap")
+        } else {
+            put(
+                "domain_resolver",
+                JSONObject()
+                    .put("server", "dns-bootstrap")
+                    .put("strategy", domainStrategy),
+            )
+        }
 
     fun dnsValidationError(value: String): String? = try {
         buildDnsServer(
@@ -418,7 +443,7 @@ object ConfigBuilder {
     private fun buildDnsOptions(
         appSettings: AppSettings,
         routing: RoutingSettings,
-    ): Pair<JSONObject, String> {
+    ): JSONObject {
         val fakeIpEnabled =
             appSettings.runtimeMode == RuntimeMode.VPN && routing.mode != RoutingMode.DIRECT
         val localServer = JSONObject()
@@ -576,7 +601,7 @@ object ConfigBuilder {
             )
             .put("cache_capacity", 8192)
             .put("optimistic", JSONObject().put("enabled", true))
-            .put("reverse_mapping", true) to finalResolver
+            .put("reverse_mapping", true)
     }
 
     private fun buildDnsServer(

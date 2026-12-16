@@ -257,6 +257,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
             statusInterval = interval * 1_000_000L
             addCommand(Libbox.CommandStatus)
             addCommand(Libbox.CommandConnections)
+            addCommand(Libbox.CommandLog)
         }
         val client = Libbox.newCommandClient(handler, options)
         commandClient = client
@@ -735,7 +736,12 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
 
         override fun clearLogs() = Unit
 
-        override fun writeLogs(messageList: LogIterator) = Unit
+        override fun writeLogs(messageList: LogIterator) {
+            while (messageList.hasNext()) {
+                val entry = messageList.next()
+                Log.w("${TAG}-CORE", "${entry.level}: ${entry.message}")
+            }
+        }
 
         override fun writeGroups(message: OutboundGroupIterator) = Unit
 

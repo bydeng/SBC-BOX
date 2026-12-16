@@ -24,7 +24,10 @@ internal class AndroidLocalDnsResolver(
 ) : LocalDNSTransport {
     private val executor = Dispatchers.IO.asExecutor()
 
-    override fun raw(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+    // libbox 1.14.9's raw response path yields empty answers for platform
+    // transports. Use the Lookup path instead, which resolves A/AAAA directly
+    // through Android's per-network DnsResolver on the physical network.
+    override fun raw(): Boolean = false
 
     override fun exchange(context: ExchangeContext, message: ByteArray) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {

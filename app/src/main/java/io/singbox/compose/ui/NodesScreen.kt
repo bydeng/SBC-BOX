@@ -927,6 +927,7 @@ internal fun NodeCard(
                         fontSize = 13.5.sp,
                         lineHeight = 17.sp,
                     ),
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

@@ -1569,19 +1569,11 @@ private fun UpdateAutoEndpointRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 46.dp),
-        color = if (selected) {
-            semantic.sageSoft.copy(alpha = if (dark) 0.62f else 0.58f)
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(14.dp),
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            if (selected) {
-                semantic.sage.copy(alpha = 0.58f)
-            } else {
-                AppSemanticColors.line.copy(alpha = 0.52f)
-            },
+            AppSemanticColors.line.copy(alpha = 0.52f),
         ),
         shadowElevation = 1.dp,
         tonalElevation = 0.dp,
@@ -1666,19 +1658,11 @@ private fun UpdateEndpointRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 46.dp),
-        color = if (selected) {
-            semantic.sageSoft.copy(alpha = if (dark) 0.62f else 0.58f)
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(14.dp),
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            if (selected) {
-                semantic.sage.copy(alpha = 0.58f)
-            } else {
-                semantic.line.copy(alpha = 0.52f)
-            },
+            semantic.line.copy(alpha = 0.52f),
         ),
         shadowElevation = 1.dp,
         tonalElevation = 0.dp,

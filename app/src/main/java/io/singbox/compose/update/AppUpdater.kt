@@ -12,9 +12,16 @@ import io.singbox.compose.BuildConfig
 import io.singbox.compose.data.AppNetworking
 import java.io.File
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.security.MessageDigest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -26,9 +33,42 @@ data class AppUpdate(
     val apkSize: Long,
 )
 
+data class AppUpdateCheck(
+    val update: AppUpdate?,
+    val endpoints: List<UpdateEndpointResult>,
+)
+
 class AppUpdater(private val context: Context) {
-    suspend fun findLatestUpdate(): AppUpdate? = withContext(Dispatchers.IO) {
-        val connection = openConnection(LATEST_RELEASE_URL)
+    suspend fun findLatestUpdate(
+        accelerators: List<UpdateAccelerator>,
+    ): AppUpdateCheck = withContext(Dispatchers.IO) {
+        val endpoints = probeEndpointsInternal(LATEST_RELEASE_URL, accelerators)
+        val available = endpoints.filter { it.available }
+        if (available.isEmpty()) {
+            error("无法访问 GitHub 更新服务，请检查网络或添加可用的加速地址")
+        }
+
+        var lastFailure: Exception? = null
+        for (endpoint in available) {
+            try {
+                val update = fetchLatestUpdate(endpoint.accelerator)
+                return@withContext AppUpdateCheck(update, endpoints)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                lastFailure = failure
+            }
+        }
+        error("检查更新失败：${lastFailure?.message ?: "所有线路均不可用"}")
+    }
+
+    suspend fun probeEndpoints(
+        targetUrl: String,
+        accelerators: List<UpdateAccelerator>,
+    ): List<UpdateEndpointResult> = probeEndpointsInternal(targetUrl, accelerators)
+
+    private fun fetchLatestUpdate(accelerator: UpdateAccelerator): AppUpdate? {
+        val connection = openConnection(buildAcceleratedUrl(LATEST_RELEASE_URL, accelerator))
         try {
             if (connection.responseCode == HttpURLConnection.HTTP_NOT_FOUND) {
                 error("无法访问公开的 GitHub Release，请确认仓库可公开访问")
@@ -38,9 +78,10 @@ class AppUpdater(private val context: Context) {
             }
             val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
             val tag = release.optString("tag_name").trim()
+            if (tag.isBlank()) error("更新接口返回内容无效")
             val version = tag.removePrefix("v").trim()
             if (!VersionComparator.isNewer(version, BuildConfig.VERSION_NAME)) {
-                return@withContext null
+                return null
             }
             val assets = release.optJSONArray("assets")
                 ?: error("最新版本没有可下载的文件")
@@ -51,8 +92,12 @@ class AppUpdater(private val context: Context) {
             }.firstOrNull {
                 it.optString("name").endsWith(".apk", ignoreCase = true)
             } ?: error("最新版本没有 APK 文件")
+            val apkUrl = apkAsset.getString("browser_download_url").trim()
+            if (!apkUrl.startsWith("https://", ignoreCase = true)) {
+                error("更新接口返回了不安全的下载地址")
+            }
 
-            AppUpdate(
+            return AppUpdate(
                 version = version,
                 tag = tag,
                 releaseNotes = release.opt("body")
@@ -60,7 +105,7 @@ class AppUpdater(private val context: Context) {
                     ?.toString()
                     ?.trim()
                     .orEmpty(),
-                apkUrl = apkAsset.getString("browser_download_url"),
+                apkUrl = apkUrl,
                 apkSize = apkAsset.optLong("size"),
             )
         } finally {
@@ -70,14 +115,59 @@ class AppUpdater(private val context: Context) {
 
     suspend fun download(
         update: AppUpdate,
+        accelerators: List<UpdateAccelerator>,
+        onEndpoint: suspend (UpdateAccelerator) -> Unit,
         onProgress: suspend (Int?) -> Unit,
     ): File = withContext(Dispatchers.IO) {
+        if (accelerators.isEmpty()) {
+            error("没有可用的下载线路，请先重新测速")
+        }
         val directory = File(context.cacheDir, UPDATE_DIRECTORY).apply { mkdirs() }
         val target = File(directory, "SBC-BOX-${update.version}.apk")
         val partial = File(directory, "${target.name}.part")
-        partial.delete()
+        var lastFailure: Exception? = null
 
-        val connection = openConnection(update.apkUrl)
+        for (accelerator in accelerators) {
+            partial.delete()
+            target.delete()
+            try {
+                onEndpoint(accelerator)
+                onProgress(null)
+                return@withContext downloadFromEndpoint(
+                    update = update,
+                    accelerator = accelerator,
+                    target = target,
+                    partial = partial,
+                    onProgress = onProgress,
+                )
+            } catch (cancelled: CancellationException) {
+                partial.delete()
+                target.delete()
+                throw cancelled
+            } catch (failure: Exception) {
+                partial.delete()
+                target.delete()
+                lastFailure = failure
+            }
+        }
+        error("所有下载线路均失败：${lastFailure?.message ?: "未知错误"}")
+    }
+
+    private suspend fun downloadFromEndpoint(
+        update: AppUpdate,
+        accelerator: UpdateAccelerator,
+        target: File,
+        partial: File,
+        onProgress: suspend (Int?) -> Unit,
+    ): File {
+        val connection = openConnection(
+            rawUrl = buildAcceleratedUrl(update.apkUrl, accelerator),
+            configure = { request ->
+                request.setRequestProperty("Accept", "application/octet-stream, */*;q=0.8")
+                request.setRequestProperty("Accept-Encoding", "identity")
+                request.useCaches = false
+            },
+        )
         try {
             if (connection.responseCode !in 200..299) {
                 error("下载 APK 失败（HTTP ${connection.responseCode}）")
@@ -85,10 +175,12 @@ class AppUpdater(private val context: Context) {
             val total = connection.contentLengthLong.takeIf { it > 0 } ?: update.apkSize
             var copied = 0L
             var lastProgress = -1
+            val coroutineContext = currentCoroutineContext()
             connection.inputStream.use { input ->
                 partial.outputStream().use { output ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                     while (true) {
+                        coroutineContext.ensureActive()
                         val count = input.read(buffer)
                         if (count < 0) break
                         output.write(buffer, 0, count)
@@ -110,10 +202,90 @@ class AppUpdater(private val context: Context) {
                 partial.delete()
             }
             validateDownloadedApk(target)
-            target
+            return target
         } finally {
             connection.disconnect()
             partial.delete()
+        }
+    }
+
+    private suspend fun probeEndpointsInternal(
+        targetUrl: String,
+        accelerators: List<UpdateAccelerator>,
+    ): List<UpdateEndpointResult> = coroutineScope {
+        accelerators.map { accelerator ->
+            async(Dispatchers.IO) {
+                probeEndpoint(targetUrl, accelerator)
+            }
+        }.awaitAll().let(::sortUpdateEndpointResults)
+    }
+
+    private fun probeEndpoint(
+        targetUrl: String,
+        accelerator: UpdateAccelerator,
+    ): UpdateEndpointResult {
+        val startedAt = System.nanoTime()
+        var connection: HttpURLConnection? = null
+        return try {
+            val activeConnection = openConnection(
+                rawUrl = buildAcceleratedUrl(targetUrl, accelerator),
+                connectTimeoutMs = PROBE_TIMEOUT_MS,
+                readTimeoutMs = PROBE_TIMEOUT_MS,
+                configure = { request ->
+                    request.setRequestProperty("Range", "bytes=0-1023")
+                    request.setRequestProperty("Accept-Encoding", "identity")
+                    request.useCaches = false
+                },
+            )
+            connection = activeConnection
+            val responseCode = activeConnection.responseCode
+            if (responseCode !in 200..299) error("HTTP $responseCode")
+            val buffer = ByteArray(PROBE_BYTES)
+            var received = 0
+            activeConnection.inputStream.use { input ->
+                while (received < buffer.size) {
+                    val count = input.read(buffer, received, buffer.size - received)
+                    if (count < 0) break
+                    received += count
+                }
+            }
+            if (received == 0) error("返回内容为空")
+            when {
+                targetUrl.substringBefore('?').endsWith(".apk", ignoreCase = true) -> {
+                    if (received < 2 ||
+                        buffer[0] != 'P'.code.toByte() ||
+                        buffer[1] != 'K'.code.toByte()
+                    ) {
+                        error("返回内容不是有效的 APK")
+                    }
+                }
+                targetUrl.contains("api.github.com/repos/") -> {
+                    val firstContent = buffer.take(received)
+                        .firstOrNull { !it.toInt().toChar().isWhitespace() }
+                    if (firstContent != '{'.code.toByte()) {
+                        error("返回内容不是有效的 JSON")
+                    }
+                }
+            }
+            val latencyMs = ((System.nanoTime() - startedAt) / 1_000_000L)
+                .coerceAtLeast(1L)
+            UpdateEndpointResult(
+                accelerator = accelerator,
+                latencyMs = latencyMs,
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            UpdateEndpointResult(
+                accelerator = accelerator,
+                latencyMs = null,
+                error = when (failure) {
+                    is SocketTimeoutException -> "连接超时"
+                    else -> failure.message?.takeIf { it.isNotBlank() } ?: "连接失败"
+                },
+            )
+        } finally {
+            connection?.disconnect()
         }
     }
 
@@ -187,19 +359,35 @@ class AppUpdater(private val context: Context) {
         }
     }
 
-    private fun openConnection(rawUrl: String): HttpURLConnection {
+    private fun openConnection(
+        rawUrl: String,
+        connectTimeoutMs: Int = CONNECT_TIMEOUT_MS,
+        readTimeoutMs: Int = READ_TIMEOUT_MS,
+        configure: ((HttpURLConnection) -> Unit)? = null,
+    ): HttpURLConnection {
         var url = URL(rawUrl)
         repeat(MAX_REDIRECTS + 1) { redirect ->
             val connection = AppNetworking.openConnection(url)
-            connection.connectTimeout = CONNECT_TIMEOUT_MS
-            connection.readTimeout = READ_TIMEOUT_MS
+            connection.connectTimeout = connectTimeoutMs
+            connection.readTimeout = readTimeoutMs
             connection.instanceFollowRedirects = false
-            connection.setRequestProperty("Accept", "application/vnd.github+json")
+            connection.useCaches = false
+            connection.setRequestProperty(
+                "Accept",
+                "application/vnd.github+json, application/octet-stream;q=0.9, */*;q=0.8",
+            )
             connection.setRequestProperty(
                 "User-Agent",
                 "SBC-BOX/${BuildConfig.VERSION_NAME}",
             )
-            when (connection.responseCode) {
+            configure?.invoke(connection)
+            val responseCode = try {
+                connection.responseCode
+            } catch (failure: Throwable) {
+                connection.disconnect()
+                throw failure
+            }
+            when (responseCode) {
                 HttpURLConnection.HTTP_MOVED_PERM,
                 HttpURLConnection.HTTP_MOVED_TEMP,
                 HttpURLConnection.HTTP_SEE_OTHER,
@@ -207,8 +395,8 @@ class AppUpdater(private val context: Context) {
                 308,
                 -> {
                     val location = connection.getHeaderField("Location")
-                        ?: error("更新服务器返回了无效跳转")
                     connection.disconnect()
+                    if (location.isNullOrBlank()) error("更新服务器返回了无效跳转")
                     url = URL(url, location)
                 }
                 else -> return connection
@@ -220,14 +408,16 @@ class AppUpdater(private val context: Context) {
         error("无法连接更新服务器")
     }
 
-    private companion object {
+    companion object {
         const val LATEST_RELEASE_URL =
             "https://api.github.com/repos/bydeng/SBC-BOX/releases/latest"
-        const val UPDATE_DIRECTORY = "updates"
-        const val APK_MIME_TYPE = "application/vnd.android.package-archive"
-        const val CONNECT_TIMEOUT_MS = 15_000
-        const val READ_TIMEOUT_MS = 30_000
-        const val MAX_REDIRECTS = 5
-        const val MIN_APK_SIZE = 1_000_000L
+        private const val UPDATE_DIRECTORY = "updates"
+        private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
+        private const val CONNECT_TIMEOUT_MS = 15_000
+        private const val READ_TIMEOUT_MS = 30_000
+        private const val PROBE_TIMEOUT_MS = 8_000
+        private const val PROBE_BYTES = 1_024
+        private const val MAX_REDIRECTS = 5
+        private const val MIN_APK_SIZE = 1_000_000L
     }
 }

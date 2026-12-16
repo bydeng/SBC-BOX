@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -64,6 +65,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -84,7 +86,14 @@ import io.singbox.compose.update.AppUpdate
 import io.singbox.compose.update.AppUpdater
 import io.singbox.compose.update.KernelRelease
 import io.singbox.compose.update.KernelUpdater
+import io.singbox.compose.update.MAX_CUSTOM_UPDATE_ACCELERATORS
+import io.singbox.compose.update.UpdateAccelerator
+import io.singbox.compose.update.UpdateAcceleratorStore
+import io.singbox.compose.update.UpdateEndpointResult
+import io.singbox.compose.update.appendCustomUpdateAccelerator
+import io.singbox.compose.update.updateEndpointCandidates
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -906,18 +915,40 @@ private fun UpdateDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    val updater = remember(context.applicationContext) {
-        AppUpdater(context.applicationContext)
+    val appContext = context.applicationContext
+    val updater = remember(appContext) {
+        AppUpdater(appContext)
+    }
+    val acceleratorStore = remember(appContext) {
+        UpdateAcceleratorStore(appContext)
+    }
+    val initialCustomAccelerators = remember(acceleratorStore) {
+        acceleratorStore.loadCustom()
     }
     val scope = rememberCoroutineScope()
+    var customAccelerators by remember {
+        mutableStateOf(initialCustomAccelerators)
+    }
     var checkRequest by remember { mutableStateOf(0) }
+    var probeRequest by remember { mutableStateOf<Int?>(null) }
     var checking by remember { mutableStateOf(true) }
+    var probing by remember { mutableStateOf(true) }
     var downloading by remember { mutableStateOf(false) }
     var update by remember { mutableStateOf<AppUpdate?>(null) }
     var progress by remember { mutableStateOf<Int?>(null) }
+    var activeEndpointName by remember { mutableStateOf<String?>(null) }
     var downloadedApk by remember { mutableStateOf<File?>(null) }
     var pendingInstall by remember { mutableStateOf<File?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var probeTargetUrl by remember {
+        mutableStateOf(AppUpdater.LATEST_RELEASE_URL)
+    }
+    var endpointResults by remember {
+        mutableStateOf(
+            updateEndpointCandidates(initialCustomAccelerators)
+                .map { UpdateEndpointResult(it) },
+        )
+    }
     val installPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) {
@@ -940,54 +971,155 @@ private fun UpdateDialog(
         }
     }
 
+    fun refreshAfterAcceleratorChange() {
+        error = null
+        if (update != null) {
+            probing = true
+            probeRequest = (probeRequest ?: 0) + 1
+        } else {
+            checking = true
+            probing = true
+            checkRequest += 1
+        }
+    }
+
     LaunchedEffect(checkRequest) {
         checking = true
+        probing = true
         error = null
         update = null
         downloadedApk = null
-        runCatching { updater.findLatestUpdate() }
-            .onSuccess { update = it }
-            .onFailure { error = it.message ?: "检查更新失败" }
-        checking = false
+        progress = null
+        activeEndpointName = null
+        val candidates = updateEndpointCandidates(customAccelerators)
+        endpointResults = candidates.map { UpdateEndpointResult(it) }
+        try {
+            val outcome = updater.findLatestUpdate(candidates)
+            update = outcome.update
+            probeTargetUrl = outcome.update?.apkUrl ?: AppUpdater.LATEST_RELEASE_URL
+            endpointResults = outcome.endpoints
+            checking = false
+            if (outcome.update != null) {
+                endpointResults = candidates.map { UpdateEndpointResult(it) }
+                val apkEndpoints = updater.probeEndpoints(outcome.update.apkUrl, candidates)
+                endpointResults = apkEndpoints
+                if (apkEndpoints.none { it.available }) {
+                    error = "没有可用的下载线路，请重新测速或添加其他加速地址"
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            error = failure.message ?: "检查更新失败"
+        } finally {
+            checking = false
+            probing = false
+        }
     }
 
+    LaunchedEffect(probeRequest) {
+        if (probeRequest == null) return@LaunchedEffect
+        probing = true
+        error = null
+        val candidates = updateEndpointCandidates(customAccelerators)
+        endpointResults = candidates.map { UpdateEndpointResult(it) }
+        try {
+            val probed = updater.probeEndpoints(probeTargetUrl, candidates)
+            endpointResults = probed
+            if (update != null && probed.none { it.available }) {
+                error = "没有可用的下载线路，请重新测速或添加其他加速地址"
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            error = failure.message ?: "测速失败"
+        } finally {
+            probing = false
+        }
+    }
+
+    val availableEndpointCount = endpointResults.count { it.available }
     val confirmText = when {
         checking -> "检查中"
         downloading -> "下载中"
         downloadedApk != null -> "安装更新"
-        update != null -> "下载并安装"
+        update != null && probing -> "测速中"
+        update != null && availableEndpointCount > 0 -> "下载并安装"
+        update != null -> "暂无可用线路"
         else -> "重新检查"
     }
-    val confirmEnabled = !checking && !downloading
+    val confirmEnabled = when {
+        checking || downloading -> false
+        downloadedApk != null -> true
+        update != null -> !probing && availableEndpointCount > 0
+        else -> !probing
+    }
+    val cardCaption = when {
+        update != null -> "按 APK 下载延迟从低到高排序，失败时自动换线。"
+        checking -> "正在测速版本接口，延迟越低越靠前。"
+        else -> "按版本接口延迟排序；下载前会针对 APK 重新测速。"
+    }
+    val displayedEndpoints = endpointResults.ifEmpty {
+        updateEndpointCandidates(customAccelerators).map { UpdateEndpointResult(it) }
+    }
 
     UnifiedDialog(
         title = "应用更新",
         onDismissRequest = onDismiss,
         confirmText = confirmText,
         confirmEnabled = confirmEnabled,
+        contentScrollable = true,
         onConfirm = {
             val available = update
             val downloaded = downloadedApk
             when {
                 downloaded != null -> install(downloaded)
                 available != null -> scope.launch {
+                    val orderedAccelerators = endpointResults
+                        .filter { it.available }
+                        .sortedBy { it.latencyMs ?: Long.MAX_VALUE }
+                        .map { it.accelerator }
+                    if (orderedAccelerators.isEmpty()) {
+                        error = "没有可用的下载线路，请先重新测速"
+                        return@launch
+                    }
                     downloading = true
                     progress = null
+                    activeEndpointName = null
                     error = null
-                    runCatching {
-                        updater.download(available) { value ->
-                            withContext(Dispatchers.Main) { progress = value }
-                        }
-                    }.onSuccess {
-                        downloadedApk = it
+                    try {
+                        val apk = updater.download(
+                            update = available,
+                            accelerators = orderedAccelerators,
+                            onEndpoint = { accelerator ->
+                                withContext(Dispatchers.Main) {
+                                    activeEndpointName = accelerator.name
+                                    progress = null
+                                }
+                            },
+                            onProgress = { value ->
+                                withContext(Dispatchers.Main) { progress = value }
+                            },
+                        )
+                        downloadedApk = apk
                         progress = 100
-                        install(it)
-                    }.onFailure {
-                        error = it.message ?: "下载更新失败"
+                        activeEndpointName = null
+                        install(apk)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        error = failure.message ?: "下载更新失败"
+                    } finally {
+                        downloading = false
+                        activeEndpointName = null
                     }
-                    downloading = false
                 }
-                else -> checkRequest += 1
+                else -> {
+                    checking = true
+                    probing = true
+                    error = null
+                    checkRequest += 1
+                }
             }
         },
     ) {
@@ -996,7 +1128,7 @@ private fun UpdateDialog(
             style = MaterialTheme.typography.bodyMedium,
             color = AppSemanticColors.muted,
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(6.dp))
         when {
             checking -> {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -1014,7 +1146,11 @@ private fun UpdateDialog(
                 )
                 Spacer(Modifier.height(9.dp))
                 Text(
-                    "正在下载 APK ${progress ?: 0}%",
+                    if (activeEndpointName != null) {
+                        "正在通过 ${activeEndpointName} 下载 APK ${progress ?: 0}%"
+                    } else {
+                        "正在准备下载线路…"
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = AppSemanticColors.muted,
                 )
@@ -1041,16 +1177,16 @@ private fun UpdateDialog(
                 if (available.releaseNotes.isNotBlank()) {
                     Text(
                         available.releaseNotes,
-                        modifier = Modifier.padding(top = 10.dp),
+                        modifier = Modifier.padding(top = 8.dp),
                         style = MaterialTheme.typography.bodyMedium,
                         color = AppSemanticColors.muted,
-                        maxLines = 6,
+                        maxLines = 4,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Text(
                     "下载后会校验包名、版本和签名，再打开系统安装界面。",
-                    modifier = Modifier.padding(top = 12.dp),
+                    modifier = Modifier.padding(top = 10.dp),
                     style = MaterialTheme.typography.labelSmall,
                     color = AppSemanticColors.subtle,
                 )
@@ -1065,7 +1201,7 @@ private fun UpdateDialog(
         }
         if (error != null) {
             Surface(
-                modifier = Modifier.padding(top = 12.dp),
+                modifier = Modifier.padding(top = 10.dp),
                 color = MaterialTheme.colorScheme.errorContainer,
                 shape = RoundedCornerShape(12.dp),
             ) {
@@ -1075,6 +1211,279 @@ private fun UpdateDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onErrorContainer,
                 )
+            }
+        }
+        UpdateAcceleratorsCard(
+            results = displayedEndpoints,
+            probing = probing,
+            controlsEnabled = !checking && !downloading && !probing,
+            caption = cardCaption,
+            onRefresh = {
+                error = null
+                if (update != null) {
+                    probing = true
+                    probeRequest = (probeRequest ?: 0) + 1
+                } else {
+                    checking = true
+                    probing = true
+                    checkRequest += 1
+                }
+            },
+            onAdd = { raw ->
+                appendCustomUpdateAccelerator(customAccelerators, raw).fold(
+                    onSuccess = { updated ->
+                        customAccelerators = updated
+                        acceleratorStore.saveCustom(updated)
+                        refreshAfterAcceleratorChange()
+                        null
+                    },
+                    onFailure = { it.message ?: "加速地址无效" },
+                )
+            },
+            onDelete = { accelerator ->
+                if (!accelerator.builtIn) {
+                    val updated = customAccelerators.filterNot { it.id == accelerator.id }
+                    if (updated.size != customAccelerators.size) {
+                        customAccelerators = updated
+                        acceleratorStore.saveCustom(updated)
+                        refreshAfterAcceleratorChange()
+                    }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun UpdateAcceleratorsCard(
+    results: List<UpdateEndpointResult>,
+    probing: Boolean,
+    controlsEnabled: Boolean,
+    caption: String,
+    onRefresh: () -> Unit,
+    onAdd: (String) -> String?,
+    onDelete: (UpdateAccelerator) -> Unit,
+) {
+    var input by remember { mutableStateOf("") }
+    var addError by remember { mutableStateOf<String?>(null) }
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(18.dp),
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "更新线路",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        caption,
+                        modifier = Modifier.padding(top = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AppSemanticColors.subtle,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                TextButton(
+                    onClick = onRefresh,
+                    enabled = controlsEnabled,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_speed),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.size(4.dp))
+                    Text(if (probing) "测速中" else "重新测速")
+                }
+            }
+            Spacer(Modifier.height(7.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                results.forEachIndexed { index, result ->
+                    UpdateEndpointRow(
+                        rank = index + 1,
+                        result = result,
+                        probing = probing,
+                        controlsEnabled = controlsEnabled,
+                        onDelete = onDelete,
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = input,
+                onValueChange = {
+                    if (it.length <= 512) {
+                        input = it
+                        addError = null
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = controlsEnabled,
+                singleLine = true,
+                isError = addError != null,
+                placeholder = { Text("添加 https://... 加速地址") },
+                shape = RoundedCornerShape(14.dp),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            )
+            if (addError != null) {
+                Text(
+                    addError.orEmpty(),
+                    modifier = Modifier.padding(start = 12.dp, top = 4.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                Button(
+                    onClick = {
+                        val validationError = onAdd(input)
+                        if (validationError == null) {
+                            input = ""
+                            addError = null
+                        } else {
+                            addError = validationError
+                        }
+                    },
+                    enabled = controlsEnabled && input.isNotBlank(),
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_add),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.size(5.dp))
+                    Text("添加")
+                }
+            }
+            Text(
+                "前缀会自动补 /；也可使用含 {url} 的模板，最多 $MAX_CUSTOM_UPDATE_ACCELERATORS 个。",
+                modifier = Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = AppSemanticColors.subtle,
+            )
+        }
+    }
+}
+
+@Composable
+private fun UpdateEndpointRow(
+    rank: Int,
+    result: UpdateEndpointResult,
+    probing: Boolean,
+    controlsEnabled: Boolean,
+    onDelete: (UpdateAccelerator) -> Unit,
+) {
+    val latencyText = when {
+        probing -> "测速中…"
+        result.latencyMs != null -> "${result.latencyMs} ms"
+        else -> "不可用"
+    }
+    val latencyColor = when {
+        probing -> AppSemanticColors.muted
+        result.latencyMs != null -> AppSemanticColors.sage
+        else -> AppSemanticColors.rose
+    }
+    val subtitle = when {
+        probing -> null
+        result.latencyMs == null && !result.error.isNullOrBlank() -> result.error
+        !result.accelerator.builtIn -> "自定义线路"
+        else -> null
+    }
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 46.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(14.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = 9.dp,
+                    top = 5.dp,
+                    bottom = 5.dp,
+                    end = if (result.accelerator.builtIn) 10.dp else 0.dp,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(23.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(AppSemanticColors.blueSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    rank.toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AppSemanticColors.blue,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 8.dp),
+            ) {
+                Text(
+                    result.accelerator.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitle != null) {
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AppSemanticColors.subtle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Text(
+                latencyText,
+                modifier = Modifier
+                    .widthIn(min = 62.dp)
+                    .padding(start = 6.dp),
+                style = MaterialTheme.typography.labelLarge,
+                color = latencyColor,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+            )
+            if (!result.accelerator.builtIn) {
+                IconButton(
+                    onClick = { onDelete(result.accelerator) },
+                    enabled = controlsEnabled,
+                    modifier = Modifier.size(38.dp),
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_delete),
+                        contentDescription = "删除 ${result.accelerator.name}",
+                        tint = if (controlsEnabled) {
+                            AppSemanticColors.rose
+                        } else {
+                            AppSemanticColors.subtle
+                        },
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
         }
     }

@@ -424,7 +424,6 @@ object ConfigBuilder {
         val localServer = JSONObject()
             .put("type", "local")
             .put("tag", "dns-local")
-            .put("prefer_go", true)
         val bootstrapServer = buildDnsServer(
             value = "https://223.5.5.5/dns-query",
             tag = "dns-bootstrap",
@@ -471,6 +470,7 @@ object ConfigBuilder {
             rules.put(
                 JSONObject()
                     .put("domain_suffix", JSONArray(localDomainSuffixes))
+                    .put("action", "route")
                     .put("server", "dns-local"),
             )
         }
@@ -481,6 +481,7 @@ object ConfigBuilder {
                     rules.put(
                         JSONObject()
                             .put("query_type", JSONArray(listOf("A", "AAAA")))
+                            .put("action", "route")
                             .put("server", "dns-fake")
                             .put("rewrite_ttl", 1),
                     )
@@ -496,11 +497,13 @@ object ConfigBuilder {
                 rules.put(
                     JSONObject()
                         .put("domain_suffix", JSONArray(forcedRemoteDomains))
+                        .put("action", "route")
                         .put("server", "dns-remote"),
                 )
                 rules.put(
                     JSONObject()
                         .put("domain_suffix", JSONArray(bilibiliDomains))
+                        .put("action", "route")
                         .put("server", "dns-direct"),
                 )
                 val directRuleSets = buildList {
@@ -513,11 +516,13 @@ object ConfigBuilder {
                 rules.put(
                     JSONObject()
                         .put("rule_set", JSONArray(directRuleSets))
+                        .put("action", "route")
                         .put("server", "dns-direct"),
                 )
                 rules.put(
                     JSONObject()
                         .put("rule_set", "dns-fake-foreign")
+                        .put("action", "route")
                         .put("server", "dns-remote"),
                 )
                 rules.put(
@@ -546,12 +551,14 @@ object ConfigBuilder {
                     JSONObject()
                         .put("match_response", true)
                         .put("rule_set", "cn-ip")
+                        .put("action", "route")
                         .put("server", "dns-direct"),
                 )
                 if (fakeIpEnabled) {
                     rules.put(
                         JSONObject()
                             .put("query_type", JSONArray(listOf("A", "AAAA")))
+                            .put("action", "route")
                             .put("server", "dns-fake")
                             .put("rewrite_ttl", 1),
                     )
@@ -586,7 +593,6 @@ object ConfigBuilder {
             return JSONObject()
                 .put("type", "local")
                 .put("tag", tag)
-                .put("prefer_go", true)
         }
         val withScheme = if ("://" in normalized) normalized else "udp://$normalized"
         val uri = runCatching { URI(withScheme) }

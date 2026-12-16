@@ -118,8 +118,13 @@ class ConfigBuilderTest {
         assertEquals("8.8.8.8", remoteServer.getString("server"))
         assertEquals("proxy", remoteServer.getString("detour"))
         assertEquals("198.19.0.0/16", fakeServer.getString("inet4_range"))
-        assertTrue(localServer.getBoolean("prefer_go"))
+        assertFalse(localServer.has("prefer_go"))
         assertFalse(localServer.has("detour"))
+        assertTrue(dnsRules.all { it.optString("action").isNotBlank() })
+        assertTrue(
+            dnsRules.filter { it.optString("action") == "route" }
+                .all { it.optString("server").isNotBlank() },
+        )
 
         val queryReject = dnsRules.first()
         assertEquals("reject", queryReject.getString("action"))
@@ -205,6 +210,27 @@ class ConfigBuilderTest {
         assertNull(ConfigBuilder.dnsValidationError("local"))
         assertNull(ConfigBuilder.dnsValidationError("https://1.1.1.1/dns-query"))
         assertNull(ConfigBuilder.dnsValidationError("udp://223.5.5.5:53"))
+    }
+
+    @Test
+    fun usesModernDnsActionsForLocalAndFakeIpRules() {
+        val config = JSONObject(
+            ConfigBuilder.build(
+                sampleProfile(),
+                RoutingSettings(),
+                AppSettings(directDns = "local", remoteDns = "local"),
+            ),
+        )
+        val dns = config.getJSONObject("dns")
+        val rules = dns.getJSONArray("rules").objects()
+        val localRule = rules.first { it.optString("server") == "dns-local" }
+        val fakeRule = rules.first { it.optString("server") == "dns-fake" }
+
+        assertEquals("route", localRule.getString("action"))
+        assertEquals("route", fakeRule.getString("action"))
+        assertEquals(1, fakeRule.getInt("rewrite_ttl"))
+        assertFalse(dnsServer(config, "dns-local").has("prefer_go"))
+        assertFalse(dnsServer(config, "dns-direct").has("prefer_go"))
     }
 
     @Test

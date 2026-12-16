@@ -166,7 +166,11 @@ fun SettingsScreen(
             .padding(bottom = 28.dp),
     ) {
         Spacer(Modifier.height(9.dp))
-        ScreenHeader(title = "设置")
+        ScreenHeader(
+            title = "设置",
+            iconRes = R.drawable.ic_page_settings,
+            subtitle = "应用与系统",
+        )
         Spacer(Modifier.height(10.dp))
         Surface(
             modifier = Modifier

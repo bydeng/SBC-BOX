@@ -90,15 +90,19 @@ fun ConnectionsScreen(
                     .padding(horizontal = 18.dp),
             ) {
                 Spacer(Modifier.height(9.dp))
-                Text(
-                    "连接",
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontSize = 26.sp,
-                        lineHeight = 32.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.4).sp,
-                    ),
-                    color = MaterialTheme.colorScheme.onBackground,
+                ScreenHeader(
+                    title = "连接",
+                    iconRes = R.drawable.ic_page_link,
+                    subtitle = "实时连接与流量",
+                    actions = {
+                        HeaderCapsuleButton(
+                            text = "全部断开",
+                            onClick = { showDisconnectAllConfirm = true },
+                            enabled = active.isNotEmpty(),
+                            destructive = true,
+                            iconRes = R.drawable.ic_unlink,
+                        )
+                    },
                 )
                 Text(
                     connection.nodeName.ifBlank {
@@ -109,7 +113,7 @@ fun ConnectionsScreen(
                             VpnStatus.DISCONNECTED -> "实时连接监视"
                         }
                     },
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.padding(top = 4.dp),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                     color = AppSemanticColors.muted,
                     maxLines = 1,
@@ -154,10 +158,8 @@ fun ConnectionsScreen(
                     item(key = "connected-toolbar", contentType = "toolbar") {
                         ConnectionToolbar(
                             visibleCount = visibleActive.size,
-                            totalCount = active.size,
                             hideDirect = hideDirect,
                             onToggleDirect = { hideDirect = !hideDirect },
-                            onDisconnectAll = { showDisconnectAllConfirm = true },
                         )
                     }
                     if (visibleActive.isEmpty()) {
@@ -340,10 +342,8 @@ private fun ConnectionGroupChip(
 @Composable
 private fun ConnectionToolbar(
     visibleCount: Int,
-    totalCount: Int,
     hideDirect: Boolean,
     onToggleDirect: () -> Unit,
-    onDisconnectAll: () -> Unit,
 ) {
     val semantic = AppSemanticColors
     Row(
@@ -372,15 +372,6 @@ private fun ConnectionToolbar(
                 background = semantic.blueSoft,
                 border = semantic.blue.copy(alpha = 0.24f),
                 onClick = onToggleDirect,
-            )
-            ConnectionActionChip(
-                iconRes = R.drawable.ic_unlink,
-                text = "断开所有连接",
-                tint = semantic.rose,
-                background = semantic.roseSoft,
-                border = semantic.rose.copy(alpha = 0.28f),
-                enabled = totalCount > 0,
-                onClick = onDisconnectAll,
             )
         }
     }

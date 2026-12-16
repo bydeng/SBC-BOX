@@ -169,14 +169,15 @@ fun NodesScreen(
                 Spacer(Modifier.height(9.dp))
                 ScreenHeader(
                     title = "节点",
-                    subtitle = "${snapshot.profiles.size} 个节点",
+                    iconRes = R.drawable.ic_page_nodes,
+                    subtitle = "订阅与分组",
                     actions = {
-                        SoftIconButton(
+                        HeaderIconButton(
                             onClick = { showSearch = true },
                             iconRes = R.drawable.ic_search,
                             contentDescription = "搜索节点",
                         )
-                        SoftIconButton(
+                        HeaderIconButton(
                             onClick = onRequestLatencyTest,
                             iconRes = R.drawable.ic_speed,
                             contentDescription = if (latencyState.running) {
@@ -186,7 +187,7 @@ fun NodesScreen(
                             },
                             enabled = !latencyState.running,
                         )
-                        SoftIconButton(
+                        HeaderIconButton(
                             onClick = { showImport = true },
                             iconRes = R.drawable.ic_add,
                             contentDescription = "导入订阅或节点",

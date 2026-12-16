@@ -5,6 +5,11 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -49,8 +54,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -341,6 +349,17 @@ private fun BottomBar(
     selected: AppTab,
     onSelect: (AppTab) -> Unit,
 ) {
+    val activeOutline = AppSemanticColors.sage
+    val motion = rememberInfiniteTransition(label = "bottomNavSelection")
+    val activeBreath = motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1_400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "activeTabBreath",
+    )
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -390,6 +409,21 @@ private fun BottomBar(
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(19.dp))
                             .background(container)
+                            .then(
+                                if (active) {
+                                    Modifier.drawBehind {
+                                        drawRoundRect(
+                                            color = activeOutline.copy(
+                                                alpha = 0.08f + activeBreath.value * 0.14f,
+                                            ),
+                                            cornerRadius = CornerRadius(19.dp.toPx(), 19.dp.toPx()),
+                                            style = Stroke(width = 1.dp.toPx()),
+                                        )
+                                    }
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .clickable { onSelect(tab) }
                             .padding(vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,

@@ -163,6 +163,8 @@ fun RoutingScreen(
         Spacer(Modifier.height(9.dp))
         ScreenHeader(
             title = "分流",
+            iconRes = R.drawable.ic_page_routing,
+            subtitle = "规则与策略",
             actions = {
                 HeaderCapsuleButton(
                     text = "更新规则",

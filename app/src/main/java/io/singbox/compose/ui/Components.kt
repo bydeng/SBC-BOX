@@ -325,42 +325,114 @@ fun SectionHeading(
 @Composable
 fun ScreenHeader(
     title: String,
+    @DrawableRes iconRes: Int,
+    subtitle: String,
     modifier: Modifier = Modifier,
-    subtitle: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    val semantic = AppSemanticColors
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.Bottom,
+        Surface(
+            modifier = Modifier.size(40.dp),
+            shape = RoundedCornerShape(13.dp),
+            color = semantic.sageSoft,
+            border = BorderStroke(1.dp, semantic.sage.copy(alpha = 0.22f)),
+            tonalElevation = 0.dp,
         ) {
-            Text(
-                title,
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontSize = 26.sp,
-                    lineHeight = 32.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.4).sp,
-                ),
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            if (!subtitle.isNullOrBlank()) {
-                Text(
-                    subtitle,
-                    modifier = Modifier.padding(start = 8.dp, bottom = 3.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AppSemanticColors.muted,
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    painterResource(iconRes),
+                    contentDescription = null,
+                    tint = semantic.sage,
+                    modifier = Modifier.size(23.dp),
                 )
             }
         }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 9.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = 18.sp,
+                    lineHeight = 21.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.1).sp,
+                ),
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                modifier = Modifier.padding(top = 1.dp),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 9.5.sp,
+                    lineHeight = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.25.sp,
+                ),
+                color = semantic.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         Row(
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = actions,
         )
+    }
+}
+
+@Composable
+fun HeaderIconButton(
+    onClick: () -> Unit,
+    @DrawableRes iconRes: Int,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    primary: Boolean = false,
+    enabled: Boolean = true,
+) {
+    val dark = LocalIsDarkTheme.current
+    val semantic = AppSemanticColors
+    val container = when {
+        !enabled -> MaterialTheme.colorScheme.surface.copy(alpha = 0.62f)
+        primary -> if (dark) MaterialTheme.colorScheme.primary else Color(0xFF416B58)
+        else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
+    }
+    val content = when {
+        !enabled -> semantic.subtle.copy(alpha = 0.6f)
+        primary -> if (dark) MaterialTheme.colorScheme.onPrimary else Color.White
+        else -> semantic.muted
+    }
+    Surface(
+        modifier = modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .clickable(enabled = enabled, onClick = onClick),
+        shape = CircleShape,
+        color = container,
+        border = if (primary) {
+            null
+        } else {
+            BorderStroke(1.dp, semantic.line.copy(alpha = 0.85f))
+        },
+        tonalElevation = 0.dp,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                painterResource(iconRes),
+                contentDescription = contentDescription,
+                tint = content,
+                modifier = Modifier.size(17.dp),
+            )
+        }
     }
 }
 

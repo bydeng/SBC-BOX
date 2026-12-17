@@ -1,6 +1,7 @@
 package io.singbox.compose.update
 
 import android.content.Context
+import io.singbox.compose.data.AppPreferences
 import java.net.URI
 import org.json.JSONArray
 
@@ -164,31 +165,24 @@ fun serializeCustomAccelerators(accelerators: List<UpdateAccelerator>): String {
 }
 
 class UpdateAcceleratorStore(context: Context) {
-    private val preferences = context.applicationContext.getSharedPreferences(
-        PREFERENCES_NAME,
-        Context.MODE_PRIVATE,
-    )
+    private val preferences = AppPreferences(context, PREFERENCES_NAME)
 
     fun loadCustom(): List<UpdateAccelerator> =
         parseCustomAccelerators(preferences.getString(KEY_CUSTOM, "[]").orEmpty())
 
     fun saveCustom(accelerators: List<UpdateAccelerator>) {
-        preferences.edit()
-            .putString(KEY_CUSTOM, serializeCustomAccelerators(accelerators))
-            .apply()
+        preferences.putString(KEY_CUSTOM, serializeCustomAccelerators(accelerators))
     }
 
     fun loadSelectedId(): String? =
         preferences.getString(KEY_SELECTED, null)?.takeIf { it.isNotBlank() }
 
     fun saveSelectedId(acceleratorId: String?) {
-        val editor = preferences.edit()
         if (acceleratorId.isNullOrBlank()) {
-            editor.remove(KEY_SELECTED)
+            preferences.remove(KEY_SELECTED)
         } else {
-            editor.putString(KEY_SELECTED, acceleratorId)
+            preferences.putString(KEY_SELECTED, acceleratorId)
         }
-        editor.apply()
     }
 
     private companion object {

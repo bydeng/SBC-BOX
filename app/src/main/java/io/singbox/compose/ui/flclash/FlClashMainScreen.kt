@@ -36,55 +36,11 @@ import io.singbox.compose.R
 import io.singbox.compose.core.ServiceController
 import io.singbox.compose.core.VpnConnectionState
 import io.singbox.compose.core.VpnStatus
-import io.singbox.compose.data.AppProxyMode
-import io.singbox.compose.data.CustomRouteRule
-import io.singbox.compose.data.NodeSortOrder
-import io.singbox.compose.data.ProxyProfile
-import io.singbox.compose.data.RoutingMode
-import io.singbox.compose.data.RuntimeMode
-import io.singbox.compose.data.SubscriptionDraft
-import io.singbox.compose.data.ThemeMode
-import io.singbox.compose.data.TunImplementation
 import io.singbox.compose.data.UiSnapshot
+import io.singbox.compose.ui.AppUiActions
 import kotlinx.coroutines.launch
 
-data class FlClashCallbacks(
-    val onToggleConnection: () -> Unit,
-    val onSelectProfile: (String) -> Unit,
-    val onDeleteProfile: (String) -> Unit,
-    val onLatencies: (Map<String, Int>) -> Unit,
-    val onFavorite: (String, Boolean) -> Unit,
-    val onNodeSort: (NodeSortOrder) -> Unit,
-    val onImport: (List<ProxyProfile>, SubscriptionDraft?) -> Unit,
-    val onRoutingMode: (RoutingMode) -> Unit,
-    val onRequestLatencyTest: () -> Unit,
-    val onUpdateAllSubscriptions: () -> Unit,
-    val onUpdateSubscription: (String) -> Unit,
-    val onAddCustomRule: (CustomRouteRule) -> Unit,
-    val onUpdateCustomRules: (List<CustomRouteRule>) -> Unit,
-    val onDeleteCustomRule: (String) -> Unit,
-    val onToggleCustomRule: (String, Boolean) -> Unit,
-    val onAppProxy: (AppProxyMode, Set<String>) -> Unit,
-    val onConfirmAppListAccess: () -> Unit,
-    val onBlockedWifi: (Set<String>) -> Unit,
-    val onDnsSettings: (String, String) -> Unit,
-    val onRuntimeMode: (RuntimeMode) -> Unit,
-    val onTunMode: (TunImplementation) -> Unit,
-    val onIpv6: (Boolean) -> Unit,
-    val onAllowLan: (Boolean) -> Unit,
-    val onProxyPort: (Int) -> Unit,
-    val onClearCache: () -> Unit,
-    val onCloseAllConnections: () -> Unit,
-    val onTheme: (ThemeMode) -> Unit,
-    val onStyleMode: (UiStyleMode) -> Unit,
-    val onBypassLan: (Boolean) -> Unit,
-    val onBlockQuic: (Boolean) -> Unit,
-    val onBlockAds: (Boolean) -> Unit,
-    val onGooglePlay: (Boolean) -> Unit,
-    val onChinaDomains: (Boolean) -> Unit,
-    val onChinaIp: (Boolean) -> Unit,
-    val onRestartConnection: () -> Unit,
-)
+typealias FlClashCallbacks = AppUiActions
 
 private enum class FlClashTab(
     val label: String,
@@ -107,7 +63,7 @@ private enum class FlClashDetail {
 fun FlClashMainScreen(
     snapshot: UiSnapshot,
     connection: VpnConnectionState,
-    callbacks: FlClashCallbacks,
+    actions: AppUiActions,
 ) {
     var tab by rememberSaveable { mutableStateOf(FlClashTab.DASHBOARD) }
     var detail by rememberSaveable { mutableStateOf(FlClashDetail.NONE) }
@@ -126,7 +82,7 @@ fun FlClashMainScreen(
             }
             tab = FlClashTab.PROXIES
         } else {
-            callbacks.onToggleConnection()
+            actions.onStartConnection()
         }
     }
     BackHandler(
@@ -203,16 +159,16 @@ fun FlClashMainScreen(
                         },
                         onSaved = { rule ->
                             if (existing == null) {
-                                callbacks.onAddCustomRule(rule)
+                                actions.onAddCustomRule(rule)
                             } else {
-                                callbacks.onUpdateCustomRules(listOf(rule))
+                                actions.onUpdateCustomRules(listOf(rule))
                             }
                             detail = FlClashDetail.NONE
                             editingRuleId = null
                         },
                         onDelete = existing?.let { rule ->
                             {
-                                callbacks.onDeleteCustomRule(rule.id)
+                                actions.onDeleteCustomRule(rule.id)
                                 detail = FlClashDetail.NONE
                                 editingRuleId = null
                             }
@@ -222,7 +178,7 @@ fun FlClashMainScreen(
                 FlClashDetail.IMPORT -> FlClashImportDialog(
                     onDismiss = { detail = FlClashDetail.NONE },
                     onImport = { profiles, subscription ->
-                        callbacks.onImport(profiles, subscription)
+                        actions.onImport(profiles, subscription)
                         detail = FlClashDetail.NONE
                     },
                 )
@@ -230,23 +186,23 @@ fun FlClashMainScreen(
                     FlClashTab.DASHBOARD -> FlClashDashboard(
                         snapshot = snapshot,
                         connection = connection,
-                        callbacks = callbacks,
+                        callbacks = actions,
                         onOpenConnections = { tab = FlClashTab.CONNECTIONS },
                         onOpenProxies = { tab = FlClashTab.PROXIES },
                     )
                     FlClashTab.PROXIES -> FlClashProxiesScreen(
                         snapshot = snapshot,
-                        callbacks = callbacks,
+                        callbacks = actions,
                         onImport = { detail = FlClashDetail.IMPORT },
                     )
                     FlClashTab.CONNECTIONS -> FlClashConnectionsScreen(
                         connection = connection,
                         customRules = snapshot.customRules,
-                        onDisconnectAll = callbacks.onCloseAllConnections,
+                        onDisconnectAll = actions.onCloseAllConnections,
                     )
                     FlClashTab.PROFILES -> FlClashProfilesScreen(
                         snapshot = snapshot,
-                        callbacks = callbacks,
+                        callbacks = actions,
                         onOpenRuleEditor = { ruleId ->
                             editingRuleId = ruleId
                             detail = FlClashDetail.RULE_EDITOR
@@ -254,7 +210,7 @@ fun FlClashMainScreen(
                         onOpenImport = { detail = FlClashDetail.IMPORT },
                         onOpenConnections = { tab = FlClashTab.CONNECTIONS },
                     )
-                    FlClashTab.SETTINGS -> FlClashSettingsScreen(snapshot, callbacks)
+                    FlClashTab.SETTINGS -> FlClashSettingsScreen(snapshot, actions)
                 }
             }
         }

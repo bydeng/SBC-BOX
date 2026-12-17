@@ -9,6 +9,7 @@ import io.singbox.compose.data.AppPersistenceCommand
 import io.singbox.compose.data.AppRepository
 import io.singbox.compose.data.AppSettings
 import io.singbox.compose.data.BuiltInRuleUpdater
+import io.singbox.compose.data.ConfigBuildResult
 import io.singbox.compose.data.ConfigBuilder
 import io.singbox.compose.data.CustomRouteRule
 import io.singbox.compose.data.DnsDefaults
@@ -21,8 +22,10 @@ import io.singbox.compose.data.SubscriptionMerger
 import io.singbox.compose.data.UiSnapshot
 import io.singbox.compose.data.applyPersistence
 import io.singbox.compose.data.identityKey
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = AppRepository(application)
@@ -319,16 +322,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return updated.size
     }
 
-    fun buildConfig(): Pair<String, String>? {
+    suspend fun buildConfig(): ConfigBuildResult? = withContext(Dispatchers.IO) {
         val snapshot = mutableSnapshot.value
-        val profile = snapshot.selectedProfile ?: return null
-        return ConfigBuilder.build(
-            profile,
-            snapshot.routing,
-            snapshot.settings,
-            snapshot.profiles,
-            snapshot.customRules,
-        ) to profile.name
+        val profile = snapshot.selectedProfile ?: return@withContext null
+        ConfigBuildResult(
+            config = ConfigBuilder.build(
+                profile,
+                snapshot.routing,
+                snapshot.settings,
+                snapshot.profiles,
+                snapshot.customRules,
+            ),
+            nodeName = profile.name,
+        )
     }
 
     private fun updateSettings(transform: (AppSettings) -> AppSettings) {

@@ -94,39 +94,7 @@ private enum class AppTab(
 fun SingBoxApp(
     snapshot: UiSnapshot,
     connection: VpnConnectionState,
-    onToggleConnection: () -> Unit,
-    onSelectProfile: (String) -> Unit,
-    onDeleteProfile: (String) -> Unit,
-    onLatencies: (Map<String, Int>) -> Unit,
-    onFavorite: (String, Boolean) -> Unit,
-    onNodeSort: (NodeSortOrder) -> Unit,
-    onImport: (List<ProxyProfile>, SubscriptionDraft?) -> Unit,
-    onUpdateSubscription: (String) -> Unit,
-    onUpdateAllSubscriptions: () -> Unit,
-    onTheme: (ThemeMode) -> Unit,
-    onRoutingMode: (RoutingMode) -> Unit,
-    onBypassLan: (Boolean) -> Unit,
-    onBlockQuic: (Boolean) -> Unit,
-    onBlockAds: (Boolean) -> Unit,
-    onGooglePlay: (Boolean) -> Unit,
-    onChinaDomains: (Boolean) -> Unit,
-    onChinaIp: (Boolean) -> Unit,
-    onAddCustomRule: (CustomRouteRule) -> Unit,
-    onUpdateCustomRules: (List<CustomRouteRule>) -> Unit,
-    onDeleteCustomRule: (String) -> Unit,
-    onToggleCustomRule: (String, Boolean) -> Unit,
-    onAppProxy: (AppProxyMode, Set<String>) -> Unit,
-    onConfirmAppListAccess: () -> Unit,
-    onBlockedWifi: (Set<String>) -> Unit,
-    onDnsSettings: (String, String) -> Unit,
-    onRuntimeMode: (RuntimeMode) -> Unit,
-    onTunMode: (TunImplementation) -> Unit,
-    onIpv6: (Boolean) -> Unit,
-    onAllowLan: (Boolean) -> Unit,
-    onProxyPort: (Int) -> Unit,
-    onClearCache: () -> Unit,
-    onRestartConnection: () -> Unit,
-    onSwitchToFlClash: () -> Unit,
+    actions: AppUiActions,
     openNodesRequested: Boolean,
     onOpenNodesHandled: () -> Unit,
 ) {
@@ -182,7 +150,7 @@ fun SingBoxApp(
                         visible = snapshot.restartRequired &&
                             (connection.status == VpnStatus.CONNECTED ||
                                 connection.status == VpnStatus.CONNECTING),
-                        onRestart = onRestartConnection,
+                        onRestart = actions.onRestartConnection,
                     )
                     BottomBar(
                         selected = tab,
@@ -227,69 +195,61 @@ fun SingBoxApp(
                                     }
                                     navigateTo(AppTab.NODES)
                                 } else {
-                                    onToggleConnection()
+                                    actions.onStartConnection()
                                 }
                             },
                             onOpenNodes = { navigateTo(AppTab.NODES) },
                             onOpenRouting = { navigateTo(AppTab.ROUTING) },
-                            onSelectProfile = onSelectProfile,
-                            onFavorite = onFavorite,
-                            onUpdateAllSubscriptions = onUpdateAllSubscriptions,
+                            onSelectProfile = actions.onSelectProfile,
+                            onFavorite = actions.onFavorite,
+                            onUpdateAllSubscriptions = actions.onUpdateAllSubscriptions,
                         )
                         AppTab.NODES -> NodesScreen(
                             snapshot = snapshot,
-                            onSelect = onSelectProfile,
-                            onDelete = onDeleteProfile,
-                            onLatencies = onLatencies,
-                            onFavorite = onFavorite,
-                            onSort = onNodeSort,
-                            onImport = onImport,
-                            onUpdateSubscription = onUpdateSubscription,
-                            onRequestLatencyTest = {
-                                if (connection.status == VpnStatus.CONNECTED) {
-                                    io.singbox.compose.core.LatencyTestBus.start(
-                                        snapshot.profiles.map { it.id },
-                                    )
-                                    ServiceController.testLatency(context)
-                                } else {
-                                    scope.launch {
-                                        snackbar.showSnackbar("请先连接一个节点，再测试真实延迟")
-                                    }
-                                }
-                            },
+                            onSelect = actions.onSelectProfile,
+                            onDelete = actions.onDeleteProfile,
+                            onLatencies = actions.onLatencies,
+                            onFavorite = actions.onFavorite,
+                            onSort = actions.onNodeSort,
+                            onImport = actions.onImport,
+                            onUpdateSubscription = actions.onUpdateSubscription,
+                            onRequestLatencyTest = actions.onRequestLatencyTest,
                         )
                         AppTab.CONNECTIONS -> ConnectionsScreen(
                             connection = connection,
                             customRules = snapshot.customRules,
+                            onDisconnectAll = actions.onCloseAllConnections,
                         )
                         AppTab.ROUTING -> RoutingScreen(
                             snapshot = snapshot,
-                            onMode = onRoutingMode,
-                            onBypassLan = onBypassLan,
-                            onBlockQuic = onBlockQuic,
-                            onBlockAds = onBlockAds,
-                            onGooglePlay = onGooglePlay,
-                            onChinaDomains = onChinaDomains,
-                            onChinaIp = onChinaIp,
-                            onAddCustomRule = onAddCustomRule,
-                            onUpdateCustomRules = onUpdateCustomRules,
-                            onDeleteCustomRule = onDeleteCustomRule,
-                            onToggleCustomRule = onToggleCustomRule,
+                            onMode = actions.onRoutingMode,
+                            onBypassLan = actions.onBypassLan,
+                            onBlockQuic = actions.onBlockQuic,
+                            onBlockAds = actions.onBlockAds,
+                            onGooglePlay = actions.onGooglePlay,
+                            onChinaDomains = actions.onChinaDomains,
+                            onChinaIp = actions.onChinaIp,
+                            onAddCustomRule = actions.onAddCustomRule,
+                            onUpdateCustomRules = actions.onUpdateCustomRules,
+                            onDeleteCustomRule = actions.onDeleteCustomRule,
+                            onToggleCustomRule = actions.onToggleCustomRule,
                         )
                         AppTab.SETTINGS -> SettingsScreen(
                             snapshot = snapshot,
-                            onTheme = onTheme,
-                            onSwitchToFlClash = onSwitchToFlClash,
-                            onAppProxy = onAppProxy,
-                            onConfirmAppListAccess = onConfirmAppListAccess,
-                            onBlockedWifi = onBlockedWifi,
-                            onDnsSettings = onDnsSettings,
-                            onRuntimeMode = onRuntimeMode,
-                            onTunMode = onTunMode,
-                            onIpv6 = onIpv6,
-                            onAllowLan = onAllowLan,
-                            onProxyPort = onProxyPort,
-                            onClearCache = onClearCache,
+                            onTheme = actions.onTheme,
+                            onSwitchToFlClash = {
+                                actions.onStyleMode(io.singbox.compose.ui.flclash.UiStyleMode.FLCLASH)
+                            },
+                            onAppProxy = actions.onAppProxy,
+                            onConfirmAppListAccess = actions.onConfirmAppListAccess,
+                            onBlockedWifi = actions.onBlockedWifi,
+                            onDnsSettings = actions.onDnsSettings,
+                            onRuntimeMode = actions.onRuntimeMode,
+                            onTunMode = actions.onTunMode,
+                            onIpv6 = actions.onIpv6,
+                            onAllowLan = actions.onAllowLan,
+                            onProxyPort = actions.onProxyPort,
+                            onClearCache = actions.onClearCache,
                         )
                     }
                 }

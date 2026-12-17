@@ -23,6 +23,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import io.singbox.compose.data.ThemeMode
+import io.singbox.compose.data.AppPreferences
+import io.singbox.compose.ui.design.AppRadii
+import io.singbox.compose.ui.design.AppSpacing
+import io.singbox.compose.ui.design.AppStatusPalette
+import io.singbox.compose.ui.design.LocalAppStatusPalette
 
 enum class UiStyleMode(val label: String) {
     CLASSIC("经典界面"),
@@ -30,10 +35,7 @@ enum class UiStyleMode(val label: String) {
 }
 
 class UiStyleModeStore(context: Context) {
-    private val preferences = context.applicationContext.getSharedPreferences(
-        PREFERENCES_NAME,
-        Context.MODE_PRIVATE,
-    )
+    private val preferences = AppPreferences(context, PREFERENCES_NAME)
 
     fun load(): UiStyleMode = runCatching {
         UiStyleMode.valueOf(
@@ -43,7 +45,7 @@ class UiStyleModeStore(context: Context) {
     }.getOrDefault(UiStyleMode.CLASSIC)
 
     fun save(mode: UiStyleMode) {
-        preferences.edit().putString(KEY_UI_STYLE, mode.name).apply()
+        preferences.putString(KEY_UI_STYLE, mode.name)
     }
 
     private companion object {
@@ -58,10 +60,7 @@ internal enum class FlClashProxyLayout(val label: String) {
 }
 
 internal class FlClashProxyLayoutStore(context: Context) {
-    private val preferences = context.applicationContext.getSharedPreferences(
-        PROXY_LAYOUT_PREFERENCES_NAME,
-        Context.MODE_PRIVATE,
-    )
+    private val preferences = AppPreferences(context, PROXY_LAYOUT_PREFERENCES_NAME)
 
     fun load(): FlClashProxyLayout = runCatching {
         FlClashProxyLayout.valueOf(
@@ -71,7 +70,7 @@ internal class FlClashProxyLayoutStore(context: Context) {
     }.getOrDefault(FlClashProxyLayout.CARD)
 
     fun save(layout: FlClashProxyLayout) {
-        preferences.edit().putString(KEY_PROXY_LAYOUT, layout.name).apply()
+        preferences.putString(KEY_PROXY_LAYOUT, layout.name)
     }
 
     private companion object {
@@ -81,12 +80,12 @@ internal class FlClashProxyLayoutStore(context: Context) {
 }
 
 object FlClashDimens {
-    val ScreenPadding = 16.dp
-    val CardPadding = 14.dp
-    val GridSpacing = 12.dp
-    val CardCorner = 16.dp
-    val LargeCorner = 20.dp
-    val PillCorner = 999.dp
+    val ScreenPadding = AppSpacing.Screen
+    val CardPadding = AppSpacing.Card
+    val GridSpacing = AppSpacing.Md
+    val CardCorner = AppRadii.Card
+    val LargeCorner = AppRadii.CardLarge
+    val PillCorner = AppRadii.Pill
     val CardBorderWidth = 1.dp
     val CardElevation = 1.dp
     val DashboardMetricCardHeight = 140.dp
@@ -106,7 +105,7 @@ data class FlClashExtendedColors(
     val floatingConnectContent: Color,
 )
 
-private val FlClashLightColors = lightColorScheme(
+internal val FlClashLightColors = lightColorScheme(
     primary = Color(0xFF3B608F),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFDCE9FF),
@@ -138,7 +137,7 @@ private val FlClashLightColors = lightColorScheme(
     onErrorContainer = Color(0xFF410002),
 )
 
-private val FlClashDarkColors = darkColorScheme(
+internal val FlClashDarkColors = darkColorScheme(
     primary = Color(0xFFA4C9FE),
     onPrimary = Color(0xFF0B2B4C),
     primaryContainer = Color(0xFF1D3A5F),
@@ -170,11 +169,11 @@ private val FlClashDarkColors = darkColorScheme(
     onErrorContainer = Color(0xFFFFDAD6),
 )
 
-private val FlClashLightExtended = FlClashExtendedColors(
-    latencyLow = Color(0xFF10B981),
-    latencyMedium = Color(0xFFF59E0B),
-    latencyHigh = Color(0xFFEF4444),
-    latencyUnavailable = Color(0xFF94A3B8),
+internal val FlClashLightExtended = FlClashExtendedColors(
+    latencyLow = Color(0xFF047857),
+    latencyMedium = Color(0xFFB45309),
+    latencyHigh = Color(0xFFB91C1C),
+    latencyUnavailable = Color(0xFF64748B),
     selectedBackground = Color(0xFFDCE9FF),
     selectedBorder = Color(0xFF3B608F),
     floatingConnectStart = Color(0xFF3B608F),
@@ -182,10 +181,10 @@ private val FlClashLightExtended = FlClashExtendedColors(
     floatingConnectContent = Color.White,
 )
 
-private val FlClashDarkExtended = FlClashExtendedColors(
-    latencyLow = Color(0xFF10B981),
-    latencyMedium = Color(0xFFF59E0B),
-    latencyHigh = Color(0xFFEF4444),
+internal val FlClashDarkExtended = FlClashExtendedColors(
+    latencyLow = Color(0xFF34D399),
+    latencyMedium = Color(0xFFFBBF24),
+    latencyHigh = Color(0xFFF87171),
     latencyUnavailable = Color(0xFF94A3B8),
     selectedBackground = Color(0xFF1D3A5F),
     selectedBorder = Color(0xFFA4C9FE),
@@ -231,13 +230,13 @@ private val FlClashTypography = Typography(
         fontWeight = FontWeight.Normal,
     ),
     labelLarge = TextStyle(
-        fontSize = 12.5.sp,
-        lineHeight = 17.sp,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
         fontWeight = FontWeight.SemiBold,
     ),
     labelSmall = TextStyle(
-        fontSize = 10.sp,
-        lineHeight = 14.sp,
+        fontSize = 11.sp,
+        lineHeight = 15.sp,
         fontWeight = FontWeight.Medium,
         letterSpacing = 0.1.sp,
     ),
@@ -254,12 +253,26 @@ fun FlClashTheme(
         ThemeMode.DARK -> true
     }
     val extended = if (dark) FlClashDarkExtended else FlClashLightExtended
+    val colorScheme = if (dark) FlClashDarkColors else FlClashLightColors
+    val statusPalette = AppStatusPalette(
+        connected = extended.selectedBorder,
+        connecting = colorScheme.secondary,
+        disconnected = extended.latencyUnavailable,
+        latencyLow = extended.latencyLow,
+        latencyMedium = extended.latencyMedium,
+        latencyHigh = extended.latencyHigh,
+        latencyUnavailable = extended.latencyUnavailable,
+        success = extended.latencyLow,
+        warning = extended.latencyMedium,
+        error = extended.latencyHigh,
+    )
     CompositionLocalProvider(
         LocalFlClashExtendedColors provides extended,
         LocalFlClashDark provides dark,
+        LocalAppStatusPalette provides statusPalette,
     ) {
         MaterialTheme(
-            colorScheme = if (dark) FlClashDarkColors else FlClashLightColors,
+            colorScheme = colorScheme,
             typography = FlClashTypography,
             shapes = FlClashShapes,
         ) {

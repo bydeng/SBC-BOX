@@ -16,13 +16,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -31,14 +28,16 @@ import io.singbox.compose.core.QuickToggleTileService
 import io.singbox.compose.core.ServiceController
 import io.singbox.compose.data.AppProxyMode
 import io.singbox.compose.data.AppRepository
+import io.singbox.compose.data.ConfigBuildResult
 import io.singbox.compose.data.RuntimeMode
+import io.singbox.compose.data.StartRequest
 import io.singbox.compose.data.SubscriptionDraft
 import io.singbox.compose.data.SubscriptionGroup
 import io.singbox.compose.data.SubscriptionImporter
 import io.singbox.compose.ui.AppViewModel
+import io.singbox.compose.ui.AppUiActions
 import io.singbox.compose.ui.MorandiTheme
 import io.singbox.compose.ui.SingBoxApp
-import io.singbox.compose.ui.flclash.FlClashCallbacks
 import io.singbox.compose.ui.flclash.FlClashMainScreen
 import io.singbox.compose.ui.flclash.FlClashTheme
 import io.singbox.compose.ui.flclash.UiStyleMode
@@ -47,7 +46,8 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val viewModel by viewModels<AppViewModel>()
-    private var pendingStart: Pair<String, String>? = null
+    private var pendingStart: StartRequest? = null
+    private var configBuildInFlight = false
     private var openNodesRequested by mutableStateOf(false)
     private var subscriptionUpdateInFlight by mutableStateOf(false)
 
@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
         val request = pendingStart
         pendingStart = null
         if (result.resultCode == Activity.RESULT_OK && request != null) {
-            ServiceController.start(this, request.first, request.second)
+            ServiceController.start(this, request.config, request.nodeName)
             viewModel.clearConnectionRestart()
         } else {
             ConnectionStateBus.setError("需要允许 VPN 权限才能开始连接")
@@ -81,24 +81,17 @@ class MainActivity : ComponentActivity() {
             val styleStore = remember { UiStyleModeStore(applicationContext) }
             var uiStyleMode by remember { mutableStateOf(styleStore.load()) }
 
-            if (uiStyleMode == UiStyleMode.FLCLASH) {
-                FlClashTheme(snapshot.settings.themeMode) {
-                    FlClashMainScreen(
-                        snapshot = snapshot,
-                        connection = connection,
-                        callbacks = FlClashCallbacks(
-                            onToggleConnection = {
+            val actions = AppUiActions(
+                onStartConnection = {
                                 if (snapshot.settings.appProxyMode == AppProxyMode.INCLUDE &&
                                     snapshot.settings.appPackages.isEmpty()
                                 ) {
                                     ConnectionStateBus.setError("白名单模式下请先勾选至少一个应用")
                                 } else {
                                     ensureVpnForAppProxy()
-                                    buildConfigOrReportError()?.let { (config, nodeName) ->
-                                        requestTunnelStart(config, nodeName)
-                                    }
+                                    requestConfiguredTunnelStart()
                                 }
-                            },
+                },
                             onSelectProfile = { id ->
                                 val changed = viewModel.snapshot.value.selectedProfileId != id
                                 viewModel.selectProfile(id)
@@ -215,132 +208,25 @@ class MainActivity : ComponentActivity() {
                                 viewModel.setChinaIp(it)
                                 markRestartRequiredIfActive()
                             },
-                            onRestartConnection = ::restartVpnNow,
-                        ),
+                onRestartConnection = ::restartVpnNow,
+            )
+            if (uiStyleMode == UiStyleMode.FLCLASH) {
+                FlClashTheme(snapshot.settings.themeMode) {
+                    FlClashMainScreen(
+                        snapshot = snapshot,
+                        connection = connection,
+                        actions = actions,
                     )
                 }
             } else {
                 MorandiTheme(snapshot.settings.themeMode) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        SingBoxApp(
-                    snapshot = snapshot,
-                    connection = connection,
-                    onToggleConnection = {
-                        if (snapshot.settings.appProxyMode == AppProxyMode.INCLUDE &&
-                            snapshot.settings.appPackages.isEmpty()
-                        ) {
-                            ConnectionStateBus.setError("白名单模式下请先勾选至少一个应用")
-                        } else {
-                            ensureVpnForAppProxy()
-                            buildConfigOrReportError()?.let { (config, nodeName) ->
-                                requestTunnelStart(config, nodeName)
-                            }
-                        }
-                    },
-                    onSelectProfile = { id ->
-                        val changed = viewModel.snapshot.value.selectedProfileId != id
-                        viewModel.selectProfile(id)
-                        if (changed) restartVpnNow()
-                    },
-                    onDeleteProfile = {
-                        viewModel.deleteProfile(it)
-                        markRestartRequiredIfActive()
-                    },
-                    onLatencies = viewModel::updateLatencies,
-                    onFavorite = viewModel::setFavorite,
-                    onNodeSort = viewModel::setNodeSortOrder,
-                    onImport = viewModel::importProfiles,
-                    onUpdateSubscription = ::updateSubscription,
-                    onUpdateAllSubscriptions = ::updateAllSubscriptions,
-                    onTheme = viewModel::updateTheme,
-                    onRoutingMode = {
-                        viewModel.setRoutingMode(it)
-                        markRestartRequiredIfActive()
-                    },
-                    onBypassLan = {
-                        viewModel.setBypassLan(it)
-                        markRestartRequiredIfActive()
-                    },
-                    onBlockQuic = {
-                        viewModel.setBlockQuic(it)
-                        markRestartRequiredIfActive()
-                    },
-                    onBlockAds = {
-                        viewModel.setBlockAds(it)
-                        markRestartRequiredIfActive()
-                    },
-                    onGooglePlay = {
-                        viewModel.setGooglePlay(it)
-                        markRestartRequiredIfActive()
-                    },
-                    onChinaDomains = {
-                        viewModel.setChinaDomains(it)
-                        markRestartRequiredIfActive()
-                    },
-                    onChinaIp = {
-                        viewModel.setChinaIp(it)
-                        markRestartRequiredIfActive()
-                    },
-                    onAddCustomRule = {
-                        viewModel.addCustomRule(it)
-                        markRestartRequiredIfActive()
-                    },
-                    onUpdateCustomRules = {
-                        viewModel.replaceCustomRules(it)
-                        markRestartRequiredIfActive()
-                    },
-                    onDeleteCustomRule = {
-                        viewModel.deleteCustomRule(it)
-                        markRestartRequiredIfActive()
-                    },
-                    onToggleCustomRule = { id, enabled ->
-                        viewModel.setCustomRuleEnabled(id, enabled)
-                        markRestartRequiredIfActive()
-                    },
-                    onAppProxy = { mode, packages ->
-                        viewModel.setAppProxy(mode, packages)
-                        ensureVpnForAppProxy()
-                        markRestartRequiredIfActive()
-                    },
-                    onConfirmAppListAccess = viewModel::confirmAppListAccess,
-                    onBlockedWifi = {
-                        viewModel.setBlockedWifi(it)
-                        markRestartRequiredIfActive()
-                    },
-                    onDnsSettings = { direct, remote ->
-                        viewModel.setDnsSettings(direct, remote)
-                        markRestartRequiredIfActive()
-                    },
-                    onRuntimeMode = {
-                        viewModel.setRuntimeMode(it)
-                        markRestartRequiredIfActive()
-                    },
-                    onTunMode = {
-                        viewModel.setTunImplementation(it)
-                        markRestartRequiredIfActive()
-                    },
-                    onIpv6 = {
-                        viewModel.setIpv6Enabled(it)
-                        markRestartRequiredIfActive()
-                    },
-                    onAllowLan = {
-                        viewModel.setAllowLan(it)
-                        markRestartRequiredIfActive()
-                    },
-                    onProxyPort = {
-                        viewModel.setProxyPort(it)
-                        markRestartRequiredIfActive()
-                    },
-                    onClearCache = ::clearCache,
-                    onRestartConnection = ::restartVpnNow,
-                    onSwitchToFlClash = {
-                        styleStore.save(UiStyleMode.FLCLASH)
-                        uiStyleMode = UiStyleMode.FLCLASH
-                    },
-                    openNodesRequested = openNodesRequested,
-                    onOpenNodesHandled = { openNodesRequested = false },
-                )
-                    }
+                    SingBoxApp(
+                        snapshot = snapshot,
+                        connection = connection,
+                        actions = actions,
+                        openNodesRequested = openNodesRequested,
+                        onOpenNodesHandled = { openNodesRequested = false },
+                    )
                 }
             }
         }
@@ -373,18 +259,32 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
-    private fun requestTunnelStart(config: String, nodeName: String) {
+    private fun requestConfiguredTunnelStart() {
+        if (configBuildInFlight) return
+        configBuildInFlight = true
+        lifecycleScope.launch {
+            try {
+                buildConfigOrReportError()
+                    ?.toStartRequest()
+                    ?.let(::requestTunnelStart)
+            } finally {
+                configBuildInFlight = false
+            }
+        }
+    }
+
+    private fun requestTunnelStart(request: StartRequest) {
         if (viewModel.snapshot.value.settings.runtimeMode == RuntimeMode.PROXY) {
-            ServiceController.start(this, config, nodeName)
+            ServiceController.start(this, request.config, request.nodeName)
             viewModel.clearConnectionRestart()
             return
         }
         val prepareIntent = VpnService.prepare(this)
         if (prepareIntent == null) {
-            ServiceController.start(this, config, nodeName)
+            ServiceController.start(this, request.config, request.nodeName)
             viewModel.clearConnectionRestart()
         } else {
-            pendingStart = config to nodeName
+            pendingStart = request
             vpnPermissionLauncher.launch(prepareIntent)
         }
     }
@@ -399,14 +299,27 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun restartVpnNow() {
+        if (configBuildInFlight) return
         val status = ConnectionStateBus.state.value.status
-        buildConfigOrReportError()?.let { (config, nodeName) ->
-            if (status == io.singbox.compose.core.VpnStatus.CONNECTED ||
-                status == io.singbox.compose.core.VpnStatus.CONNECTING
-            ) {
-                ServiceController.restart(this, config, nodeName)
+        configBuildInFlight = true
+        lifecycleScope.launch {
+            try {
+                buildConfigOrReportError()?.toStartRequest()?.let { request ->
+                    if (
+                        status == io.singbox.compose.core.VpnStatus.CONNECTED ||
+                        status == io.singbox.compose.core.VpnStatus.CONNECTING
+                    ) {
+                        ServiceController.restart(
+                            this@MainActivity,
+                            request.config,
+                            request.nodeName,
+                        )
+                    }
+                    viewModel.clearConnectionRestart()
+                }
+            } finally {
+                configBuildInFlight = false
             }
-            viewModel.clearConnectionRestart()
         }
     }
 
@@ -551,12 +464,10 @@ class MainActivity : ComponentActivity() {
             ConnectionStateBus.setError("没有可用的节点")
             return
         }
-        val request = buildConfigOrReportError() ?: return
-        val (config, nodeName) = request
-        requestTunnelStart(config, nodeName)
+        requestConfiguredTunnelStart()
     }
 
-    private fun buildConfigOrReportError(): Pair<String, String>? = try {
+    private suspend fun buildConfigOrReportError(): ConfigBuildResult? = try {
         viewModel.buildConfig()
     } catch (error: Exception) {
         val message = error.message ?: error.javaClass.simpleName

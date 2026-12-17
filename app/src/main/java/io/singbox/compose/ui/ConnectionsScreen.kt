@@ -34,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,7 +44,6 @@ import io.singbox.compose.R
 import io.singbox.compose.core.ConnectionInfo
 import io.singbox.compose.core.ConnectionLabels
 import io.singbox.compose.core.ConnectionsBus
-import io.singbox.compose.core.ServiceController
 import io.singbox.compose.core.VpnConnectionState
 import io.singbox.compose.core.VpnStatus
 import io.singbox.compose.data.CustomRouteRule
@@ -60,8 +58,8 @@ fun ConnectionsScreen(
     connection: VpnConnectionState,
     modifier: Modifier = Modifier,
     customRules: List<CustomRouteRule> = emptyList(),
+    onDisconnectAll: () -> Unit,
 ) {
-    val context = LocalContext.current
     val snapshot by ConnectionsBus.state.collectAsStateWithLifecycle()
     val active = snapshot.activeConnections
     val closed = snapshot.closedConnections
@@ -225,7 +223,7 @@ fun ConnectionsScreen(
             onDismissRequest = { showDisconnectAllConfirm = false },
             confirmText = "全部断开",
             onConfirm = {
-                ServiceController.closeConnections(context)
+                onDisconnectAll()
                 showDisconnectAllConfirm = false
             },
         ) {

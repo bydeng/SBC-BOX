@@ -19,6 +19,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import io.singbox.compose.data.ThemeMode
+import io.singbox.compose.ui.design.AppRadii
+import io.singbox.compose.ui.design.AppSpacing
+import io.singbox.compose.ui.design.AppStatusPalette
+import io.singbox.compose.ui.design.LocalAppStatusPalette
 
 object MorandiPalette {
     val Sage = Color(0xFF4F6B5C)
@@ -117,11 +121,11 @@ val AppSemanticColors: SemanticColors
     @Composable get() = LocalSemanticColors.current
 
 object AppDimens {
-    val ScreenHorizontal = 18.dp
-    val SectionSpacing = 14.dp
-    val ListSpacing = 4.dp
-    val CardCorner = 16.dp
-    val LargeCardCorner = 22.dp
+    val ScreenHorizontal = AppSpacing.Screen
+    val SectionSpacing = AppSpacing.Md
+    val ListSpacing = AppSpacing.Xs
+    val CardCorner = AppRadii.Card
+    val LargeCardCorner = AppRadii.CardLarge
     val ChipCorner = 13.dp
     val BadgeCorner = 10.dp
     val BorderWidth = 1.dp
@@ -132,11 +136,11 @@ object AppTextSizes {
     val SectionTitle = 13.sp
     val ItemTitle = 13.5.sp
     val ItemTitleLine = 17.sp
-    val ItemMeta = 9.5.sp
-    val ItemMetaLine = 12.sp
-    val Badge = 9.sp
+    val ItemMeta = 10.5.sp
+    val ItemMetaLine = 13.sp
+    val Badge = 10.sp
     val HeaderTitle = 18.sp
-    val HeaderSubtitle = 9.5.sp
+    val HeaderSubtitle = 10.5.sp
 }
 
 fun SemanticColors.cardBorder(dark: Boolean): Color =
@@ -224,8 +228,8 @@ private val AppTypography = Typography(
         fontWeight = FontWeight.SemiBold,
     ),
     labelSmall = TextStyle(
-        fontSize = 10.sp,
-        lineHeight = 14.sp,
+        fontSize = 11.sp,
+        lineHeight = 15.sp,
         fontWeight = FontWeight.Medium,
         letterSpacing = 0.5.sp,
     ),
@@ -247,10 +251,23 @@ fun MorandiTheme(themeMode: ThemeMode, content: @Composable () -> Unit) {
         ThemeMode.DARK -> true
     }
     val semantic = if (dark) DarkSemanticColors else LightSemanticColors
+    val statusPalette = AppStatusPalette(
+        connected = semantic.statusConnected,
+        connecting = semantic.powerConnectingStart,
+        disconnected = semantic.subtle,
+        latencyLow = semantic.sage,
+        latencyMedium = semantic.sand,
+        latencyHigh = semantic.rose,
+        latencyUnavailable = semantic.subtle,
+        success = semantic.sage,
+        warning = semantic.sand,
+        error = semantic.rose,
+    )
 
     CompositionLocalProvider(
         LocalSemanticColors provides semantic,
         LocalIsDarkTheme provides dark,
+        LocalAppStatusPalette provides statusPalette,
     ) {
         MaterialTheme(
             colorScheme = if (dark) DarkColors else LightColors,

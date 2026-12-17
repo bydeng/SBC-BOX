@@ -89,6 +89,8 @@ object FlClashDimens {
     val PillCorner = 999.dp
     val CardBorderWidth = 1.dp
     val CardElevation = 1.dp
+    val DashboardMetricCardHeight = 140.dp
+    val DashboardMetricContentHeight = 66.dp
 }
 
 @Immutable

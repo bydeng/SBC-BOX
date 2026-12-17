@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -324,20 +325,41 @@ private fun FlClashModeCard(
 
 @Composable
 private fun FlClashTrafficCard(up: Long, down: Long) {
-    FlClashPanel(title = "实时流量", subtitle = "当前速率") {
-        FlClashMetric(
-            label = "上传",
-            value = formatRate(up),
-            color = MaterialTheme.colorScheme.secondary,
-            symbol = "↑",
-        )
-        Spacer(Modifier.height(9.dp))
-        FlClashMetric(
-            label = "下载",
-            value = formatRate(down),
-            color = MaterialTheme.colorScheme.primary,
-            symbol = "↓",
-        )
+    FlClashPanel(
+        title = "实时流量",
+        subtitle = "当前速率",
+        modifier = Modifier.height(FlClashDimens.DashboardMetricCardHeight),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(FlClashDimens.DashboardMetricContentHeight),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FlClashTrafficMetric(
+                label = "上传",
+                value = formatRate(up),
+                color = MaterialTheme.colorScheme.secondary,
+                symbol = "↑",
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(44.dp)
+                    .background(
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    ),
+            )
+            FlClashTrafficMetric(
+                label = "下载",
+                value = formatRate(down),
+                color = MaterialTheme.colorScheme.primary,
+                symbol = "↓",
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 
@@ -352,58 +374,69 @@ private fun FlClashLatencyCard(
     connected: Boolean,
     onTest: () -> Unit,
 ) {
-    FlClashPanel(title = "延迟概览", subtitle = if (running) "$completed/$total" else "全部节点") {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+    FlClashPanel(
+        title = "延迟概览",
+        subtitle = if (running) "$completed/$total" else "全部节点",
+        modifier = Modifier.height(FlClashDimens.DashboardMetricCardHeight),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(FlClashDimens.DashboardMetricContentHeight),
+            verticalArrangement = Arrangement.Center,
         ) {
-            Column {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column {
+                    Text(
+                        best?.let { "$it ms" } ?: "—",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = flClashLatencyColor(best),
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        average?.let { "平均 $it ms" } ?: "暂无数据",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Text(
-                    best?.let { "$it ms" } ?: "—",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = flClashLatencyColor(best),
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    average?.let { "平均 $it ms" } ?: "暂无数据",
+                    if (running) "测速中" else "测速",
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(FlClashDimens.PillCorner))
+                        .background(
+                            if (connected && !running) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                            },
+                        )
+                        .clickable(enabled = connected && !running, onClick = onTest)
+                        .padding(horizontal = 11.dp, vertical = 7.dp),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (connected && !running) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
-            Text(
-                if (running) "测速中" else "测速",
-                modifier = Modifier
-                    .clip(RoundedCornerShape(FlClashDimens.PillCorner))
-                    .background(
-                        if (connected && !running) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHighest
-                        },
-                    )
-                    .clickable(enabled = connected && !running, onClick = onTest)
-                    .padding(horizontal = 11.dp, vertical = 7.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = if (connected && !running) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-        if (running) {
-            LinearProgressIndicator(
-                progress = { progress.coerceIn(0f, 1f) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp)
-                    .height(4.dp)
-                    .clip(CircleShape),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            )
+            if (running) {
+                LinearProgressIndicator(
+                    progress = { progress.coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                        .height(4.dp)
+                        .clip(CircleShape),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                )
+            }
         }
     }
 }
@@ -450,10 +483,11 @@ private fun FlClashCurrentNodeCard(
 private fun FlClashPanel(
     title: String,
     subtitle: String,
+    modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    FlClashCard(onClick = onClick) {
+    FlClashCard(modifier = modifier, onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 title,
@@ -475,15 +509,16 @@ private fun FlClashPanel(
 }
 
 @Composable
-private fun FlClashMetric(
+private fun FlClashTrafficMetric(
     label: String,
     value: String,
     color: Color,
     symbol: String,
+    modifier: Modifier = Modifier,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.Center,
     ) {
         Box(
             modifier = Modifier
@@ -494,19 +529,20 @@ private fun FlClashMetric(
         ) {
             Text(symbol, color = color, fontWeight = FontWeight.Bold)
         }
-        Column {
-            Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                value,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold,
-            )
-        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            value,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

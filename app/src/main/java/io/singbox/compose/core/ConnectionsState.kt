@@ -23,17 +23,13 @@ data class ConnectionInfo(
 data class ConnectionsSnapshot(
     val connections: List<ConnectionInfo> = emptyList(),
 ) {
-    val activeConnections: List<ConnectionInfo>
-        get() = connections.filter { it.connected }
+    val activeConnections: List<ConnectionInfo> = connections.filter { it.connected }
 
-    val closedConnections: List<ConnectionInfo>
-        get() = connections.filterNot { it.connected }
+    val closedConnections: List<ConnectionInfo> = connections.filterNot { it.connected }
 
-    val activeUploadBytes: Long
-        get() = activeConnections.sumOf { it.uploadBytes }
+    val activeUploadBytes: Long = activeConnections.sumOf { it.uploadBytes }
 
-    val activeDownloadBytes: Long
-        get() = activeConnections.sumOf { it.downloadBytes }
+    val activeDownloadBytes: Long = activeConnections.sumOf { it.downloadBytes }
 }
 
 object ConnectionsBus {

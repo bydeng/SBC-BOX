@@ -225,3 +225,18 @@ data class TrafficSnapshot(
     val uplink: Long = 0,
     val downlink: Long = 0,
 )
+
+data class ConfigBuildResult(
+    val config: String,
+    val nodeName: String,
+) {
+    fun toStartRequest(): StartRequest = StartRequest(
+        config = config,
+        nodeName = nodeName,
+    )
+}
+
+data class StartRequest(
+    val config: String,
+    val nodeName: String,
+)

@@ -7,6 +7,18 @@ import java.net.URI
 import java.net.ServerSocket
 import java.util.UUID
 
+data class ConfigRuntimeValues(
+    val clashApiPort: Int,
+    val clashApiSecret: String,
+) {
+    companion object {
+        fun create(excludedProxyPort: Int): ConfigRuntimeValues = ConfigRuntimeValues(
+            clashApiPort = ConfigBuilder.findAvailablePort(excludedProxyPort),
+            clashApiSecret = UUID.randomUUID().toString(),
+        )
+    }
+}
+
 object ConfigBuilder {
     fun build(
         profile: ProxyProfile,
@@ -14,6 +26,22 @@ object ConfigBuilder {
         appSettings: AppSettings = AppSettings(),
         profiles: List<ProxyProfile> = listOf(profile),
         customRules: List<CustomRouteRule> = emptyList(),
+    ): String = buildWithRuntime(
+        profile = profile,
+        routing = routing,
+        appSettings = appSettings,
+        profiles = profiles,
+        customRules = customRules,
+        runtimeValues = ConfigRuntimeValues.create(appSettings.proxyPort),
+    )
+
+    fun buildWithRuntime(
+        profile: ProxyProfile,
+        routing: RoutingSettings,
+        appSettings: AppSettings = AppSettings(),
+        profiles: List<ProxyProfile> = listOf(profile),
+        customRules: List<CustomRouteRule> = emptyList(),
+        runtimeValues: ConfigRuntimeValues,
     ): String {
         val sanitizedProxy = OutboundSanitizer.sanitize(JSONObject(profile.outbound))
         val proxy = sanitizedProxy.outbound
@@ -373,9 +401,9 @@ object ConfigBuilder {
                         JSONObject()
                             .put(
                                 "external_controller",
-                                "127.0.0.1:${findAvailablePort(appSettings.proxyPort)}",
+                                "127.0.0.1:${runtimeValues.clashApiPort}",
                             )
-                            .put("secret", UUID.randomUUID().toString()),
+                            .put("secret", runtimeValues.clashApiSecret),
                     ),
             )
         return config.toString()
@@ -709,7 +737,7 @@ object ConfigBuilder {
         }
     }
 
-    private fun findAvailablePort(excludedPort: Int): Int {
+    internal fun findAvailablePort(excludedPort: Int): Int {
         repeat(16) {
             val candidate = ServerSocket(
                 0,

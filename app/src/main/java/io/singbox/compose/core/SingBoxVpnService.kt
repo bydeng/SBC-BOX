@@ -38,15 +38,20 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -333,23 +338,40 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
 
     private fun copyBundledRules(working: File) {
         val rules = File(working, "rules").apply { mkdirs() }
-        listOf(
-            "geosite-category-ads-all.srs" to "geosite-category-ads-all.srs",
-            "geosite-cn.srs" to "geosite-cn.srs",
-            "geosite-bilibili.srs" to "geosite-bilibili.srs",
-            "geoip-cn.srs" to "geoip-cn.srs",
-            "geosite-private.srs" to "geosite-private.srs",
-            "geosite-microsoft@cn.srs" to "geosite-microsoft@cn.srs",
-            "geosite-geolocation-!cn.srs" to "geosite-geolocation-!cn.srs",
-            "builtin/youtube.srs" to "geosite-youtube.srs",
-            "fakeipfilter-cn.json" to "fakeipfilter-cn.json",
-            "fakeipfilter-!cn.json" to "fakeipfilter-!cn.json",
-        ).forEach { (assetName, targetName) ->
+        val marker = File(working, BUNDLED_RULES_MARKER)
+        val versionStamp = "${BuildConfig.VERSION_NAME}:${BuildConfig.CORE_SHA256}"
+        val current = runCatching { marker.readText().trim() }.getOrNull()
+        val allPresent = BUNDLED_RULES.all { (_, targetName) ->
+            File(rules, targetName).let { it.isFile && it.length() > 0L }
+        }
+        if (current == versionStamp && allPresent) return
+
+        BUNDLED_RULES.forEach { (assetName, targetName) ->
             val target = File(rules, targetName)
-            assets.open("rules/$assetName").use { input ->
-                target.outputStream().use(input::copyTo)
+            val temporary = File(rules, "$targetName.tmp")
+            try {
+                assets.open("rules/$assetName").use { input ->
+                    temporary.outputStream().use(input::copyTo)
+                }
+                try {
+                    Files.move(
+                        temporary.toPath(),
+                        target.toPath(),
+                        StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING,
+                    )
+                } catch (_: AtomicMoveNotSupportedException) {
+                    Files.move(
+                        temporary.toPath(),
+                        target.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING,
+                    )
+                }
+            } finally {
+                if (temporary.exists()) temporary.delete()
             }
         }
+        marker.writeText(versionStamp)
     }
 
     private fun startInForeground() {
@@ -675,15 +697,40 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         latencyTestJob?.cancel()
         latencyTestJob = scope.launch {
             val queue = ConcurrentLinkedQueue(profileIds)
+            val pendingResults = ConcurrentHashMap<String, Int>()
+            val pendingErrors = ConcurrentHashMap<String, String>()
+            fun flushPending() {
+                val results = HashMap<String, Int>()
+                pendingResults.keys.forEach { id ->
+                    pendingResults.remove(id)?.let { value -> results[id] = value }
+                }
+                val errors = HashMap<String, String>()
+                pendingErrors.keys.forEach { id ->
+                    pendingErrors.remove(id)?.let { value -> errors[id] = value }
+                }
+                LatencyTestBus.updateBatch(runId, results, errors)
+            }
+            val flushJob = launch {
+                while (isActive) {
+                    delay(120)
+                    flushPending()
+                }
+            }
             val workers = List(minOf(LATENCY_TEST_CONCURRENCY, profileIds.size)) {
                 launch {
                     while (isActive) {
                         val profileId = queue.poll() ?: break
-                        testProfileLatency(runId, profileId)
+                        testProfileLatency(
+                            profileId = profileId,
+                            onSuccess = { delay -> pendingResults[profileId] = delay },
+                            onFailure = { message -> pendingErrors[profileId] = message },
+                        )
                     }
                 }
             }
             workers.joinAll()
+            flushJob.cancelAndJoin()
+            flushPending()
             if (LatencyTestBus.state.value.runId == runId &&
                 LatencyTestBus.state.value.running
             ) {
@@ -692,7 +739,11 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         }
     }
 
-    private suspend fun testProfileLatency(runId: Long, profileId: String) {
+    private suspend fun testProfileLatency(
+        profileId: String,
+        onSuccess: (Int) -> Unit,
+        onFailure: (String) -> Unit,
+    ) {
         val tag = io.singbox.compose.data.ConfigBuilder.profileNodeTag(profileId)
         val encodedTag = URLEncoder.encode(tag, StandardCharsets.UTF_8.name())
             .replace("+", "%20")
@@ -709,28 +760,36 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         try {
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val body = stream?.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(4 * 1024)
+                while (output.size() <= MAX_LOCAL_CONTROL_RESPONSE_BYTES) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                }
+                if (output.size() > MAX_LOCAL_CONTROL_RESPONSE_BYTES) {
+                    error("本机测速接口响应过大")
+                }
+                output.toString(StandardCharsets.UTF_8.name())
+            }.orEmpty()
             if (code in 200..299) {
                 val delay = runCatching { JSONObject(body).optInt("delay") }.getOrDefault(0)
                 if (delay > 0) {
-                    LatencyTestBus.update(runId, profileId, delay)
+                    onSuccess(delay)
                 } else {
-                    LatencyTestBus.failNode(runId, profileId, "未返回延迟")
+                    onFailure("未返回延迟")
                 }
             } else {
                 val message = runCatching {
                     JSONObject(body).optString("message")
                 }.getOrNull().orEmpty().ifBlank { "HTTP $code" }
-                LatencyTestBus.failNode(runId, profileId, message)
+                onFailure(message)
             }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
-            LatencyTestBus.failNode(
-                runId,
-                profileId,
-                error.message ?: error.javaClass.simpleName,
-            )
+            onFailure(error.message ?: error.javaClass.simpleName)
         } finally {
             connection.disconnect()
         }
@@ -811,6 +870,20 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         const val STATUS_RECONNECT_DELAY_MS = 500L
         const val LATENCY_TEST_CONCURRENCY = 8
         const val LATENCY_TEST_URL = "https://www.gstatic.com/generate_204"
+        const val MAX_LOCAL_CONTROL_RESPONSE_BYTES = 64 * 1024
         const val TAG = "SBC-BOX"
+        const val BUNDLED_RULES_MARKER = ".bundled-rules-version"
+        val BUNDLED_RULES = listOf(
+            "geosite-category-ads-all.srs" to "geosite-category-ads-all.srs",
+            "geosite-cn.srs" to "geosite-cn.srs",
+            "geosite-bilibili.srs" to "geosite-bilibili.srs",
+            "geoip-cn.srs" to "geoip-cn.srs",
+            "geosite-private.srs" to "geosite-private.srs",
+            "geosite-microsoft@cn.srs" to "geosite-microsoft@cn.srs",
+            "geosite-geolocation-!cn.srs" to "geosite-geolocation-!cn.srs",
+            "builtin/youtube.srs" to "geosite-youtube.srs",
+            "fakeipfilter-cn.json" to "fakeipfilter-cn.json",
+            "fakeipfilter-!cn.json" to "fakeipfilter-!cn.json",
+        )
     }
 }

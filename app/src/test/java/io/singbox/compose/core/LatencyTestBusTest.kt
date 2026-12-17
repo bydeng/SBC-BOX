@@ -96,4 +96,24 @@ class LatencyTestBusTest {
         assertEquals(2f / 3f, state.progress, 0.0001f)
         assertTrue(state.running)
     }
+
+    @Test
+    fun batchedResultsPublishOnceAndPreserveSuccessAndErrors() {
+        val runId = LatencyTestBus.start(listOf("fast", "slow", "down"))
+
+        LatencyTestBus.updateBatch(
+            runId = runId,
+            results = mapOf("fast" to 35, "slow" to 120),
+            errors = mapOf("down" to "i/o timeout"),
+        )
+
+        val state = LatencyTestBus.state.value
+        assertEquals(35, state.results["fast"])
+        assertEquals(120, state.results["slow"])
+        assertEquals("超时", state.errors["down"])
+        assertEquals(3, state.completedCount)
+        assertEquals(2, state.successCount)
+        assertEquals(1, state.failedCount)
+        assertFalse(state.running)
+    }
 }

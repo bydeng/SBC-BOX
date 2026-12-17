@@ -69,6 +69,34 @@ object LatencyTestBus {
         }
     }
 
+    fun updateBatch(
+        runId: Long,
+        results: Map<String, Int>,
+        errors: Map<String, String>,
+    ) {
+        if (results.isEmpty() && errors.isEmpty()) return
+        mutableState.update { current ->
+            if (!current.running || current.runId != runId) return@update current
+            val acceptedResults = results
+                .filter { (profileId, delay) ->
+                    delay > 0 && profileId in current.expectedProfileIds
+                }
+            val acceptedErrors = errors
+                .filterKeys { profileId -> profileId in current.expectedProfileIds }
+                .mapValues { (_, message) -> friendlyError(message) }
+            if (acceptedResults.isEmpty() && acceptedErrors.isEmpty()) {
+                return@update current
+            }
+            val mergedResults = current.results + acceptedResults
+            val mergedErrors = (current.errors - acceptedResults.keys) + acceptedErrors
+            current.copy(
+                results = mergedResults,
+                errors = mergedErrors,
+                running = !isComplete(current, mergedResults, mergedErrors),
+            )
+        }
+    }
+
     fun finish(runId: Long) {
         mutableState.update { current ->
             if (current.runId == runId) current.copy(running = false) else current

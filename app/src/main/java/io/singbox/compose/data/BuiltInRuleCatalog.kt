@@ -15,8 +15,29 @@ data class BuiltInRuleDefinition(
  * nodes rather than the built-in direct/block outbounds.
  */
 object BuiltInRuleCatalog {
-    const val VERSION = 4
+    const val VERSION = 5
     val retiredIds = setOf("builtin-apple", "builtin-steam")
+    private val retiredNames = setOf(
+        "apple",
+        "apple 国内",
+        "apple国内",
+        "steam",
+        "steam 国内",
+        "steam国内",
+        "苹果",
+    )
+
+    fun isRetired(rule: CustomRouteRule): Boolean {
+        val id = rule.id.trim().lowercase()
+        val name = rule.name.trim().lowercase()
+        val source = rule.sourceUrl.trim().lowercase()
+        return id in retiredIds ||
+            name in retiredNames ||
+            source.contains("/geosite/apple") ||
+            source.contains("/geosite/steam") ||
+            source.contains("/geoip/apple") ||
+            source.contains("/geoip/steam")
+    }
 
     val definitions = listOf(
         BuiltInRuleDefinition(
@@ -105,7 +126,7 @@ object BuiltInRuleCatalog {
             )
         }
         val userRules = stored.filter { rule ->
-            rule.id !in retiredIds &&
+            !isRetired(rule) &&
                 rule.id !in builtInIds &&
                 rule.sourceUrl.trim() !in canonicalUrls
         }

@@ -72,6 +72,20 @@ class BuiltInRuleCatalogTest {
                 localPath = "files/steam-removed.srs",
                 format = RuleSetFormat.BINARY,
             ),
+            CustomRouteRule(
+                id = "user-apple-rule",
+                name = "Apple",
+                sourceUrl = "https://rules.example/custom-apple.srs",
+                localPath = "files/user-apple-removed.srs",
+                format = RuleSetFormat.BINARY,
+            ),
+            CustomRouteRule(
+                id = "user-steam-rule",
+                name = "游戏平台",
+                sourceUrl = "https://rules.example/geo/geosite/steam.srs",
+                localPath = "files/user-steam-removed.srs",
+                format = RuleSetFormat.BINARY,
+            ),
         )
 
         val migrated = BuiltInRuleCatalog.migrate(old, localPaths)
@@ -83,6 +97,8 @@ class BuiltInRuleCatalogTest {
         assertEquals(9, migrated.size)
         assertTrue(migrated.none { it.id == "builtin-apple" })
         assertTrue(migrated.none { it.id == "builtin-steam" })
+        assertTrue(migrated.none { it.id == "user-apple-rule" })
+        assertTrue(migrated.none { it.id == "user-steam-rule" })
         val ai = migrated.first { it.id == "builtin-ai" }
         assertEquals("AI", ai.name)
         assertEquals(RuleSources.ai, ai.sourceUrl)

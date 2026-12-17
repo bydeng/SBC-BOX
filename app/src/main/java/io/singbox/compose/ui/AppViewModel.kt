@@ -218,15 +218,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun requireConnectionRestart() {
-        mutate { current ->
-            if (current.restartRequired) current else current.copy(restartRequired = true)
-        }
+        mutate(
+            transform = { current ->
+                if (current.restartRequired) current else current.copy(restartRequired = true)
+            },
+        )
     }
 
     fun clearConnectionRestart() {
-        mutate { current ->
-            if (!current.restartRequired) current else current.copy(restartRequired = false)
-        }
+        mutate(
+            transform = { current ->
+                if (!current.restartRequired) current else current.copy(restartRequired = false)
+            },
+        )
     }
 
     fun setRoutingMode(mode: io.singbox.compose.data.RoutingMode) {

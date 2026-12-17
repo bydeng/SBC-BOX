@@ -1,13 +1,13 @@
 package io.singbox.compose.data
 
 object RuleSources {
-    const val META_RULES_COMMIT = "417f5fadc68c7655c32f026d2b11526437eb3799"
-    const val QICHIYUHUB_RULE_COMMIT = "0ab739e77758cfafb8a146e7afcd99cb7e146dd7"
+    const val META_RULES_BRANCH = "sing"
+    const val QICHIYUHUB_RULE_BRANCH = "main"
 
     private const val ROOT =
-        "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/$META_RULES_COMMIT"
+        "https://github.com/MetaCubeX/meta-rules-dat/raw/refs/heads/$META_RULES_BRANCH"
     private const val QICHIYUHUB_ROOT =
-        "https://raw.githubusercontent.com/qichiyuhub/rule/$QICHIYUHUB_RULE_COMMIT"
+        "https://github.com/qichiyuhub/rule/raw/refs/heads/$QICHIYUHUB_RULE_BRANCH"
 
     val ads = url("geo/geosite/category-ads-all.srs")
     val chinaDomains = url("geo/geosite/cn.srs")

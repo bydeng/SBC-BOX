@@ -106,6 +106,6 @@ class BuiltInRuleCatalogTest {
 
         assertEquals(once, twice)
         assertEquals(10, twice.size)
-        assertTrue(twice.all { RuleSources.META_RULES_COMMIT in it.sourceUrl })
+        assertTrue(twice.all { "/raw/refs/heads/${RuleSources.META_RULES_BRANCH}/" in it.sourceUrl })
     }
 }

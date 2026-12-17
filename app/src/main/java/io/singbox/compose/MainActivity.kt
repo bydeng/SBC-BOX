@@ -188,6 +188,12 @@ class MainActivity : ComponentActivity() {
         }
         window.decorView.post { requestQuickTileIfNeeded() }
         handleExternalStart(intent)
+        lifecycleScope.launch {
+            val updated = runCatching {
+                viewModel.refreshDueBuiltInRules()
+            }.getOrDefault(0)
+            if (updated > 0) markRestartRequiredIfActive()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -51,7 +51,7 @@ class ConfigBuilderTest {
 
         val routeText = routeRules.joinToString()
         assertTrue(routeText.contains("\"ip_is_private\":true"))
-        assertTrue(routeText.contains("browserleaks.com"))
+        assertFalse(routeText.contains("browserleaks.com"))
         assertTrue(routeText.contains("gvt1.com"))
         assertTrue(routeText.contains("8.218.1.244/32"))
 
@@ -79,10 +79,6 @@ class ConfigBuilderTest {
             it.optJSONArray("domain_suffix")?.strings()?.contains("gvt1.com") == true &&
                 it.optString("outbound") == "proxy"
         }
-        val forcedProxyIndex = routeRules.indexOfFirst {
-            it.optJSONArray("domain_suffix")?.strings()?.contains("browserleaks.com") == true &&
-                it.optString("outbound") == "proxy"
-        }
         val privateIndex = routeRules.indexOfFirst { it.optBoolean("ip_is_private") }
         val privateDomainIndex = routeRules.indexOfFirst {
             it.optString("rule_set") == "dns-private" && it.optString("outbound") == "direct"
@@ -101,15 +97,22 @@ class ConfigBuilderTest {
         }
         assertTrue(privateIndex in 0 until blockIndex)
         assertTrue(bilibiliIndex in 0 until blockIndex)
-        assertTrue(chinaDomainIndex in 0 until blockIndex)
         assertTrue(privateDomainIndex in 0 until blockIndex)
-        assertTrue(chinaIpIndex in 0 until blockIndex)
         assertTrue(microsoftCnIndex in 0 until blockIndex)
         assertTrue(appleCnIndex in 0 until blockIndex)
         assertTrue(steamCnIndex in 0 until blockIndex)
         assertTrue(blockIndex in 0 until googlePlayIndex)
-        assertTrue(blockIndex in 0 until forcedProxyIndex)
         assertTrue(blockIndex in 0 until foreignProxyIndex)
+        val lastRuleIndex = routeRules.lastIndex
+        assertEquals("cn-ip", routeRules[lastRuleIndex].getString("rule_set"))
+        assertEquals("direct", routeRules[lastRuleIndex].getString("outbound"))
+        assertEquals("cn-domain", routeRules[lastRuleIndex - 1].getString("rule_set"))
+        assertEquals("direct", routeRules[lastRuleIndex - 1].getString("outbound"))
+        assertEquals("dns-not-cn", routeRules[lastRuleIndex - 2].getString("rule_set"))
+        assertEquals("proxy", routeRules[lastRuleIndex - 2].getString("outbound"))
+        assertEquals("proxy", route.getString("final"))
+        assertTrue(chinaDomainIndex > blockIndex)
+        assertTrue(chinaIpIndex > chinaDomainIndex)
         val adsRule = routeRules.first { it.optString("rule_set") == "ads" }
         assertEquals("reject", adsRule.getString("action"))
         assertTrue(
@@ -267,10 +270,9 @@ class ConfigBuilderTest {
     }
 
     @Test
-    fun pinsEveryRemoteRuleSetToAnImmutableCommit() {
+    fun allBuiltInRemoteRuleSetsAutoUpdateEverySevenDays() {
         val config = JSONObject(ConfigBuilder.build(sampleProfile(), RoutingSettings()))
         val ruleSets = config.getJSONObject("route").getJSONArray("rule_set").objects()
-        val urls = ruleSets.map { it.getString("url") }
         val tags = ruleSets.map { it.getString("tag") }.toSet()
 
         assertEquals(
@@ -290,12 +292,18 @@ class ConfigBuilderTest {
             ),
             tags,
         )
-        assertTrue(
-            urls.all {
-                RuleSources.META_RULES_COMMIT in it || RuleSources.QICHIYUHUB_RULE_COMMIT in it
-            },
+        assertTrue(ruleSets.all { it.getString("update_interval") == "7d" })
+        val urls = ruleSets.map { it.getString("url") }
+        val metaRulesUrls = urls.filter { "MetaCubeX/meta-rules-dat" in it }
+        val qichiRulesUrls = urls.filter { "qichiyuhub/rule" in it }
+        assertEquals(10, metaRulesUrls.size)
+        assertEquals(2, qichiRulesUrls.size)
+        assertTrue(metaRulesUrls.all { "/raw/refs/heads/sing/" in it })
+        assertTrue(qichiRulesUrls.all { "/raw/refs/heads/main/" in it })
+        assertEquals(
+            "https://github.com/MetaCubeX/meta-rules-dat/raw/refs/heads/sing/geo/geosite/geolocation-!cn.srs",
+            ruleSets.first { it.getString("tag") == "dns-not-cn" }.getString("url"),
         )
-        assertTrue(urls.none { "/sing/" in it || "/refs/heads/" in it })
         assertTrue(
             ruleSets.all {
                 it.getString("initial_path").startsWith("rules/")
@@ -569,7 +577,15 @@ class ConfigBuilderTest {
         val blockIndex = routeRules.indexOfFirst {
             it.optString("action") == "reject" && it.optBoolean("no_drop")
         }
+        val chinaDomainIndex = routeRules.indexOfFirst {
+            it.optString("rule_set") == "cn-domain" && it.optString("outbound") == "direct"
+        }
+        val chinaIpIndex = routeRules.indexOfFirst {
+            it.optString("rule_set") == "cn-ip" && it.optString("outbound") == "direct"
+        }
         assertTrue(blockIndex >= 0)
+        assertTrue(chinaDomainIndex > blockIndex)
+        assertTrue(chinaIpIndex > chinaDomainIndex)
 
         BuiltInRuleCatalog.definitions.forEach { definition ->
             val tag = "custom-${definition.id.replace("-", "")}"
@@ -577,6 +593,8 @@ class ConfigBuilderTest {
                 it.optString("rule_set") == tag && it.optString("outbound") == "proxy"
             }
             assertTrue(blockIndex < customIndex)
+            assertTrue(customIndex < chinaDomainIndex)
+            assertTrue(customIndex < chinaIpIndex)
             assertTrue(
                 customIndex >= 0,
             )

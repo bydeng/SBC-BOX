@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import io.singbox.compose.data.AppRepository
 import io.singbox.compose.data.AppSettings
 import io.singbox.compose.data.AppNetworking
+import io.singbox.compose.data.BuiltInRuleUpdater
 import io.singbox.compose.data.ConfigBuilder
 import io.singbox.compose.data.CustomRouteRule
 import io.singbox.compose.data.DnsDefaults
@@ -234,6 +235,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             repository.saveCustomRules(rules)
             current.copy(customRules = rules)
         }
+    }
+
+    suspend fun refreshDueBuiltInRules(): Int {
+        val updated = BuiltInRuleUpdater.updateDue(
+            context = getApplication<Application>(),
+            rules = mutableSnapshot.value.customRules,
+        )
+        if (updated.isEmpty()) return 0
+        replaceCustomRules(updated)
+        return updated.size
     }
 
     fun buildConfig(): Pair<String, String>? {

@@ -174,6 +174,7 @@ data class CustomRouteRule(
     val targetProfileId: String? = null,
     val enabled: Boolean = true,
     val addedAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = addedAt,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
@@ -184,20 +185,25 @@ data class CustomRouteRule(
         .put("targetProfileId", targetProfileId)
         .put("enabled", enabled)
         .put("addedAt", addedAt)
+        .put("updatedAt", updatedAt)
 
     companion object {
-        fun fromJson(value: JSONObject): CustomRouteRule = CustomRouteRule(
-            id = value.getString("id"),
-            name = value.optString("name", "自定义规则"),
-            sourceUrl = value.optString("sourceUrl"),
-            localPath = value.optString("localPath"),
-            format = runCatching {
-                RuleSetFormat.valueOf(value.optString("format", RuleSetFormat.BINARY.name))
-            }.getOrDefault(RuleSetFormat.BINARY),
-            targetProfileId = value.optString("targetProfileId").takeIf { it.isNotBlank() },
-            enabled = value.optBoolean("enabled", true),
-            addedAt = value.optLong("addedAt", System.currentTimeMillis()),
-        )
+        fun fromJson(value: JSONObject): CustomRouteRule {
+            val addedAt = value.optLong("addedAt", System.currentTimeMillis())
+            return CustomRouteRule(
+                id = value.getString("id"),
+                name = value.optString("name", "自定义规则"),
+                sourceUrl = value.optString("sourceUrl"),
+                localPath = value.optString("localPath"),
+                format = runCatching {
+                    RuleSetFormat.valueOf(value.optString("format", RuleSetFormat.BINARY.name))
+                }.getOrDefault(RuleSetFormat.BINARY),
+                targetProfileId = value.optString("targetProfileId").takeIf { it.isNotBlank() },
+                enabled = value.optBoolean("enabled", true),
+                addedAt = addedAt,
+                updatedAt = value.optLong("updatedAt", addedAt),
+            )
+        }
     }
 }
 

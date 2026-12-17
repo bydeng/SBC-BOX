@@ -88,6 +88,7 @@ object RuleDownloader {
         rule.copy(
             localPath = target.absolutePath,
             format = format,
+            updatedAt = System.currentTimeMillis(),
         )
     }
 

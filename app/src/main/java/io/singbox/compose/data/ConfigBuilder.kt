@@ -74,16 +74,6 @@ object ConfigBuilder {
                     .put("action", "reject"),
             )
         }
-        if (routing.mode == RoutingMode.GLOBAL) {
-            rules.put(
-                JSONObject()
-                    .put(
-                        "domain_suffix",
-                        JSONArray(forcedProxyDomains),
-                    )
-                    .put("outbound", "proxy"),
-            )
-        }
         if (routing.bypassLan) {
             rules.put(
                 JSONObject()
@@ -206,19 +196,13 @@ object ConfigBuilder {
                     initialFile = "geosite-category-ads-all.srs",
                 )
             }
-            if (routing.chinaDomains) {
-                rules.put(ruleSetRule("cn-domain", "direct"))
-            }
             rules.put(
                 JSONObject()
                     .put("inbound", JSONArray(listOf("mixed-in")))
                     .put("action", "resolve"),
             )
-            if (routing.chinaIp) {
-                rules.put(ruleSetRule("cn-ip", "direct"))
-            }
-            // Domestic/direct rules above intentionally bypass this guard.
             // Only YouTube QUIC is rejected so playback falls back to TCP.
+            // Explicit direct rules above intentionally bypass this guard.
             if (routing.blockQuic) {
                 addRemoteRuleSet(
                     tag = "youtube",
@@ -239,11 +223,6 @@ object ConfigBuilder {
                         .put("no_drop", true),
                 )
             }
-            rules.put(
-                JSONObject()
-                    .put("domain_suffix", JSONArray(forcedProxyDomains))
-                    .put("outbound", "proxy"),
-            )
             customRules.filter { it.enabled }.forEach { customRule ->
                 val target = RouteTargetResolver.resolve(customRule, profiles, profile) ?: profile
                 val outboundTag = if (target.id == profile.id) {
@@ -276,6 +255,14 @@ object ConfigBuilder {
                 )
             }
             rules.put(ruleSetRule("dns-not-cn", "proxy"))
+            // Broad location-based fallbacks stay at the bottom so explicit
+            // and user-defined rules can take precedence.
+            if (routing.chinaDomains) {
+                rules.put(ruleSetRule("cn-domain", "direct"))
+            }
+            if (routing.chinaIp) {
+                rules.put(ruleSetRule("cn-ip", "direct"))
+            }
         }
 
         val finalOutbound = when (routing.mode) {
@@ -526,9 +513,9 @@ object ConfigBuilder {
             }
             RoutingMode.RULES -> {
                 val forcedRemoteDomains = if (routing.googlePlay) {
-                    forcedProxyDomains + googlePlayDomains
+                    forcedRemoteDnsDomains + googlePlayDomains
                 } else {
-                    forcedProxyDomains
+                    forcedRemoteDnsDomains
                 }.distinct()
                 rules.put(
                     JSONObject()
@@ -687,7 +674,7 @@ object ConfigBuilder {
         "workgroup",
     )
 
-    private val forcedProxyDomains = listOf(
+    private val forcedRemoteDnsDomains = listOf(
         "browserleaks.com",
         "browserleaks.org",
         "api.github.com",

@@ -74,6 +74,18 @@ object ConfigBuilder {
                     .put("action", "reject"),
             )
         }
+        if (routing.mode == RoutingMode.RULES && routing.blockAds) {
+            rules.put(
+                JSONObject()
+                    .put("rule_set", "ads")
+                    .put("action", "reject"),
+            )
+            addRemoteRuleSet(
+                tag = "ads",
+                url = RuleSources.ads,
+                initialFile = "geosite-category-ads-all.srs",
+            )
+        }
         if (routing.bypassLan) {
             rules.put(
                 JSONObject()
@@ -143,16 +155,6 @@ object ConfigBuilder {
                 initialFile = "geosite-microsoft@cn.srs",
             )
             addRemoteRuleSet(
-                "dns-apple-cn",
-                RuleSources.appleCn,
-                initialFile = "geosite-apple@cn.srs",
-            )
-            addRemoteRuleSet(
-                "dns-steam-cn",
-                RuleSources.steamCn,
-                initialFile = "geosite-steam@cn.srs",
-            )
-            addRemoteRuleSet(
                 "dns-fake-cn",
                 RuleSources.fakeIpFilterCn,
                 format = "source",
@@ -172,10 +174,8 @@ object ConfigBuilder {
 
             if (routing.chinaDomains) {
                 // Reference-profile CN exceptions must win over the broader
-                // Microsoft, Apple and Steam custom-rule categories below.
+                // Microsoft custom-rule category below.
                 rules.put(ruleSetRule("dns-ms-cn", "direct"))
-                rules.put(ruleSetRule("dns-apple-cn", "direct"))
-                rules.put(ruleSetRule("dns-steam-cn", "direct"))
             }
 
             rules.put(ruleSetRule("bilibili", "direct"))
@@ -184,18 +184,6 @@ object ConfigBuilder {
                     .put("domain_suffix", JSONArray(bilibiliSupplementaryDomains))
                     .put("outbound", "direct"),
             )
-            if (routing.blockAds) {
-                rules.put(
-                    JSONObject()
-                        .put("rule_set", "ads")
-                        .put("action", "reject"),
-                )
-                addRemoteRuleSet(
-                    tag = "ads",
-                    url = RuleSources.ads,
-                    initialFile = "geosite-category-ads-all.srs",
-                )
-            }
             rules.put(
                 JSONObject()
                     .put("inbound", JSONArray(listOf("mixed-in")))
@@ -534,7 +522,6 @@ object ConfigBuilder {
                     add("dns-fake-cn")
                     add("cn-domain")
                     add("dns-ms-cn")
-                    add("dns-apple-cn")
                     if (routing.bypassLan) add("dns-private")
                 }
                 rules.put(

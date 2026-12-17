@@ -340,8 +340,6 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
             "geoip-cn.srs" to "geoip-cn.srs",
             "geosite-private.srs" to "geosite-private.srs",
             "geosite-microsoft@cn.srs" to "geosite-microsoft@cn.srs",
-            "geosite-apple@cn.srs" to "geosite-apple@cn.srs",
-            "geosite-steam@cn.srs" to "geosite-steam@cn.srs",
             "geosite-geolocation-!cn.srs" to "geosite-geolocation-!cn.srs",
             "builtin/youtube.srs" to "geosite-youtube.srs",
             "fakeipfilter-cn.json" to "fakeipfilter-cn.json",

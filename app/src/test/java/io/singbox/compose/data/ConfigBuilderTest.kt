@@ -89,18 +89,10 @@ class ConfigBuilderTest {
         val microsoftCnIndex = routeRules.indexOfFirst {
             it.optString("rule_set") == "dns-ms-cn" && it.optString("outbound") == "direct"
         }
-        val appleCnIndex = routeRules.indexOfFirst {
-            it.optString("rule_set") == "dns-apple-cn" && it.optString("outbound") == "direct"
-        }
-        val steamCnIndex = routeRules.indexOfFirst {
-            it.optString("rule_set") == "dns-steam-cn" && it.optString("outbound") == "direct"
-        }
         assertTrue(privateIndex in 0 until blockIndex)
         assertTrue(bilibiliIndex in 0 until blockIndex)
         assertTrue(privateDomainIndex in 0 until blockIndex)
         assertTrue(microsoftCnIndex in 0 until blockIndex)
-        assertTrue(appleCnIndex in 0 until blockIndex)
-        assertTrue(steamCnIndex in 0 until blockIndex)
         assertTrue(blockIndex in 0 until googlePlayIndex)
         assertTrue(blockIndex in 0 until foreignProxyIndex)
         val lastRuleIndex = routeRules.lastIndex
@@ -115,6 +107,12 @@ class ConfigBuilderTest {
         assertTrue(chinaIpIndex > chinaDomainIndex)
         val adsRule = routeRules.first { it.optString("rule_set") == "ads" }
         assertEquals("reject", adsRule.getString("action"))
+        val adsIndex = routeRules.indexOf(adsRule)
+        assertTrue(adsIndex in 0 until privateIndex)
+        assertTrue(adsIndex < bilibiliIndex)
+        assertTrue(adsIndex < googlePlayIndex)
+        assertTrue(adsIndex < foreignProxyIndex)
+        assertTrue(adsIndex < chinaDomainIndex)
         assertTrue(
             config.getJSONArray("outbounds").objects()
                 .none { it.getString("tag") == "block" },
@@ -169,7 +167,6 @@ class ConfigBuilderTest {
                     "dns-fake-cn",
                     "cn-domain",
                     "dns-ms-cn",
-                    "dns-apple-cn",
                     "dns-private",
                 ),
             ),
@@ -283,8 +280,6 @@ class ConfigBuilderTest {
                 "cn-ip",
                 "dns-private",
                 "dns-ms-cn",
-                "dns-apple-cn",
-                "dns-steam-cn",
                 "dns-fake-cn",
                 "dns-fake-foreign",
                 "dns-not-cn",
@@ -292,11 +287,12 @@ class ConfigBuilderTest {
             ),
             tags,
         )
+        assertTrue(tags.none { "apple" in it || "steam" in it })
         assertTrue(ruleSets.all { it.getString("update_interval") == "7d" })
         val urls = ruleSets.map { it.getString("url") }
         val metaRulesUrls = urls.filter { "MetaCubeX/meta-rules-dat" in it }
         val qichiRulesUrls = urls.filter { "qichiyuhub/rule" in it }
-        assertEquals(10, metaRulesUrls.size)
+        assertEquals(8, metaRulesUrls.size)
         assertEquals(2, qichiRulesUrls.size)
         assertTrue(metaRulesUrls.all { "/raw/refs/heads/sing/" in it })
         assertTrue(qichiRulesUrls.all { "/raw/refs/heads/main/" in it })
@@ -609,11 +605,9 @@ class ConfigBuilderTest {
     }
 
     @Test
-    fun referenceDomesticExceptionsPrecedeBroaderCustomCategories() {
+    fun microsoftDomesticExceptionPrecedesBroaderCustomCategory() {
         val names = listOf(
             "builtin-microsoft" to RuleSources.microsoft,
-            "builtin-apple" to RuleSources.apple,
-            "builtin-steam" to RuleSources.steam,
         )
         val rules = names.map { (id, sourceUrl) ->
             CustomRouteRule(
@@ -634,8 +628,6 @@ class ConfigBuilderTest {
 
         listOf(
             "dns-ms-cn" to "custom-builtinmicrosoft",
-            "dns-apple-cn" to "custom-builtinapple",
-            "dns-steam-cn" to "custom-builtinsteam",
         ).forEach { (domesticRuleSet, broaderCustomRuleSet) ->
             val domesticIndex = routeRules.indexOfFirst {
                 it.optString("rule_set") == domesticRuleSet &&

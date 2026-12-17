@@ -58,6 +58,20 @@ class BuiltInRuleCatalogTest {
                 targetProfileId = "node-sg",
                 enabled = false,
             ),
+            CustomRouteRule(
+                id = "builtin-apple",
+                name = "Apple",
+                sourceUrl = "https://example.com/apple.srs",
+                localPath = "files/apple-removed.srs",
+                format = RuleSetFormat.BINARY,
+            ),
+            CustomRouteRule(
+                id = "builtin-steam",
+                name = "Steam",
+                sourceUrl = "https://example.com/steam.srs",
+                localPath = "files/steam-removed.srs",
+                format = RuleSetFormat.BINARY,
+            ),
         )
 
         val migrated = BuiltInRuleCatalog.migrate(old, localPaths)
@@ -66,7 +80,9 @@ class BuiltInRuleCatalogTest {
             BuiltInRuleCatalog.definitions.map { it.id } + "user-custom",
             migrated.map { it.id },
         )
-        assertEquals(11, migrated.size)
+        assertEquals(9, migrated.size)
+        assertTrue(migrated.none { it.id == "builtin-apple" })
+        assertTrue(migrated.none { it.id == "builtin-steam" })
         val ai = migrated.first { it.id == "builtin-ai" }
         assertEquals("AI", ai.name)
         assertEquals(RuleSources.ai, ai.sourceUrl)
@@ -105,7 +121,7 @@ class BuiltInRuleCatalogTest {
         val twice = BuiltInRuleCatalog.migrate(once, localPaths)
 
         assertEquals(once, twice)
-        assertEquals(10, twice.size)
+        assertEquals(8, twice.size)
         assertTrue(twice.all { "/raw/refs/heads/${RuleSources.META_RULES_BRANCH}/" in it.sourceUrl })
     }
 }

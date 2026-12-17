@@ -1,24 +1,17 @@
 # Rule set sources
 
-Pinned to MetaCubeX `meta-rules-dat` commit
-`417f5fadc68c7655c32f026d2b11526437eb3799`.
+MetaCubeX rule sets follow the `sing` branch. The offline snapshots below are
+only used as `initial_path` data; at runtime they refresh automatically every
+seven days.
 
-The offline snapshots below were originally downloaded on 2026-12-13;
-`geosite-bilibili.srs` was added on 2026-12-16 from the same pinned commit:
+- `geosite-category-ads-all.srs`: `geo/geosite/category-ads-all.srs`
+- `geosite-cn.srs`: `geo/geosite/cn.srs`
+- `geosite-bilibili.srs`: `geo/geosite/bilibili.srs`
+- `geoip-cn.srs`: `geo/geoip/cn.srs`
 
-- `geosite-category-ads-all.srs`
-  `https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/417f5fadc68c7655c32f026d2b11526437eb3799/geo/geosite/category-ads-all.srs`
-- `geosite-cn.srs`
-  `https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/417f5fadc68c7655c32f026d2b11526437eb3799/geo/geosite/cn.srs`
-- `geosite-bilibili.srs`
-  `https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/417f5fadc68c7655c32f026d2b11526437eb3799/geo/geosite/bilibili.srs`
-- `geoip-cn.srs`
-  `https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/417f5fadc68c7655c32f026d2b11526437eb3799/geo/geoip/cn.srs`
-
-The app uses these files as offline `initial_path` data. The official core can
-refresh each cached rule set from the same immutable commit URL every seven
-days. Updating the rule data therefore requires an intentional commit change
-and a new application release.
+The official core refreshes each remote rule set from
+`https://github.com/MetaCubeX/meta-rules-dat/raw/refs/heads/sing/...` every
+seven days.
 
 ## Built-in custom rules
 
@@ -32,32 +25,26 @@ overlaps an older app default, the reference definition is authoritative:
 - GitHub: `geo/geosite/github.srs`
 - OneDrive: `geo/geosite/onedrive.srs`
 - Microsoft: `geo/geosite/microsoft.srs`
-- Apple: `geo/geosite/apple.srs`
 - Telegram 域名: `geo/geosite/telegram.srs`
-- Steam: `geo/geosite/steam.srs`
 - Telegram IP: `geo/geoip/telegram.srs`
 
 Direct-only reference rules stay in the built-in routing policy rather than
 appearing as node-selectable custom rules: Bilibili, private domains,
-Microsoft CN, Apple CN, Steam CN, `geolocation-!cn`, and China IP.
+Microsoft CN, `geolocation-!cn`, and China IP.
 
 ## Bundled runtime rule sets
 
-The routing and DNS policy loads these rule sets from immutable commits. Each
-file is bundled as an offline `initial_path`, so VPN startup never depends on
-downloading a rule set through the proxy first:
+The routing and DNS policy loads these rule sets from their live upstream
+branches. Each file is bundled as an offline `initial_path`, so VPN startup
+never depends on downloading a rule set through the proxy first:
 
 - `geo/geosite/private.srs`
 - `geo/geosite/bilibili.srs`
 - `geo/geosite/youtube.srs`
 - `geo/geosite/microsoft@cn.srs`
-- `geo/geosite/apple@cn.srs`
-- `geo/geosite/steam@cn.srs`
 - `geo/geosite/geolocation-!cn.srs`
 - `rules/fakeipfilter-cn.json`
 - `rules/fakeipfilter-!cn.json`
 
-The first seven files come from MetaCubeX at the commit above. The two
-FakeIP filter lists come from
-`https://github.com/qichiyuhub/rule` at commit
-`0ab739e77758cfafb8a146e7afcd99cb7e146dd7`.
+The first five files come from MetaCubeX `sing`. The two FakeIP filter lists
+come from `https://github.com/qichiyuhub/rule` `main`.

@@ -250,6 +250,9 @@ class AppRepository(private val context: Context) {
     ): List<CustomRouteRule> {
         val installedVersion = preferences.getInt(KEY_BUILTIN_RULES_VERSION, 0)
         if (installedVersion >= BuiltInRuleCatalog.VERSION) return stored
+        stored.filter { it.id in BuiltInRuleCatalog.retiredIds }.forEach { rule ->
+            runCatching { File(rule.localPath).delete() }
+        }
         val folder = File(context.filesDir, "rules/custom").apply { mkdirs() }
         val localPaths = BuiltInRuleCatalog.definitions.associate { definition ->
             val target = File(folder, "${definition.id}.srs")

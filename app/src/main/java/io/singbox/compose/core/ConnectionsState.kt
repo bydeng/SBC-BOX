@@ -151,8 +151,6 @@ object ConnectionLabels {
         "ads" to "广告拦截",
         "dns-private" to "局域网直连",
         "dns-ms-cn" to "Microsoft 国内",
-        "dns-apple-cn" to "Apple 国内",
-        "dns-steam-cn" to "Steam 国内",
         "dns-fake-cn" to "DNS 国内",
         "dns-fake-foreign" to "DNS 国外",
         "custom-builtinai" to "AI",
@@ -161,9 +159,7 @@ object ConnectionLabels {
         "custom-builtingithub" to "GitHub",
         "custom-builtinonedrive" to "OneDrive",
         "custom-builtinmicrosoft" to "Microsoft",
-        "custom-builtinapple" to "Apple",
         "custom-builtintelegramdomain" to "Telegram 域名",
-        "custom-builtinsteam" to "Steam",
         "custom-builtintelegram" to "Telegram IP",
     )
 

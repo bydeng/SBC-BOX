@@ -10,12 +10,13 @@ data class BuiltInRuleDefinition(
 /**
  * Reference-profile routing categories that use the app's per-rule node model.
  *
- * Direct-only categories (private, Microsoft/Apple/Steam CN, China IP and the
+ * Direct-only categories (private, Microsoft CN, China IP and the
  * foreign fallback) stay in ConfigBuilder because custom rules target proxy
  * nodes rather than the built-in direct/block outbounds.
  */
 object BuiltInRuleCatalog {
-    const val VERSION = 3
+    const val VERSION = 4
+    val retiredIds = setOf("builtin-apple", "builtin-steam")
 
     val definitions = listOf(
         BuiltInRuleDefinition(
@@ -55,22 +56,10 @@ object BuiltInRuleCatalog {
             sourceUrl = RuleSources.microsoft,
         ),
         BuiltInRuleDefinition(
-            id = "builtin-apple",
-            name = "Apple",
-            assetName = "apple.srs",
-            sourceUrl = RuleSources.apple,
-        ),
-        BuiltInRuleDefinition(
             id = "builtin-telegram-domain",
             name = "Telegram 域名",
             assetName = "telegram-domain.srs",
             sourceUrl = RuleSources.telegramDomain,
-        ),
-        BuiltInRuleDefinition(
-            id = "builtin-steam",
-            name = "Steam",
-            assetName = "steam.srs",
-            sourceUrl = RuleSources.steam,
         ),
         BuiltInRuleDefinition(
             id = "builtin-telegram",
@@ -116,7 +105,9 @@ object BuiltInRuleCatalog {
             )
         }
         val userRules = stored.filter { rule ->
-            rule.id !in builtInIds && rule.sourceUrl.trim() !in canonicalUrls
+            rule.id !in retiredIds &&
+                rule.id !in builtInIds &&
+                rule.sourceUrl.trim() !in canonicalUrls
         }
         return canonical + userRules
     }

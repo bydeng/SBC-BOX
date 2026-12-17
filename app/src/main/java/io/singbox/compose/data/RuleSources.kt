@@ -20,13 +20,9 @@ object RuleSources {
     val github = url("geo/geosite/github.srs")
     val onedrive = url("geo/geosite/onedrive.srs")
     val microsoft = url("geo/geosite/microsoft.srs")
-    val apple = url("geo/geosite/apple.srs")
     val telegramDomain = url("geo/geosite/telegram.srs")
-    val steam = url("geo/geosite/steam.srs")
     val privateDomains = url("geo/geosite/private.srs")
     val microsoftCn = url("geo/geosite/microsoft@cn.srs")
-    val appleCn = url("geo/geosite/apple@cn.srs")
-    val steamCn = url("geo/geosite/steam@cn.srs")
     val geolocationNotCn = url("geo/geosite/geolocation-!cn.srs")
     val fakeIpFilterCn = "$QICHIYUHUB_ROOT/rules/fakeipfilter-cn.json"
     val fakeIpFilterNotCn = "$QICHIYUHUB_ROOT/rules/fakeipfilter-!cn.json"

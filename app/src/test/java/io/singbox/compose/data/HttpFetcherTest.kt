@@ -210,7 +210,7 @@ class HttpFetcherTest {
     }
 
     private fun request(
-        url: String,
+        url: String = "https://updates.example.test/file",
         maxBytes: Long = 1024L * 1024L,
         headers: Map<String, String> = emptyMap(),
     ): HttpRequestSpec = HttpRequestSpec(

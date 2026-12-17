@@ -241,18 +241,23 @@ internal fun FlClashAppProxyDialog(
                 }
                 items(filtered, key = { it.packageName }) { app ->
                     val checked = app.packageName in selected
+                    fun setChecked(shouldCheck: Boolean) {
+                        selected = if (shouldCheck) {
+                            selected + app.packageName
+                        } else {
+                            selected - app.packageName
+                        }
+                    }
                     FlClashCard(
-                        onClick = {
-                            selected = if (checked) {
-                                selected - app.packageName
-                            } else {
-                                selected + app.packageName
-                            }
-                        },
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { setChecked(!checked) }
+                                    .padding(vertical = 3.dp),
+                            ) {
                                 Text(
                                     app.label,
                                     style = MaterialTheme.typography.titleMedium,
@@ -282,13 +287,7 @@ internal fun FlClashAppProxyDialog(
                             }
                             Checkbox(
                                 checked = checked,
-                                onCheckedChange = { shouldCheck ->
-                                    selected = if (shouldCheck) {
-                                        selected + app.packageName
-                                    } else {
-                                        selected - app.packageName
-                                    }
-                                },
+                                onCheckedChange = ::setChecked,
                                 modifier = Modifier.size(42.dp),
                             )
                         }

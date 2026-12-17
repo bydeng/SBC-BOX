@@ -1,8 +1,10 @@
 package io.singbox.compose.ui.flclash
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -295,14 +297,19 @@ internal fun FlClashProfilesScreen(
                     snapshot.selectedProfile,
                 ).withoutNodeFlagEmoji()
                 val effective = rule.enabled && snapshot.routing.mode == RoutingMode.RULES
-                FlClashCard(onClick = { onOpenRuleEditor(rule.id) }) {
+                FlClashCard {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .alpha(if (effective) 1f else 0.58f),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { onOpenRuleEditor(rule.id) }
+                                .padding(vertical = 3.dp),
+                        ) {
                             Text(
                                 rule.name.ifBlank { "自定义规则" },
                                 style = MaterialTheme.typography.titleMedium,
@@ -326,7 +333,13 @@ internal fun FlClashProfilesScreen(
                                 callbacks.onToggleCustomRule(rule.id, checked)
                             },
                         )
-                        FlClashChevron()
+                        Box(
+                            modifier = Modifier
+                                .clickable { onOpenRuleEditor(rule.id) }
+                                .padding(start = 4.dp),
+                        ) {
+                            FlClashChevron()
+                        }
                     }
                 }
             }

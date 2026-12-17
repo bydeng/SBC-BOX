@@ -125,19 +125,21 @@ internal fun FlClashSettingRow(
     trailing: @Composable () -> Unit = {},
 ) {
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(
-                if (onClick != null) {
-                    Modifier.clickable(onClick = onClick)
-                } else {
-                    Modifier
-                },
-            )
-            .padding(vertical = 8.dp),
+        modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .then(
+                    if (onClick != null) {
+                        Modifier.clickable(onClick = onClick)
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(vertical = 8.dp),
+        ) {
             Text(
                 title,
                 style = MaterialTheme.typography.titleMedium,
@@ -157,7 +159,13 @@ internal fun FlClashSettingRow(
         Spacer(Modifier.width(8.dp))
         trailing()
         if (showChevron && onClick != null) {
-            FlClashChevron()
+            Box(
+                modifier = Modifier
+                    .clickable(onClick = onClick)
+                    .padding(vertical = 8.dp),
+            ) {
+                FlClashChevron()
+            }
         }
     }
 }

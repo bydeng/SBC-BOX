@@ -25,14 +25,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.singbox.compose.R
+import io.singbox.compose.core.ServiceController
 import io.singbox.compose.core.VpnConnectionState
 import io.singbox.compose.core.VpnStatus
 import io.singbox.compose.data.AppProxyMode
@@ -45,6 +48,7 @@ import io.singbox.compose.data.SubscriptionDraft
 import io.singbox.compose.data.ThemeMode
 import io.singbox.compose.data.TunImplementation
 import io.singbox.compose.data.UiSnapshot
+import kotlinx.coroutines.launch
 
 data class FlClashCallbacks(
     val onToggleConnection: () -> Unit,
@@ -111,6 +115,22 @@ fun FlClashMainScreen(
     var detail by rememberSaveable { mutableStateOf(FlClashDetail.NONE) }
     var editingRuleId by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    fun toggleConnectionFromUi() {
+        if (connection.status == VpnStatus.CONNECTED ||
+            connection.status == VpnStatus.CONNECTING
+        ) {
+            ServiceController.stop(context)
+        } else if (snapshot.selectedProfile == null) {
+            scope.launch {
+                snackbar.showSnackbar("请先导入并选择一个节点")
+            }
+            tab = FlClashTab.PROXIES
+        } else {
+            callbacks.onToggleConnection()
+        }
+    }
     BackHandler(
         enabled = detail == FlClashDetail.IMPORT ||
             (detail == FlClashDetail.NONE && tab != FlClashTab.DASHBOARD),
@@ -161,7 +181,7 @@ fun FlClashMainScreen(
             if (detail == FlClashDetail.NONE && tab == FlClashTab.DASHBOARD) {
                 FlClashConnectButton(
                     status = connection.status,
-                    onClick = callbacks.onToggleConnection,
+                    onClick = ::toggleConnectionFromUi,
                 )
             }
         },

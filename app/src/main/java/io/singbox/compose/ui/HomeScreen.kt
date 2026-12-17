@@ -204,7 +204,7 @@ private fun ConnectionHero(
     val detail = when {
         connected -> formatElapsed(elapsed)
         connection.message.isNotBlank() -> connection.message
-        connection.status == VpnStatus.CONNECTING -> selected?.name.orEmpty()
+        connection.status == VpnStatus.CONNECTING -> selected?.compactDisplayName().orEmpty()
         else -> "轻触电源按钮开始连接"
     }
 
@@ -941,13 +941,7 @@ private fun flagOf(first: Char, second: Char): String {
 }
 
 private fun ProxyProfile.listDisplayName(): String {
-    var value = name.trim()
-    while (value.isNotEmpty()) {
-        val first = value.codePointAt(0)
-        if (first !in 0x1F1E6..0x1F1FF) break
-        value = value.substring(Character.charCount(first)).trimStart()
-    }
-    return value.ifBlank { name }
+    return compactDisplayName()
 }
 
 private fun formatElapsed(seconds: Long): String {

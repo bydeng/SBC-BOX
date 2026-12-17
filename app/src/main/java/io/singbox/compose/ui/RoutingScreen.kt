@@ -308,7 +308,7 @@ fun RoutingScreen(
                             rule,
                             snapshot.profiles,
                             snapshot.selectedProfile,
-                        ),
+                        ).withoutNodeFlagEmoji(),
                         enabled = routing.mode == RoutingMode.RULES,
                         onClick = { editorRequest = RuleEditorRequest(rule) },
                         onToggle = { onToggleCustomRule(rule.id, it) },

@@ -105,7 +105,7 @@ fun ConnectionsScreen(
                     },
                 )
                 Text(
-                    connection.nodeName.ifBlank {
+                    connection.nodeName.withoutNodeFlagEmoji().ifBlank {
                         when (connection.status) {
                             VpnStatus.CONNECTED -> "实时连接监视"
                             VpnStatus.CONNECTING -> "正在建立连接"
@@ -654,7 +654,7 @@ private fun ConnectionNodePill(
                 modifier = Modifier.size(10.dp),
             )
             Text(
-                nodeName,
+                nodeName.withoutNodeFlagEmoji().ifBlank { "未知节点" },
                 modifier = Modifier
                     .padding(start = 3.dp)
                     .widthIn(max = 108.dp),

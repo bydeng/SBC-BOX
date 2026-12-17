@@ -322,7 +322,7 @@ fun NodesScreen(
 
     detailProfile?.let { profile ->
         SecondaryDialog(
-            title = profile.name.ifBlank { "节点详情" },
+            title = profile.compactDisplayName().ifBlank { "节点详情" },
             onDismissRequest = { detailProfile = null },
             confirmText = "选择",
             onConfirm = {
@@ -1268,13 +1268,7 @@ internal fun latencyColor(latency: Int?): androidx.compose.ui.graphics.Color = w
 }
 
 internal fun ProxyProfile.compactDisplayName(): String {
-    var value = name.trim()
-    while (value.isNotEmpty()) {
-        val first = value.codePointAt(0)
-        if (first !in 0x1F1E6..0x1F1FF) break
-        value = value.substring(Character.charCount(first)).trimStart()
-    }
-    return value.ifBlank { name }
+    return name.withoutNodeFlagEmoji().ifBlank { "未命名节点" }
 }
 
 private fun regionLabel(name: String): String? =

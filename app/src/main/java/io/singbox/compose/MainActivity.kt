@@ -106,8 +106,14 @@ class MainActivity : ComponentActivity() {
                                 viewModel.selectProfile(id)
                                 if (changed) restartVpnNow()
                             },
+                            onDeleteProfile = {
+                                viewModel.deleteProfile(it)
+                                markRestartRequiredIfActive()
+                            },
                             onLatencies = viewModel::updateLatencies,
                             onFavorite = viewModel::setFavorite,
+                            onNodeSort = viewModel::setNodeSortOrder,
+                            onImport = viewModel::importProfiles,
                             onRoutingMode = {
                                 viewModel.setRoutingMode(it)
                                 markRestartRequiredIfActive()
@@ -128,9 +134,59 @@ class MainActivity : ComponentActivity() {
                             },
                             onUpdateAllSubscriptions = ::updateAllSubscriptions,
                             onUpdateSubscription = ::updateSubscription,
+                            onAddCustomRule = {
+                                viewModel.addCustomRule(it)
+                                markRestartRequiredIfActive()
+                            },
+                            onUpdateCustomRules = {
+                                viewModel.replaceCustomRules(it)
+                                markRestartRequiredIfActive()
+                            },
+                            onDeleteCustomRule = {
+                                viewModel.deleteCustomRule(it)
+                                markRestartRequiredIfActive()
+                            },
                             onToggleCustomRule = { id, enabled ->
                                 viewModel.setCustomRuleEnabled(id, enabled)
                                 markRestartRequiredIfActive()
+                            },
+                            onAppProxy = { mode, packages ->
+                                viewModel.setAppProxy(mode, packages)
+                                ensureVpnForAppProxy()
+                                markRestartRequiredIfActive()
+                            },
+                            onConfirmAppListAccess = viewModel::confirmAppListAccess,
+                            onBlockedWifi = {
+                                viewModel.setBlockedWifi(it)
+                                markRestartRequiredIfActive()
+                            },
+                            onDnsSettings = { direct, remote ->
+                                viewModel.setDnsSettings(direct, remote)
+                                markRestartRequiredIfActive()
+                            },
+                            onRuntimeMode = {
+                                viewModel.setRuntimeMode(it)
+                                markRestartRequiredIfActive()
+                            },
+                            onTunMode = {
+                                viewModel.setTunImplementation(it)
+                                markRestartRequiredIfActive()
+                            },
+                            onIpv6 = {
+                                viewModel.setIpv6Enabled(it)
+                                markRestartRequiredIfActive()
+                            },
+                            onAllowLan = {
+                                viewModel.setAllowLan(it)
+                                markRestartRequiredIfActive()
+                            },
+                            onProxyPort = {
+                                viewModel.setProxyPort(it)
+                                markRestartRequiredIfActive()
+                            },
+                            onClearCache = ::clearCache,
+                            onCloseAllConnections = {
+                                ServiceController.closeConnections(this@MainActivity)
                             },
                             onTheme = viewModel::updateTheme,
                             onStyleMode = { mode ->

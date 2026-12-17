@@ -52,6 +52,34 @@ class UiStyleModeStore(context: Context) {
     }
 }
 
+internal enum class FlClashProxyLayout(val label: String) {
+    CARD("卡片"),
+    LIST("列表"),
+}
+
+internal class FlClashProxyLayoutStore(context: Context) {
+    private val preferences = context.applicationContext.getSharedPreferences(
+        PROXY_LAYOUT_PREFERENCES_NAME,
+        Context.MODE_PRIVATE,
+    )
+
+    fun load(): FlClashProxyLayout = runCatching {
+        FlClashProxyLayout.valueOf(
+            preferences.getString(KEY_PROXY_LAYOUT, FlClashProxyLayout.CARD.name)
+                ?: FlClashProxyLayout.CARD.name,
+        )
+    }.getOrDefault(FlClashProxyLayout.CARD)
+
+    fun save(layout: FlClashProxyLayout) {
+        preferences.edit().putString(KEY_PROXY_LAYOUT, layout.name).apply()
+    }
+
+    private companion object {
+        const val PROXY_LAYOUT_PREFERENCES_NAME = "flclash_proxy_layout"
+        const val KEY_PROXY_LAYOUT = "layout"
+    }
+}
+
 object FlClashDimens {
     val ScreenPadding = 16.dp
     val CardPadding = 14.dp
@@ -59,6 +87,8 @@ object FlClashDimens {
     val CardCorner = 16.dp
     val LargeCorner = 20.dp
     val PillCorner = 999.dp
+    val CardBorderWidth = 1.dp
+    val CardElevation = 1.dp
 }
 
 @Immutable
@@ -87,19 +117,19 @@ private val FlClashLightColors = lightColorScheme(
     onTertiary = Color.White,
     tertiaryContainer = Color(0xFFDDE5FF),
     onTertiaryContainer = Color(0xFF17233B),
-    background = Color(0xFFF7F9FC),
+    background = Color(0xFFEFF2F6),
     onBackground = Color(0xFF17212B),
     surface = Color.White,
     onSurface = Color(0xFF17212B),
-    surfaceVariant = Color(0xFFEAF0F6),
+    surfaceVariant = Color(0xFFE7EDF4),
     onSurfaceVariant = Color(0xFF536273),
     outline = Color(0xFF718096),
     outlineVariant = Color(0xFFD6E0EA),
     surfaceContainerLowest = Color.White,
     surfaceContainerLow = Color.White,
-    surfaceContainer = Color(0xFFF0F4F8),
-    surfaceContainerHigh = Color(0xFFE9EFF5),
-    surfaceContainerHighest = Color(0xFFE2E9F0),
+    surfaceContainer = Color(0xFFFFFFFF),
+    surfaceContainerHigh = Color(0xFFE9EEF4),
+    surfaceContainerHighest = Color(0xFFE1E8F0),
     error = Color(0xFFBA1A1A),
     onError = Color.White,
     errorContainer = Color(0xFFFFDAD6),
@@ -119,19 +149,19 @@ private val FlClashDarkColors = darkColorScheme(
     onTertiary = Color(0xFF23305A),
     tertiaryContainer = Color(0xFF3A4875),
     onTertiaryContainer = Color(0xFFDDE5FF),
-    background = Color(0xFF0F1419),
+    background = Color(0xFF0B0F14),
     onBackground = Color(0xFFE6EDF5),
-    surface = Color(0xFF181E25),
+    surface = Color(0xFF161C24),
     onSurface = Color(0xFFE6EDF5),
-    surfaceVariant = Color(0xFF222B35),
+    surfaceVariant = Color(0xFF202832),
     onSurfaceVariant = Color(0xFFAAB8C8),
     outline = Color(0xFF7C8EA3),
     outlineVariant = Color(0xFF3A4756),
-    surfaceContainerLowest = Color(0xFF0B1015),
-    surfaceContainerLow = Color(0xFF151B22),
-    surfaceContainer = Color(0xFF1B232C),
-    surfaceContainerHigh = Color(0xFF222C37),
-    surfaceContainerHighest = Color(0xFF2B3642),
+    surfaceContainerLowest = Color(0xFF080C10),
+    surfaceContainerLow = Color(0xFF121820),
+    surfaceContainer = Color(0xFF161C24),
+    surfaceContainerHigh = Color(0xFF202832),
+    surfaceContainerHighest = Color(0xFF293440),
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005),
     errorContainer = Color(0xFF93000A),

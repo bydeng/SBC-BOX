@@ -1,6 +1,7 @@
 package io.singbox.compose.ui.flclash
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +48,8 @@ import io.singbox.compose.core.VpnConnectionState
 import io.singbox.compose.core.VpnStatus
 import io.singbox.compose.data.RoutingMode
 import io.singbox.compose.data.UiSnapshot
+import io.singbox.compose.ui.compactDisplayName
+import io.singbox.compose.ui.withoutNodeFlagEmoji
 import java.util.Locale
 import kotlinx.coroutines.delay
 
@@ -55,6 +58,8 @@ internal fun FlClashDashboard(
     snapshot: UiSnapshot,
     connection: VpnConnectionState,
     callbacks: FlClashCallbacks,
+    onOpenConnections: () -> Unit,
+    onOpenProxies: () -> Unit,
 ) {
     val traffic by ConnectionStateBus.traffic.collectAsStateWithLifecycle()
     val latency by LatencyTestBus.state.collectAsStateWithLifecycle()
@@ -91,7 +96,7 @@ internal fun FlClashDashboard(
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 Text(
-                    selected?.name.orEmpty().ifBlank { "尚未选择节点" },
+                    selected?.compactDisplayName().orEmpty().ifBlank { "尚未选择节点" },
                     modifier = Modifier.padding(top = 3.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -138,10 +143,25 @@ internal fun FlClashDashboard(
 
         item(span = { GridItemSpan(maxLineSpan) }) {
             FlClashCurrentNodeCard(
-                name = selected?.name.orEmpty().ifBlank { "未选择节点" },
+                name = selected?.compactDisplayName().orEmpty().ifBlank { "未选择节点" },
                 protocol = selected?.type?.label.orEmpty().ifBlank { "—" },
                 latency = selected?.latencyMs,
+                onClick = onOpenProxies,
             )
+        }
+
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            FlClashSectionCard(
+                title = "连接明细",
+                subtitle = "查看当前连接域名、规则、节点和流量",
+                onClick = onOpenConnections,
+            ) {
+                Text(
+                    "已连接与已断开记录分组显示，可隐藏直连或断开全部连接。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -168,6 +188,10 @@ private fun FlClashStatusCard(
         } else {
             MaterialTheme.colorScheme.surfaceContainer
         },
+        border = BorderStroke(
+            FlClashDimens.CardBorderWidth,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+        ),
     ) {
         Row(
             modifier = Modifier.padding(FlClashDimens.CardPadding),
@@ -211,7 +235,8 @@ private fun FlClashStatusCard(
                 )
                 Text(
                     if (connected) {
-                        "${connection.nodeName.ifBlank { "当前节点" }} · ${formatElapsed(elapsedSeconds)}"
+                        "${connection.nodeName.withoutNodeFlagEmoji().ifBlank { "当前节点" }} · " +
+                            formatElapsed(elapsedSeconds)
                     } else {
                         connection.message.ifBlank { "轻触右下角按钮开始连接" }
                     },
@@ -388,8 +413,9 @@ private fun FlClashCurrentNodeCard(
     name: String,
     protocol: String,
     latency: Int?,
+    onClick: () -> Unit,
 ) {
-    FlClashPanel(title = "当前节点", subtitle = "已选线路") {
+    FlClashPanel(title = "当前节点", subtitle = "已选线路 · 点击管理", onClick = onClick) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -424,29 +450,27 @@ private fun FlClashCurrentNodeCard(
 private fun FlClashPanel(
     title: String,
     subtitle: String,
+    onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(FlClashDimens.LargeCorner),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 1.dp,
-    ) {
-        Column(modifier = Modifier.padding(FlClashDimens.CardPadding)) {
+    FlClashCard(onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 title,
+                modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.SemiBold,
             )
-            Text(
-                subtitle,
-                modifier = Modifier.padding(top = 1.dp, bottom = 10.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            content()
+            if (onClick != null) FlClashChevron()
         }
+        Text(
+            subtitle,
+            modifier = Modifier.padding(top = 1.dp, bottom = 10.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        content()
     }
 }
 

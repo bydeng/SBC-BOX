@@ -793,11 +793,7 @@ private fun AppProxyAppRow(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = shape,
-        color = if (checked) {
-            semantic.sageSoft.copy(alpha = if (dark) 0.82f else 0.72f)
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
+        color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
             if (checked) {
@@ -806,7 +802,7 @@ private fun AppProxyAppRow(
                 semantic.line.copy(alpha = if (dark) 0.62f else 0.52f)
             },
         ),
-        shadowElevation = if (checked) 0.dp else 1.dp,
+        shadowElevation = 1.dp,
         tonalElevation = 0.dp,
     ) {
         Row(

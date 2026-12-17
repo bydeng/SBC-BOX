@@ -552,21 +552,28 @@ private fun NodeSearchResultRow(
     val semantic = AppSemanticColors
     val dark = LocalIsDarkTheme.current
     val shape = RoundedCornerShape(13.dp)
+    val selectedBorder = if (dark) MaterialTheme.colorScheme.primary else semantic.sage
+    val checkBackground = if (dark) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        androidx.compose.ui.graphics.Color(0xFF416B58)
+    }
+    val checkForeground = if (dark) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        androidx.compose.ui.graphics.Color.White
+    }
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .clickable(onClick = onClick),
         shape = shape,
-        color = if (selected) {
-            semantic.sageSoft.copy(alpha = if (dark) 0.82f else 0.72f)
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
+        color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
             if (selected) {
-                semantic.sage
+                selectedBorder
             } else {
                 semantic.line.copy(alpha = if (dark) 0.62f else 0.5f)
             },
@@ -615,6 +622,23 @@ private fun NodeSearchResultRow(
                     color = semantic.muted,
                     maxLines = 1,
                 )
+            }
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .size(17.dp)
+                        .clip(CircleShape)
+                        .background(checkBackground),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_check),
+                        contentDescription = "当前节点",
+                        tint = checkForeground,
+                        modifier = Modifier.size(10.dp),
+                    )
+                }
+                Spacer(Modifier.size(4.dp))
             }
             profile.latencyMs?.let { latency ->
                 Text(
@@ -958,7 +982,6 @@ internal fun NodeCard(
     val semantic = AppSemanticColors
     val dark = LocalIsDarkTheme.current
     val shape = RoundedCornerShape(16.dp)
-    val selectedBackground = semantic.sageSoft.copy(alpha = if (dark) 0.82f else 0.72f)
     val selectedBorder = if (dark) MaterialTheme.colorScheme.primary else semantic.sage
     val checkBackground = if (dark) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color(0xFF416B58)
     val checkForeground = if (dark) MaterialTheme.colorScheme.onPrimary else androidx.compose.ui.graphics.Color.White
@@ -966,7 +989,7 @@ internal fun NodeCard(
         modifier = modifier
             .fillMaxWidth(),
         shape = shape,
-        color = if (selected) selectedBackground else MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
             if (selected) {

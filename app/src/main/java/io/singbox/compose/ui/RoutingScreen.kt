@@ -815,11 +815,7 @@ private fun TargetAutoRow(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = if (selected) {
-            semantic.sageSoft.copy(alpha = if (dark) 0.82f else 0.72f)
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             1.dp,
             if (selected) selectedBorder else semantic.line.copy(alpha = if (dark) 0.68f else 0.58f),
@@ -888,11 +884,7 @@ private fun TargetProfileRow(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = if (selected) {
-            semantic.sageSoft.copy(alpha = if (dark) 0.82f else 0.72f)
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             1.dp,
             if (selected) selectedBorder else semantic.line.copy(alpha = if (dark) 0.68f else 0.58f),

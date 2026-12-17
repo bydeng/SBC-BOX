@@ -1,11 +1,11 @@
 package io.singbox.compose.update
 
 import io.singbox.compose.BuildConfig
-import io.singbox.compose.data.AppNetworking
-import java.net.URL
+import io.singbox.compose.data.DEFAULT_JSON_MAX_BYTES
+import io.singbox.compose.data.HttpFetcher
+import io.singbox.compose.data.HttpRequestSpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 
 data class KernelRelease(
     val version: String,
@@ -15,34 +15,30 @@ data class KernelRelease(
 )
 
 class KernelUpdater {
+    private val network = HttpFetcher.create()
+
     suspend fun check(currentVersion: String): KernelRelease = withContext(Dispatchers.IO) {
-        val connection = AppNetworking.openConnection(URL(LATEST_RELEASE_URL))
-        try {
-            connection.connectTimeout = 15_000
-            connection.readTimeout = 20_000
-            connection.setRequestProperty("Accept", "application/vnd.github+json")
-            connection.setRequestProperty(
-                "User-Agent",
-                "SBC-BOX/${BuildConfig.VERSION_NAME}",
-            )
-            if (connection.responseCode !in 200..299) {
-                error("检查官方内核失败（HTTP ${connection.responseCode}）")
-            }
-            val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-            val version = release.optString("tag_name").removePrefix("v").trim()
-            KernelRelease(
-                version = version,
-                publishedAt = release.optString("published_at"),
-                releaseNotes = release.opt("body")
-                    ?.takeUnless { it == JSONObject.NULL }
-                    ?.toString()
-                    ?.trim()
-                    .orEmpty(),
-                updateAvailable = VersionComparator.isNewer(version, currentVersion),
-            )
-        } finally {
-            connection.disconnect()
-        }
+        val release = network.getJson(
+            HttpRequestSpec(
+                url = LATEST_RELEASE_URL,
+                connectTimeoutMs = 15_000,
+                readTimeoutMs = 20_000,
+                maxResponseBytes = DEFAULT_JSON_MAX_BYTES,
+                accept = "application/vnd.github+json",
+                userAgent = "SBC-BOX/${BuildConfig.VERSION_NAME}",
+            ),
+        )
+        val version = release.optString("tag_name").removePrefix("v").trim()
+        KernelRelease(
+            version = version,
+            publishedAt = release.optString("published_at"),
+            releaseNotes = release.opt("body")
+                ?.takeUnless { it == org.json.JSONObject.NULL }
+                ?.toString()
+                ?.trim()
+                .orEmpty(),
+            updateAvailable = VersionComparator.isNewer(version, currentVersion),
+        )
     }
 
     private companion object {

@@ -165,7 +165,7 @@ fun NodesScreen(
         contentPadding = PaddingValues(bottom = 24.dp),
     ) {
         item(key = "header") {
-            Column(modifier = Modifier.padding(horizontal = 18.dp)) {
+            Column(modifier = Modifier.padding(horizontal = AppDimens.ScreenHorizontal)) {
                 Spacer(Modifier.height(9.dp))
                 ScreenHeader(
                     title = "节点",
@@ -246,7 +246,7 @@ fun NodesScreen(
                         Spacer(Modifier.size(6.dp))
                         Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(AppDimens.BadgeCorner))
                                 .clickable { onUpdateSubscription(activeSection.id) }
                                 .padding(horizontal = 4.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -302,7 +302,7 @@ fun NodesScreen(
                     onFavorite = { onFavorite(profile.id, !profile.favorite) },
                     onMore = { detailProfile = profile },
                     modifier = Modifier
-                        .padding(horizontal = 18.dp)
+                        .padding(horizontal = AppDimens.ScreenHorizontal)
                         .padding(bottom = 4.dp),
                     latencyError = latencyState.errors[profile.id],
                 )
@@ -370,9 +370,9 @@ private fun NodeSortMenu(
     Box {
         Surface(
             modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(AppDimens.BadgeCorner))
                 .clickable { expanded = true },
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(AppDimens.BadgeCorner),
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.76f),
             border = androidx.compose.foundation.BorderStroke(
                 1.dp,
@@ -525,7 +525,7 @@ private fun NodeSearchDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(AppDimens.ListSpacing),
                 ) {
                     items(
                         items = results,
@@ -551,18 +551,10 @@ private fun NodeSearchResultRow(
 ) {
     val semantic = AppSemanticColors
     val dark = LocalIsDarkTheme.current
-    val shape = RoundedCornerShape(13.dp)
-    val selectedBorder = if (dark) MaterialTheme.colorScheme.primary else semantic.sage
-    val checkBackground = if (dark) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        androidx.compose.ui.graphics.Color(0xFF416B58)
-    }
-    val checkForeground = if (dark) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        androidx.compose.ui.graphics.Color.White
-    }
+    val shape = RoundedCornerShape(AppDimens.CardCorner)
+    val selectedBorder = semantic.sage
+    val checkBackground = semantic.accentStrong
+    val checkForeground = semantic.onAccentStrong
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -572,11 +564,7 @@ private fun NodeSearchResultRow(
         color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            if (selected) {
-                selectedBorder
-            } else {
-                semantic.line.copy(alpha = if (dark) 0.62f else 0.5f)
-            },
+            if (selected) selectedBorder else semantic.cardBorder(dark),
         ),
         tonalElevation = 0.dp,
     ) {
@@ -924,12 +912,13 @@ internal fun SubscriptionChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val deep = if (LocalIsDarkTheme.current) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color(0xFF416B58)
+    val semantic = AppSemanticColors
+    val deep = semantic.accentStrong
     Surface(
         modifier = Modifier
-            .clip(RoundedCornerShape(13.dp))
+            .clip(RoundedCornerShape(AppDimens.ChipCorner))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(13.dp),
+        shape = RoundedCornerShape(AppDimens.ChipCorner),
         color = if (selected) deep else MaterialTheme.colorScheme.surface.copy(alpha = 0.76f),
         border = if (selected) null else androidx.compose.foundation.BorderStroke(
             1.dp,
@@ -942,15 +931,7 @@ internal fun SubscriptionChip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            val tint = if (selected) {
-                if (LocalIsDarkTheme.current) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    androidx.compose.ui.graphics.Color.White
-                }
-            } else {
-                AppSemanticColors.muted
-            }
+            val tint = if (selected) semantic.onAccentStrong else semantic.muted
             Icon(
                 painterResource(iconRes),
                 contentDescription = null,
@@ -981,24 +962,24 @@ internal fun NodeCard(
 ) {
     val semantic = AppSemanticColors
     val dark = LocalIsDarkTheme.current
-    val shape = RoundedCornerShape(16.dp)
-    val selectedBorder = if (dark) MaterialTheme.colorScheme.primary else semantic.sage
-    val checkBackground = if (dark) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color(0xFF416B58)
-    val checkForeground = if (dark) MaterialTheme.colorScheme.onPrimary else androidx.compose.ui.graphics.Color.White
+    val shape = RoundedCornerShape(AppDimens.CardCorner)
+    val selectedBorder = semantic.sage
+    val checkBackground = semantic.accentStrong
+    val checkForeground = semantic.onAccentStrong
     Surface(
         modifier = modifier
             .fillMaxWidth(),
         shape = shape,
         color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(
-            1.dp,
+            AppDimens.BorderWidth,
             if (selected) {
                 selectedBorder
             } else {
-                semantic.line.copy(alpha = if (dark) 0.68f else 0.58f)
+                semantic.cardBorder(dark)
             },
         ),
-        shadowElevation = 2.dp,
+        shadowElevation = AppDimens.CardElevation,
         tonalElevation = 0.dp,
     ) {
         Row(
@@ -1022,8 +1003,8 @@ internal fun NodeCard(
                 Text(
                     profile.compactDisplayName(),
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 13.5.sp,
-                        lineHeight = 17.sp,
+                        fontSize = AppTextSizes.ItemTitle,
+                        lineHeight = AppTextSizes.ItemTitleLine,
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
@@ -1037,8 +1018,8 @@ internal fun NodeCard(
                     },
                     modifier = Modifier.padding(top = 1.dp),
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 9.sp,
-                        lineHeight = 11.sp,
+                        fontSize = AppTextSizes.ItemMeta,
+                        lineHeight = AppTextSizes.ItemMetaLine,
                     ),
                     color = semantic.muted,
                     letterSpacing = 0.sp,
@@ -1189,15 +1170,14 @@ private fun ImportNodesDialog(
                     ImportMode.LOCAL_NODES to "导入节点",
                 ).forEach { (value, label) ->
                     val active = mode == value
-                    val dark = LocalIsDarkTheme.current
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .height(36.dp)
-                            .clip(RoundedCornerShape(13.dp))
+                            .clip(RoundedCornerShape(AppDimens.ChipCorner))
                             .background(
                                 if (active) {
-                                    if (dark) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color(0xFF416B58)
+                                    AppSemanticColors.accentStrong
                                 } else {
                                     androidx.compose.ui.graphics.Color.Transparent
                                 },
@@ -1213,7 +1193,7 @@ private fun ImportNodesDialog(
                             label,
                             style = MaterialTheme.typography.labelLarge,
                             color = if (active) {
-                                if (dark) MaterialTheme.colorScheme.onPrimary else androidx.compose.ui.graphics.Color.White
+                                AppSemanticColors.onAccentStrong
                             } else {
                                 AppSemanticColors.muted
                             },

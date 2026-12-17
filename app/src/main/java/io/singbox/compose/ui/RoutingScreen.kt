@@ -158,7 +158,7 @@ fun RoutingScreen(
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp)
+            .padding(horizontal = AppDimens.ScreenHorizontal)
             .padding(bottom = 26.dp),
     ) {
         Spacer(Modifier.height(9.dp))
@@ -300,7 +300,7 @@ fun RoutingScreen(
                 )
             }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(AppDimens.ListSpacing)) {
                 snapshot.customRules.forEach { rule ->
                     CustomRuleCard(
                         rule = rule,
@@ -336,7 +336,7 @@ private fun CustomRuleCard(
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (rule.enabled && enabled) 1f else 0.55f),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(AppDimens.CardCorner),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             1.dp,
@@ -365,8 +365,8 @@ private fun CustomRuleCard(
                     .weight(1f)
                     .padding(start = 9.dp, end = 6.dp),
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 13.5.sp,
-                    lineHeight = 17.sp,
+                    fontSize = AppTextSizes.ItemTitle,
+                    lineHeight = AppTextSizes.ItemTitleLine,
                 ),
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -562,7 +562,7 @@ private fun CustomRuleEditorPage(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp)
+            .padding(horizontal = AppDimens.ScreenHorizontal)
             .padding(bottom = 28.dp),
     ) {
         Spacer(Modifier.height(9.dp))
@@ -630,7 +630,7 @@ private fun CustomRuleEditorPage(
             label = { Text("规则名称") },
             placeholder = { Text("例如 Netflix-US") },
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(AppDimens.CardCorner),
         )
         Spacer(Modifier.height(9.dp))
         OutlinedTextField(
@@ -643,7 +643,7 @@ private fun CustomRuleEditorPage(
             label = { Text("规则地址") },
             placeholder = { Text("https://…/rule.srs") },
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(AppDimens.CardCorner),
         )
         Spacer(Modifier.height(13.dp))
         SectionLabel("目标节点", modifier = Modifier.padding(horizontal = 4.dp))
@@ -757,7 +757,7 @@ private fun TargetNodePicker(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(360.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(AppDimens.ListSpacing),
             contentPadding = PaddingValues(vertical = 2.dp),
         ) {
             item(key = "automatic") {
@@ -780,7 +780,7 @@ private fun TargetNodePicker(
                 item(key = "empty") {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(AppDimens.CardCorner),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(
                             1.dp,
@@ -811,16 +811,16 @@ private fun TargetAutoRow(
 ) {
     val semantic = AppSemanticColors
     val dark = LocalIsDarkTheme.current
-    val selectedBorder = if (dark) MaterialTheme.colorScheme.primary else semantic.sage
+    val selectedBorder = semantic.sage
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(AppDimens.CardCorner),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(
-            1.dp,
-            if (selected) selectedBorder else semantic.line.copy(alpha = if (dark) 0.68f else 0.58f),
+            AppDimens.BorderWidth,
+            if (selected) selectedBorder else semantic.cardBorder(dark),
         ),
-        shadowElevation = 2.dp,
+        shadowElevation = AppDimens.CardElevation,
         tonalElevation = 0.dp,
     ) {
         Row(
@@ -845,8 +845,8 @@ private fun TargetAutoRow(
                 Text(
                     "跟随主节点",
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 13.5.sp,
-                        lineHeight = 17.sp,
+                        fontSize = AppTextSizes.ItemTitle,
+                        lineHeight = AppTextSizes.ItemTitleLine,
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
@@ -857,8 +857,8 @@ private fun TargetAutoRow(
                     "随软件当前默认节点自动切换",
                     modifier = Modifier.padding(top = 1.dp),
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 9.sp,
-                        lineHeight = 11.sp,
+                        fontSize = AppTextSizes.ItemMeta,
+                        lineHeight = AppTextSizes.ItemMetaLine,
                     ),
                     color = semantic.muted,
                     letterSpacing = 0.sp,
@@ -879,17 +879,17 @@ private fun TargetProfileRow(
 ) {
     val semantic = AppSemanticColors
     val dark = LocalIsDarkTheme.current
-    val selectedBorder = if (dark) MaterialTheme.colorScheme.primary else semantic.sage
+    val selectedBorder = semantic.sage
     val latency = profile.latencyMs
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(AppDimens.CardCorner),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(
-            1.dp,
-            if (selected) selectedBorder else semantic.line.copy(alpha = if (dark) 0.68f else 0.58f),
+            AppDimens.BorderWidth,
+            if (selected) selectedBorder else semantic.cardBorder(dark),
         ),
-        shadowElevation = 2.dp,
+        shadowElevation = AppDimens.CardElevation,
         tonalElevation = 0.dp,
     ) {
         Row(
@@ -913,8 +913,8 @@ private fun TargetProfileRow(
                 Text(
                     profile.compactDisplayName(),
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 13.5.sp,
-                        lineHeight = 17.sp,
+                        fontSize = AppTextSizes.ItemTitle,
+                        lineHeight = AppTextSizes.ItemTitleLine,
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
@@ -925,8 +925,8 @@ private fun TargetProfileRow(
                     profile.type.label,
                     modifier = Modifier.padding(top = 1.dp),
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 9.sp,
-                        lineHeight = 11.sp,
+                        fontSize = AppTextSizes.ItemMeta,
+                        lineHeight = AppTextSizes.ItemMetaLine,
                     ),
                     color = semantic.muted,
                     letterSpacing = 0.sp,
@@ -956,16 +956,8 @@ private fun TargetProfileRow(
 @Composable
 private fun TargetCheck(selected: Boolean) {
     if (!selected) return
-    val background = if (LocalIsDarkTheme.current) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        Color(0xFF416B58)
-    }
-    val foreground = if (LocalIsDarkTheme.current) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        Color.White
-    }
+    val background = AppSemanticColors.accentStrong
+    val foreground = AppSemanticColors.onAccentStrong
     Box(
         modifier = Modifier
             .size(17.dp)
@@ -989,11 +981,8 @@ private fun RoutingModeCard(mode: RoutingMode, onMode: (RoutingMode) -> Unit) {
         Triple(RoutingMode.GLOBAL, "全局代理", "全部代理"),
         Triple(RoutingMode.DIRECT, "直接连接", "不使用代理"),
     )
-    val deep = if (LocalIsDarkTheme.current) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        Color(0xFF416B58)
-    }
+    val semantic = AppSemanticColors
+    val deep = semantic.accentStrong
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(19.dp),
@@ -1013,15 +1002,7 @@ private fun RoutingModeCard(mode: RoutingMode, onMode: (RoutingMode) -> Unit) {
                     label = "routing mode container",
                 )
                 val textColor by animateColorAsState(
-                    if (selected) {
-                        if (LocalIsDarkTheme.current) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            Color.White
-                        }
-                    } else {
-                        AppSemanticColors.muted
-                    },
+                    if (selected) semantic.onAccentStrong else semantic.muted,
                     animationSpec = tween(180),
                     label = "routing mode text",
                 )
@@ -1029,7 +1010,7 @@ private fun RoutingModeCard(mode: RoutingMode, onMode: (RoutingMode) -> Unit) {
                     modifier = Modifier
                         .weight(1f)
                         .height(42.dp)
-                        .clip(RoundedCornerShape(15.dp))
+                        .clip(RoundedCornerShape(AppDimens.CardCorner))
                         .background(container)
                         .clickable { onMode(value) },
                     contentAlignment = Alignment.Center,

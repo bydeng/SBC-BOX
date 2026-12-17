@@ -163,7 +163,7 @@ fun SettingsScreen(
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp)
+            .padding(horizontal = AppDimens.ScreenHorizontal)
             .padding(bottom = 28.dp),
     ) {
         Spacer(Modifier.height(9.dp))
@@ -176,9 +176,9 @@ fun SettingsScreen(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
+                .clip(RoundedCornerShape(AppDimens.LargeCardCorner))
                 .clickable { showAbout = true },
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(AppDimens.LargeCardCorner),
             color = MaterialTheme.colorScheme.surface,
             shadowElevation = 2.dp,
             tonalElevation = 0.dp,
@@ -228,9 +228,9 @@ fun SettingsScreen(
                 }
                 Surface(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(AppDimens.BadgeCorner))
                         .clickable { showUpdate = true },
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(AppDimens.BadgeCorner),
                     color = AppSemanticColors.sageSoft,
                     tonalElevation = 0.dp,
                 ) {
@@ -576,7 +576,7 @@ private fun ThemeSelector(selected: ThemeMode, onSelected: (ThemeMode) -> Unit) 
                         modifier = Modifier.padding(start = 5.dp),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         color = if (active) {
-                            if (dark) Color(0xFFDCEBF6) else AppSemanticColors.sage
+                            if (dark) MaterialTheme.colorScheme.onPrimaryContainer else semantic.sage
                         } else {
                             AppSemanticColors.muted
                         },
@@ -694,7 +694,7 @@ private fun AppProxyDialog(
                         .padding(top = 8.dp),
                     placeholder = { Text("搜索应用") },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(AppDimens.CardCorner),
                 )
                 if (!loading) {
                     Row(
@@ -789,20 +789,16 @@ private fun AppProxyAppRow(
 ) {
     val semantic = AppSemanticColors
     val dark = LocalIsDarkTheme.current
-    val shape = RoundedCornerShape(15.dp)
+    val shape = RoundedCornerShape(AppDimens.CardCorner)
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = shape,
         color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (checked) {
-                if (dark) MaterialTheme.colorScheme.primary else semantic.sage
-            } else {
-                semantic.line.copy(alpha = if (dark) 0.62f else 0.52f)
-            },
+            AppDimens.BorderWidth,
+            if (checked) semantic.sage else semantic.cardBorder(dark),
         ),
-        shadowElevation = 1.dp,
+        shadowElevation = AppDimens.CardElevation,
         tonalElevation = 0.dp,
     ) {
         Row(
@@ -817,7 +813,7 @@ private fun AppProxyAppRow(
                 contentDescription = null,
                 modifier = Modifier
                     .size(35.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(AppDimens.BadgeCorner))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit,
             )
@@ -829,8 +825,8 @@ private fun AppProxyAppRow(
                 Text(
                     app.label,
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 13.sp,
-                        lineHeight = 16.sp,
+                        fontSize = AppTextSizes.ItemTitle,
+                        lineHeight = AppTextSizes.ItemTitleLine,
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
@@ -841,8 +837,8 @@ private fun AppProxyAppRow(
                     app.packageName,
                     modifier = Modifier.padding(top = 1.dp),
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 8.6.sp,
-                        lineHeight = 11.sp,
+                        fontSize = AppTextSizes.ItemMeta,
+                        lineHeight = AppTextSizes.ItemMetaLine,
                         letterSpacing = 0.sp,
                     ),
                     color = AppSemanticColors.subtle,
@@ -1560,18 +1556,18 @@ private fun UpdateAutoEndpointRow(
     val semantic = AppSemanticColors
     val dark = LocalIsDarkTheme.current
     val accent = if (dark) MaterialTheme.colorScheme.primary else semantic.sage
-    val onAccent = if (dark) MaterialTheme.colorScheme.onPrimary else Color.White
+    val onAccent = semantic.onAccentStrong
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 46.dp),
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(AppDimens.CardCorner),
         border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            AppSemanticColors.line.copy(alpha = 0.52f),
+            AppDimens.BorderWidth,
+            semantic.cardBorder(dark),
         ),
-        shadowElevation = 1.dp,
+        shadowElevation = AppDimens.CardElevation,
         tonalElevation = 0.dp,
     ) {
         Row(
@@ -1633,7 +1629,7 @@ private fun UpdateEndpointRow(
     val semantic = AppSemanticColors
     val dark = LocalIsDarkTheme.current
     val accent = if (dark) MaterialTheme.colorScheme.primary else semantic.sage
-    val onAccent = if (dark) MaterialTheme.colorScheme.onPrimary else Color.White
+    val onAccent = semantic.onAccentStrong
     val latencyText = when {
         probing -> "检测中…"
         result.latencyMs != null -> "${result.latencyMs} ms"
@@ -1655,12 +1651,12 @@ private fun UpdateEndpointRow(
             .fillMaxWidth()
             .heightIn(min = 46.dp),
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(AppDimens.CardCorner),
         border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            semantic.line.copy(alpha = 0.52f),
+            AppDimens.BorderWidth,
+            semantic.cardBorder(dark),
         ),
-        shadowElevation = 1.dp,
+        shadowElevation = AppDimens.CardElevation,
         tonalElevation = 0.dp,
     ) {
         Row(
@@ -1933,7 +1929,7 @@ private fun WifiFilterDialog(
                 modifier = Modifier.weight(1f),
                 placeholder = { Text("输入 Wi-Fi 名称（SSID）") },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(AppDimens.CardCorner),
             )
             Spacer(Modifier.size(7.dp))
             HeaderCapsuleButton(
@@ -1963,7 +1959,7 @@ private fun WifiFilterDialog(
                     val dark = LocalIsDarkTheme.current
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(15.dp),
+                        shape = RoundedCornerShape(AppDimens.CardCorner),
                         color = MaterialTheme.colorScheme.surface,
                         border = androidx.compose.foundation.BorderStroke(
                             1.dp,
@@ -2219,7 +2215,7 @@ private fun DnsSettingsDialog(
             label = { Text("直连 DNS") },
             placeholder = { Text(DnsDefaults.DIRECT_DNS) },
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(AppDimens.CardCorner),
             isError = directDnsError != null,
             supportingText = if (directDnsError != null) {
                 { Text(directDnsError) }
@@ -2235,7 +2231,7 @@ private fun DnsSettingsDialog(
             label = { Text("远程 DNS") },
             placeholder = { Text(DnsDefaults.REMOTE_DNS) },
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(AppDimens.CardCorner),
             isError = remoteDnsError != null,
             supportingText = if (remoteDnsError != null) {
                 { Text(remoteDnsError) }
@@ -2284,7 +2280,7 @@ private fun ProxyPortDialog(
             isError = input.isNotBlank() && !valid,
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(AppDimens.CardCorner),
         )
     }
 }

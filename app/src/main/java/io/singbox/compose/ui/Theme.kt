@@ -43,6 +43,16 @@ data class SemanticColors(
     val subtle: Color,
     val heroStart: Color,
     val heroEnd: Color,
+    val accentStrong: Color,
+    val onAccentStrong: Color,
+    val trackOff: Color,
+    val statusConnected: Color,
+    val powerIdleStart: Color,
+    val powerIdleEnd: Color,
+    val powerConnectingStart: Color,
+    val powerConnectingEnd: Color,
+    val powerConnectedStart: Color,
+    val powerConnectedEnd: Color,
 )
 
 internal val LightSemanticColors = SemanticColors(
@@ -60,6 +70,16 @@ internal val LightSemanticColors = SemanticColors(
     subtle = Color(0xFF5F6862),
     heroStart = Color(0xFFE2EBE4),
     heroEnd = Color(0xFFD5E2D9),
+    accentStrong = Color(0xFF416B58),
+    onAccentStrong = Color.White,
+    trackOff = Color(0xFFEEE9E1),
+    statusConnected = Color(0xFF315443),
+    powerIdleStart = Color(0xFF695E52),
+    powerIdleEnd = Color(0xFF56615B),
+    powerConnectingStart = Color(0xFF6288A3),
+    powerConnectingEnd = Color(0xFF365E79),
+    powerConnectedStart = Color(0xFF628D78),
+    powerConnectedEnd = Color(0xFF345F4E),
 )
 
 internal val DarkSemanticColors = SemanticColors(
@@ -77,6 +97,16 @@ internal val DarkSemanticColors = SemanticColors(
     subtle = Color(0xFF8B9CAE),
     heroStart = Color(0xFF21394D),
     heroEnd = Color(0xFF172735),
+    accentStrong = Color(0xFF9DBBD3),
+    onAccentStrong = Color(0xFF132331),
+    trackOff = Color(0xFF2A3A49),
+    statusConnected = Color(0xFFA7C1D7),
+    powerIdleStart = Color(0xFF667788),
+    powerIdleEnd = Color(0xFF4B5E73),
+    powerConnectingStart = Color(0xFF6AA0C9),
+    powerConnectingEnd = Color(0xFF3C668C),
+    powerConnectedStart = Color(0xFF6288A3),
+    powerConnectedEnd = Color(0xFF365E79),
 )
 
 val LocalSemanticColors = staticCompositionLocalOf { LightSemanticColors }
@@ -85,6 +115,32 @@ val LocalIsDarkTheme = staticCompositionLocalOf { false }
 
 val AppSemanticColors: SemanticColors
     @Composable get() = LocalSemanticColors.current
+
+object AppDimens {
+    val ScreenHorizontal = 18.dp
+    val SectionSpacing = 14.dp
+    val ListSpacing = 4.dp
+    val CardCorner = 16.dp
+    val LargeCardCorner = 22.dp
+    val ChipCorner = 13.dp
+    val BadgeCorner = 10.dp
+    val BorderWidth = 1.dp
+    val CardElevation = 2.dp
+}
+
+object AppTextSizes {
+    val SectionTitle = 13.sp
+    val ItemTitle = 13.5.sp
+    val ItemTitleLine = 17.sp
+    val ItemMeta = 9.5.sp
+    val ItemMetaLine = 12.sp
+    val Badge = 9.sp
+    val HeaderTitle = 18.sp
+    val HeaderSubtitle = 9.5.sp
+}
+
+fun SemanticColors.cardBorder(dark: Boolean): Color =
+    line.copy(alpha = if (dark) 0.68f else 0.58f)
 
 private val LightColors = lightColorScheme(
     primary = MorandiPalette.Sage,
@@ -176,7 +232,7 @@ private val AppTypography = Typography(
 )
 
 private val AppShapes = Shapes(
-    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(AppDimens.BadgeCorner),
     small = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
     medium = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
     large = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),

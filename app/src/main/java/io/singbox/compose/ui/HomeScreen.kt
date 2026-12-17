@@ -89,7 +89,7 @@ fun HomeScreen(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp)
+            .padding(horizontal = AppDimens.ScreenHorizontal)
             .padding(bottom = 24.dp),
     ) {
         Spacer(Modifier.height(9.dp))
@@ -179,11 +179,7 @@ private fun ConnectionHero(
         VpnStatus.DISCONNECTED -> "未连接"
     }
     val statusTargetColor = when (connection.status) {
-        VpnStatus.CONNECTED -> if (LocalIsDarkTheme.current) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            Color(0xFF315443)
-        }
+        VpnStatus.CONNECTED -> semantic.statusConnected
         VpnStatus.CONNECTING -> semantic.blue
         VpnStatus.ERROR -> semantic.rose
         VpnStatus.DISCONNECTED -> semantic.muted
@@ -310,19 +306,19 @@ private fun ConnectionHero(
     )
     val powerColors = when {
         connecting -> if (dark) {
-            listOf(Color(0xFF6AA0C9), Color(0xFF3C668C))
+            listOf(semantic.powerConnectingStart, semantic.powerConnectingEnd)
         } else {
-            listOf(Color(0xFF6288A3), Color(0xFF365E79))
+            listOf(semantic.powerConnectingStart, semantic.powerConnectingEnd)
         }
         connected -> if (dark) {
-            listOf(Color(0xFF6288A3), Color(0xFF365E79))
+            listOf(semantic.powerConnectedStart, semantic.powerConnectedEnd)
         } else {
-            listOf(Color(0xFF628D78), Color(0xFF345F4E))
+            listOf(semantic.powerConnectedStart, semantic.powerConnectedEnd)
         }
         else -> if (dark) {
-            listOf(Color(0xFF667788), Color(0xFF4B5E73))
+            listOf(semantic.powerIdleStart, semantic.powerIdleEnd)
         } else {
-            listOf(Color(0xFF695E52), Color(0xFF56615B))
+            listOf(semantic.powerIdleStart, semantic.powerIdleEnd)
         }
     }
 
@@ -672,9 +668,12 @@ private fun TrafficValueCard(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(15.dp),
+        shape = RoundedCornerShape(AppDimens.CardCorner),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-        border = BorderStroke(1.dp, AppSemanticColors.line),
+        border = BorderStroke(
+            AppDimens.BorderWidth,
+            AppSemanticColors.cardBorder(LocalIsDarkTheme.current),
+        ),
         tonalElevation = 0.dp,
         shadowElevation = 1.dp,
     ) {
@@ -685,7 +684,7 @@ private fun TrafficValueCard(
             Box(
                 modifier = Modifier
                     .size(29.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(AppDimens.BadgeCorner))
                     .background(background),
                 contentAlignment = Alignment.Center,
             ) {
@@ -762,9 +761,9 @@ private fun CurrentLineCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(23.dp))
+            .clip(RoundedCornerShape(AppDimens.LargeCardCorner))
             .clickable(onClick = onOpenNodes),
-        shape = RoundedCornerShape(23.dp),
+        shape = RoundedCornerShape(AppDimens.LargeCardCorner),
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 2.dp,
         tonalElevation = 0.dp,
@@ -806,9 +805,9 @@ private fun CurrentLineCard(
             }
             Surface(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(AppDimens.BadgeCorner))
                     .clickable(onClick = onOpenRouting),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(AppDimens.BadgeCorner),
                 color = semantic.blueSoft,
                 tonalElevation = 0.dp,
             ) {

@@ -87,7 +87,7 @@ fun ConnectionsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp),
+                    .padding(horizontal = AppDimens.ScreenHorizontal),
             ) {
                 Spacer(Modifier.height(9.dp))
                 ScreenHeader(
@@ -138,7 +138,7 @@ fun ConnectionsScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 18.dp),
+                                .padding(horizontal = AppDimens.ScreenHorizontal),
                         ) {
                             ConnectionEmptyCard(
                                 title = when (connection.status) {
@@ -167,7 +167,7 @@ fun ConnectionsScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 18.dp),
+                                    .padding(horizontal = AppDimens.ScreenHorizontal),
                             ) {
                                 ConnectionEmptyCard(
                                     title = "已隐藏全部直连连接",
@@ -195,7 +195,7 @@ fun ConnectionsScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 18.dp),
+                                .padding(horizontal = AppDimens.ScreenHorizontal),
                         ) {
                             ConnectionEmptyCard(
                                 title = "暂无已断开记录",
@@ -298,17 +298,17 @@ private fun ConnectionGroupChip(
     onClick: () -> Unit,
 ) {
     val dark = LocalIsDarkTheme.current
-    val deep = if (dark) MaterialTheme.colorScheme.primary else Color(0xFF416B58)
+    val deep = AppSemanticColors.accentStrong
     val contentColor = if (selected) {
-        if (dark) MaterialTheme.colorScheme.onPrimary else Color.White
+        AppSemanticColors.onAccentStrong
     } else {
         AppSemanticColors.muted
     }
     Surface(
         modifier = Modifier
-            .clip(RoundedCornerShape(13.dp))
+            .clip(RoundedCornerShape(AppDimens.ChipCorner))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(13.dp),
+        shape = RoundedCornerShape(AppDimens.ChipCorner),
         color = if (selected) deep else MaterialTheme.colorScheme.surface.copy(alpha = 0.76f),
         border = if (selected) {
             null
@@ -429,18 +429,18 @@ private fun VirtualizedConnectionRow(
     customRuleNames: Map<String, String>,
 ) {
     val dark = LocalIsDarkTheme.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(AppDimens.CardCorner)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp)
-            .padding(bottom = 4.dp),
+            .padding(horizontal = AppDimens.ScreenHorizontal)
+            .padding(bottom = AppDimens.ListSpacing),
         shape = shape,
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 2.dp,
+        shadowElevation = AppDimens.CardElevation,
         border = BorderStroke(
-            1.dp,
-            AppSemanticColors.line.copy(alpha = if (dark) 0.68f else 0.58f),
+            AppDimens.BorderWidth,
+            AppSemanticColors.cardBorder(dark),
         ),
         tonalElevation = 0.dp,
     ) {

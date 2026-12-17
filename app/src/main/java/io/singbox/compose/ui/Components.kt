@@ -74,7 +74,7 @@ fun BrandHeader(
         Box(
             modifier = Modifier
                 .size(42.dp)
-                .clip(RoundedCornerShape(13.dp))
+                .clip(RoundedCornerShape(AppDimens.ChipCorner))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .padding(8.dp),
             contentAlignment = Alignment.Center,
@@ -166,7 +166,7 @@ fun SectionCard(
         modifier = modifier
             .fillMaxWidth()
             .animateContentSize(tween(240)),
-        shape = MaterialTheme.shapes.large,
+        shape = RoundedCornerShape(AppDimens.LargeCardCorner),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
     ) {
@@ -240,15 +240,11 @@ fun MorandiSwitch(
         onCheckedChange = onCheckedChange,
         enabled = enabled,
         colors = SwitchDefaults.colors(
-            checkedThumbColor = if (LocalIsDarkTheme.current) {
-                MaterialTheme.colorScheme.onPrimary
-            } else {
-                Color.White
-            },
+            checkedThumbColor = AppSemanticColors.onAccentStrong,
             checkedTrackColor = MaterialTheme.colorScheme.primary,
             uncheckedThumbColor = AppSemanticColors.muted,
             uncheckedTrackColor = if (LocalIsDarkTheme.current) {
-                Color(0xFF2A3A49)
+                AppSemanticColors.trackOff
             } else {
                 MaterialTheme.colorScheme.surfaceVariant
             },
@@ -337,9 +333,9 @@ fun ScreenHeader(
     ) {
         Surface(
             modifier = Modifier.size(40.dp),
-            shape = RoundedCornerShape(13.dp),
+            shape = RoundedCornerShape(AppDimens.ChipCorner),
             color = semantic.sageSoft,
-            border = BorderStroke(1.dp, semantic.sage.copy(alpha = 0.22f)),
+            border = BorderStroke(AppDimens.BorderWidth, semantic.sage.copy(alpha = 0.22f)),
             tonalElevation = 0.dp,
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -359,7 +355,7 @@ fun ScreenHeader(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 18.sp,
+                    fontSize = AppTextSizes.HeaderTitle,
                     lineHeight = 21.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.1).sp,
@@ -372,8 +368,8 @@ fun ScreenHeader(
                 text = subtitle,
                 modifier = Modifier.padding(top = 1.dp),
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.5.sp,
-                    lineHeight = 12.sp,
+                    fontSize = AppTextSizes.HeaderSubtitle,
+                    lineHeight = AppTextSizes.ItemMetaLine,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.25.sp,
                 ),
@@ -400,18 +396,17 @@ fun HeaderIconButton(
     destructive: Boolean = false,
     enabled: Boolean = true,
 ) {
-    val dark = LocalIsDarkTheme.current
     val semantic = AppSemanticColors
     val container = when {
         !enabled -> MaterialTheme.colorScheme.surface.copy(alpha = 0.62f)
         destructive -> semantic.roseSoft.copy(alpha = 0.82f)
-        primary -> if (dark) MaterialTheme.colorScheme.primary else Color(0xFF416B58)
+        primary -> semantic.accentStrong
         else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
     }
     val content = when {
         !enabled -> semantic.subtle.copy(alpha = 0.6f)
         destructive -> semantic.rose
-        primary -> if (dark) MaterialTheme.colorScheme.onPrimary else Color.White
+        primary -> semantic.onAccentStrong
         else -> semantic.muted
     }
     Surface(
@@ -423,8 +418,8 @@ fun HeaderIconButton(
         color = container,
         border = when {
             primary -> null
-            destructive -> BorderStroke(1.dp, semantic.rose.copy(alpha = 0.22f))
-            else -> BorderStroke(1.dp, semantic.line.copy(alpha = 0.85f))
+            destructive -> BorderStroke(AppDimens.BorderWidth, semantic.rose.copy(alpha = 0.22f))
+            else -> BorderStroke(AppDimens.BorderWidth, semantic.line.copy(alpha = 0.85f))
         },
         tonalElevation = 0.dp,
     ) {
@@ -452,7 +447,9 @@ fun SectionLabel(
         Text(
             text,
             modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = AppTextSizes.SectionTitle,
+            ),
             color = AppSemanticColors.muted,
             fontWeight = FontWeight.SemiBold,
         )
@@ -468,7 +465,7 @@ fun MiniBadge(
     @DrawableRes iconRes: Int? = null,
     label: String? = null,
     size: Dp = 30.dp,
-    corner: Dp = 10.dp,
+    corner: Dp = AppDimens.BadgeCorner,
 ) {
     Box(
         modifier = modifier
@@ -507,13 +504,13 @@ fun SoftIconButton(
     Surface(
         modifier = modifier
             .size(34.dp)
-            .clip(RoundedCornerShape(13.dp))
+            .clip(RoundedCornerShape(AppDimens.ChipCorner))
             .clickable(enabled = enabled, onClick = onClick),
-        shape = RoundedCornerShape(13.dp),
+        shape = RoundedCornerShape(AppDimens.ChipCorner),
         color = if (!enabled) {
             MaterialTheme.colorScheme.surface.copy(alpha = 0.62f)
         } else if (primary) {
-            if (LocalIsDarkTheme.current) MaterialTheme.colorScheme.primary else Color(0xFF416B58)
+            AppSemanticColors.accentStrong
         } else {
             MaterialTheme.colorScheme.surface
         },
@@ -527,7 +524,7 @@ fun SoftIconButton(
                 tint = if (!enabled) {
                     AppSemanticColors.subtle.copy(alpha = 0.6f)
                 } else if (primary) {
-                    if (LocalIsDarkTheme.current) MaterialTheme.colorScheme.onPrimary else Color.White
+                    AppSemanticColors.onAccentStrong
                 } else {
                     AppSemanticColors.muted
                 },
@@ -544,7 +541,7 @@ fun GroupedCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(AppDimens.LargeCardCorner),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
         shadowElevation = 2.dp,
@@ -580,7 +577,7 @@ fun CompactSettingRow(
             background = iconTint.copy(alpha = 0.13f),
             iconRes = iconRes,
             size = 29.dp,
-            corner = 10.dp,
+            corner = AppDimens.BadgeCorner,
         )
         Text(
             title,
@@ -725,7 +722,7 @@ fun SecondaryDialog(
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .imePadding()
-                    .padding(horizontal = 18.dp)
+                    .padding(horizontal = AppDimens.ScreenHorizontal)
                     .padding(bottom = 18.dp),
             ) {
                 Spacer(Modifier.height(9.dp))

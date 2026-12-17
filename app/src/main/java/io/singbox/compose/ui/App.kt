@@ -126,6 +126,7 @@ fun SingBoxApp(
     onProxyPort: (Int) -> Unit,
     onClearCache: () -> Unit,
     onRestartConnection: () -> Unit,
+    onSwitchToFlClash: () -> Unit,
     openNodesRequested: Boolean,
     onOpenNodesHandled: () -> Unit,
 ) {
@@ -278,6 +279,7 @@ fun SingBoxApp(
                         AppTab.SETTINGS -> SettingsScreen(
                             snapshot = snapshot,
                             onTheme = onTheme,
+                            onSwitchToFlClash = onSwitchToFlClash,
                             onAppProxy = onAppProxy,
                             onConfirmAppListAccess = onConfirmAppListAccess,
                             onBlockedWifi = onBlockedWifi,

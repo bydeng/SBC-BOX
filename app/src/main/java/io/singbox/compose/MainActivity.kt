@@ -22,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,7 +40,6 @@ import io.singbox.compose.ui.MorandiTheme
 import io.singbox.compose.ui.SingBoxApp
 import io.singbox.compose.ui.flclash.FlClashCallbacks
 import io.singbox.compose.ui.flclash.FlClashMainScreen
-import io.singbox.compose.ui.flclash.FlClashQuickSwitchPill
 import io.singbox.compose.ui.flclash.FlClashTheme
 import io.singbox.compose.ui.flclash.UiStyleMode
 import io.singbox.compose.ui.flclash.UiStyleModeStore
@@ -335,16 +333,13 @@ class MainActivity : ComponentActivity() {
                     },
                     onClearCache = ::clearCache,
                     onRestartConnection = ::restartVpnNow,
+                    onSwitchToFlClash = {
+                        styleStore.save(UiStyleMode.FLCLASH)
+                        uiStyleMode = UiStyleMode.FLCLASH
+                    },
                     openNodesRequested = openNodesRequested,
                     onOpenNodesHandled = { openNodesRequested = false },
                 )
-                        FlClashQuickSwitchPill(
-                            onSwitch = {
-                                styleStore.save(UiStyleMode.FLCLASH)
-                                uiStyleMode = UiStyleMode.FLCLASH
-                            },
-                            modifier = Modifier.align(Alignment.TopCenter),
-                        )
                     }
                 }
             }

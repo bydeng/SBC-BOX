@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -19,7 +18,6 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -305,28 +303,4 @@ private fun FlClashConnectButton(
             )
         },
     )
-}
-
-@Composable
-fun FlClashQuickSwitchPill(
-    onSwitch: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        onClick = onSwitch,
-        modifier = modifier
-            .statusBarsPadding()
-            .padding(top = 8.dp),
-        shape = RoundedCornerShape(FlClashDimens.PillCorner),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.94f),
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        shadowElevation = 2.dp,
-    ) {
-        Text(
-            "FlClash",
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-        )
-    }
 }

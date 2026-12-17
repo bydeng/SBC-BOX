@@ -287,18 +287,51 @@ internal fun FlClashSettingsScreen(
                         }
                     }
                 }
-                FlClashSettingRow(
-                    title = "FlClash 独立界面",
-                    subtitle = "当前正在使用",
-                    showChevron = false,
-                    trailing = {
-                        FlClashPillButton(
-                            text = "切换经典界面",
-                            onClick = { callbacks.onStyleMode(UiStyleMode.CLASSIC) },
-                            filled = true,
-                        )
-                    },
+                Text(
+                    "界面风格",
+                    modifier = Modifier.padding(top = 12.dp, bottom = 7.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    UiStyleMode.entries.forEach { mode ->
+                        val active = mode == UiStyleMode.FLCLASH
+                        Surface(
+                            onClick = {
+                                if (mode != UiStyleMode.FLCLASH) {
+                                    callbacks.onStyleMode(mode)
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(FlClashDimens.PillCorner),
+                            color = if (active) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            contentColor = if (active) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        ) {
+                            Text(
+                                mode.label,
+                                modifier = Modifier.padding(vertical = 9.dp),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (active) {
+                                    FontWeight.Bold
+                                } else {
+                                    FontWeight.Medium
+                                },
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            )
+                        }
+                    }
+                }
             }
         }
 

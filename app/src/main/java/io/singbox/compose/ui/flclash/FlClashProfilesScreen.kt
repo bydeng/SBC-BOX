@@ -66,7 +66,6 @@ internal fun FlClashProfilesScreen(
     callbacks: FlClashCallbacks,
     onOpenRuleEditor: (String?) -> Unit,
     onOpenImport: () -> Unit,
-    onOpenConnections: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -137,20 +136,6 @@ internal fun FlClashProfilesScreen(
                     onClick = ::updateAllRules,
                     enabled = !updatingRules && snapshot.customRules.isNotEmpty(),
                     filled = true,
-                )
-            }
-        }
-
-        item(key = "connections") {
-            FlClashSectionCard(
-                title = "连接明细",
-                subtitle = "实时域名、规则、节点与流量",
-                onClick = onOpenConnections,
-            ) {
-                Text(
-                    "查看已连接和已断开记录，可隐藏直连或断开全部连接。",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -616,8 +601,11 @@ internal fun FlClashRuleEditorPage(
                         ) {
                             Text(
                                 "${group.name} ${group.profiles.size}",
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 15.sp,
+                                ),
                             )
                         }
                     }
@@ -626,19 +614,27 @@ internal fun FlClashRuleEditorPage(
         }
 
         item(key = "target-auto") {
-            FlClashCard(onClick = { selectedNodeId = null }) {
+            FlClashCard(
+                onClick = { selectedNodeId = null },
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             "跟随主节点",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 12.5.sp,
+                                lineHeight = 16.sp,
+                            ),
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
                             "随软件当前默认节点自动切换",
-                            modifier = Modifier.padding(top = 2.dp),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                lineHeight = 13.sp,
+                            ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -652,30 +648,38 @@ internal fun FlClashRuleEditorPage(
             key = { profile -> "target-${profile.id}" },
         ) { profile ->
             val selected = selectedNodeId == profile.id
-            FlClashCard(onClick = { selectedNodeId = profile.id }) {
+            FlClashCard(
+                onClick = { selectedNodeId = profile.id },
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RegionBadge(
                         name = profile.name,
-                        size = 34.dp,
-                        corner = 10.dp,
-                        fontSize = 12.sp,
+                        size = 30.dp,
+                        corner = 9.dp,
+                        fontSize = 10.sp,
                     )
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .padding(start = 10.dp),
+                            .padding(start = 8.dp),
                     ) {
                         Text(
                             profile.compactDisplayName(),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 12.5.sp,
+                                lineHeight = 16.sp,
+                            ),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             profile.type.label,
-                            modifier = Modifier.padding(top = 2.dp),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                lineHeight = 13.sp,
+                            ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -727,8 +731,11 @@ private fun FlClashTargetCheck(selected: Boolean) {
     ) {
         Text(
             if (selected) "已选" else "选择",
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 9.5.sp,
+                lineHeight = 12.sp,
+            ),
             color = if (selected) {
                 MaterialTheme.colorScheme.onPrimaryContainer
             } else {

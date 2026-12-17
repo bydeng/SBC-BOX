@@ -187,7 +187,6 @@ fun FlClashMainScreen(
                         snapshot = snapshot,
                         connection = connection,
                         callbacks = actions,
-                        onOpenConnections = { tab = FlClashTab.CONNECTIONS },
                         onOpenProxies = { tab = FlClashTab.PROXIES },
                     )
                     FlClashTab.PROXIES -> FlClashProxiesScreen(
@@ -208,7 +207,6 @@ fun FlClashMainScreen(
                             detail = FlClashDetail.RULE_EDITOR
                         },
                         onOpenImport = { detail = FlClashDetail.IMPORT },
-                        onOpenConnections = { tab = FlClashTab.CONNECTIONS },
                     )
                     FlClashTab.SETTINGS -> FlClashSettingsScreen(snapshot, actions)
                 }

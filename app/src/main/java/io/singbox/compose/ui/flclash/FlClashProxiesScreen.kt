@@ -116,8 +116,8 @@ internal fun FlClashProxiesScreen(
         ),
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(FlClashDimens.ScreenPadding),
-        horizontalArrangement = Arrangement.spacedBy(FlClashDimens.GridSpacing),
-        verticalArrangement = Arrangement.spacedBy(FlClashDimens.GridSpacing),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Row(
@@ -421,27 +421,32 @@ private fun FlClashNodeSearchDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                contentPadding = PaddingValues(top = 2.dp, bottom = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                contentPadding = PaddingValues(top = 1.dp, bottom = 3.dp),
             ) {
                 lazyColumnItems(results, key = { "search-${it.id}" }) { profile ->
                     FlClashCard(
                         onClick = { onSelect(profile.id) },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     profile.compactDisplayName(),
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontSize = 12.5.sp,
+                                        lineHeight = 16.sp,
+                                    ),
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     "${profile.type.label} · ${profile.host}",
-                                    modifier = Modifier.padding(top = 1.dp),
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 10.sp,
+                                        lineHeight = 13.sp,
+                                    ),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -493,108 +498,124 @@ private fun FlClashProxyCard(
         ),
         shadowElevation = if (selected) 0.dp else 1.dp,
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(FlClashDimens.CardPadding),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(
+            Row(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .weight(1f)
                     .combinedClickable(onClick = onClick, onLongClick = onMore),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RegionBadge(
-                        name = profile.name,
-                        size = 30.dp,
-                        corner = 9.dp,
-                        fontSize = 11.sp,
-                    )
-                    Spacer(Modifier.size(7.dp))
-                    Text(
-                        profile.compactDisplayName(),
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
+                RegionBadge(
+                    name = profile.name,
+                    size = 28.dp,
+                    corner = 8.dp,
+                    fontSize = 10.sp,
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 6.dp),
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(FlClashDimens.PillCorner),
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.surface.copy(alpha = 0.66f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainer
-                        },
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            profile.type.label,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            style = MaterialTheme.typography.labelSmall,
+                            profile.compactDisplayName(),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 12.5.sp,
+                                lineHeight = 16.sp,
+                            ),
                             color = if (selected) {
                                 MaterialTheme.colorScheme.onPrimaryContainer
                             } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
+                                MaterialTheme.colorScheme.onSurface
                             },
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.size(4.dp))
+                        Text(
+                            profile.latencyMs?.let { "$it ms" } ?: "未测速",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp,
+                            ),
+                            color = flClashLatencyColor(profile.latencyMs),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
                         )
                     }
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        profile.latencyMs?.let { "$it ms" } ?: "未测速",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = flClashLatencyColor(profile.latencyMs),
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Row(
+                        modifier = Modifier.padding(top = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(FlClashDimens.PillCorner),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.66f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainer
+                            },
+                        ) {
+                            Text(
+                                profile.type.label,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 9.5.sp,
+                                    lineHeight = 12.sp,
+                                ),
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                        }
+                        Spacer(Modifier.size(5.dp))
+                        Text(
+                            if (selected) "当前节点" else "点按切换",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 9.5.sp,
+                                lineHeight = 12.sp,
+                            ),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onFavorite),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    if (selected) "当前节点" else "点按切换",
-                    modifier = Modifier
-                        .weight(1f)
-                        .combinedClickable(onClick = onClick, onLongClick = onMore)
-                        .padding(vertical = 6.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                Icon(
+                    painterResource(
+                        if (profile.favorite) R.drawable.ic_star else R.drawable.ic_star_outline,
+                    ),
+                    contentDescription = if (profile.favorite) "取消收藏" else "收藏",
+                    tint = if (profile.favorite) {
+                        MaterialTheme.colorScheme.tertiary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
+                    modifier = Modifier.size(15.dp),
                 )
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onFavorite),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painterResource(
-                            if (profile.favorite) R.drawable.ic_star else R.drawable.ic_star_outline,
-                        ),
-                        contentDescription = if (profile.favorite) "取消收藏" else "收藏",
-                        tint = if (profile.favorite) {
-                            MaterialTheme.colorScheme.tertiary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
             }
         }
     }
@@ -633,31 +654,34 @@ private fun FlClashProxyListCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .combinedClickable(onClick = onClick, onLongClick = onMore)
-                    .padding(vertical = 3.dp),
+                    .padding(vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RegionBadge(
                     name = profile.name,
-                    size = 34.dp,
-                    corner = 10.dp,
-                    fontSize = 11.sp,
+                    size = 30.dp,
+                    corner = 9.dp,
+                    fontSize = 10.sp,
                 )
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(start = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                        .padding(start = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
                         profile.compactDisplayName(),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 12.5.sp,
+                            lineHeight = 16.sp,
+                        ),
                         color = if (selected) {
                             MaterialTheme.colorScheme.onPrimaryContainer
                         } else {
@@ -669,7 +693,7 @@ private fun FlClashProxyListCard(
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Surface(
                             shape = RoundedCornerShape(FlClashDimens.PillCorner),
@@ -681,8 +705,11 @@ private fun FlClashProxyListCard(
                         ) {
                             Text(
                                 profile.type.label,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 9.5.sp,
+                                    lineHeight = 12.sp,
+                                ),
                                 color = if (selected) {
                                     MaterialTheme.colorScheme.onPrimaryContainer
                                 } else {
@@ -692,7 +719,10 @@ private fun FlClashProxyListCard(
                         }
                         Text(
                             profile.latencyMs?.let { "$it ms" } ?: "未测速",
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp,
+                            ),
                             color = flClashLatencyColor(profile.latencyMs),
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -700,7 +730,10 @@ private fun FlClashProxyListCard(
                         if (selected) {
                             Text(
                                 "当前节点",
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 9.5.sp,
+                                    lineHeight = 12.sp,
+                                ),
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
                                 maxLines = 1,
                             )
@@ -710,7 +743,7 @@ private fun FlClashProxyListCard(
             }
             Box(
                 modifier = Modifier
-                    .size(30.dp)
+                    .size(28.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onFavorite),
                 contentAlignment = Alignment.Center,
@@ -725,7 +758,7 @@ private fun FlClashProxyListCard(
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                    modifier = Modifier.size(17.dp),
+                    modifier = Modifier.size(16.dp),
                 )
             }
         }

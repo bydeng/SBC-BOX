@@ -59,7 +59,6 @@ internal fun FlClashDashboard(
     snapshot: UiSnapshot,
     connection: VpnConnectionState,
     callbacks: FlClashCallbacks,
-    onOpenConnections: () -> Unit,
     onOpenProxies: () -> Unit,
 ) {
     val traffic by ConnectionStateBus.traffic.collectAsStateWithLifecycle()
@@ -151,19 +150,6 @@ internal fun FlClashDashboard(
             )
         }
 
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            FlClashSectionCard(
-                title = "连接明细",
-                subtitle = "查看当前连接域名、规则、节点和流量",
-                onClick = onOpenConnections,
-            ) {
-                Text(
-                    "已连接与已断开记录分组显示，可隐藏直连或断开全部连接。",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
     }
 }
 
@@ -456,7 +442,10 @@ private fun FlClashCurrentNodeCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     name,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 12.5.sp,
+                        lineHeight = 16.sp,
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -464,14 +453,19 @@ private fun FlClashCurrentNodeCard(
                 )
                 Text(
                     protocol,
-                    modifier = Modifier.padding(top = 2.dp),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp,
+                        lineHeight = 13.sp,
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Text(
                 latency?.let { "$it ms" } ?: "未测速",
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                ),
                 color = flClashLatencyColor(latency),
                 fontWeight = FontWeight.Bold,
             )

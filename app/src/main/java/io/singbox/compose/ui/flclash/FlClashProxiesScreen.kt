@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items as lazyColumnItems
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -422,7 +424,7 @@ private fun FlClashNodeSearchDialog(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 contentPadding = PaddingValues(top = 2.dp, bottom = 4.dp),
             ) {
-                items(results, key = { "search-${it.id}" }) { profile ->
+                lazyColumnItems(results, key = { "search-${it.id}" }) { profile ->
                     FlClashCard(
                         onClick = { onSelect(profile.id) },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),

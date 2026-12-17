@@ -1,107 +1,153 @@
 package io.singbox.compose.ui
 
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import io.singbox.compose.data.AppNetworking
+import io.singbox.compose.data.AppPersistenceCommand
 import io.singbox.compose.data.AppRepository
 import io.singbox.compose.data.AppSettings
-import io.singbox.compose.data.AppNetworking
 import io.singbox.compose.data.BuiltInRuleUpdater
 import io.singbox.compose.data.ConfigBuilder
 import io.singbox.compose.data.CustomRouteRule
 import io.singbox.compose.data.DnsDefaults
-import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.NodeSortOrder
+import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.RoutingSettings
+import io.singbox.compose.data.SerialActor
 import io.singbox.compose.data.SubscriptionDraft
 import io.singbox.compose.data.SubscriptionMerger
 import io.singbox.compose.data.UiSnapshot
+import io.singbox.compose.data.applyPersistence
 import io.singbox.compose.data.identityKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import java.io.File
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = AppRepository(application)
+    private val stateLock = Any()
     private val mutableSnapshot = MutableStateFlow(repository.load())
     val snapshot = mutableSnapshot.asStateFlow()
+    private val persistence = SerialActor<AppPersistenceCommand>(
+        scope = viewModelScope,
+        onError = { error -> Log.e(TAG, "Persist state failed", error) },
+        handler = { command -> repository.applyPersistence(command) },
+    )
 
     fun importProfiles(profiles: List<ProxyProfile>, subscription: SubscriptionDraft?) {
         if (profiles.isEmpty()) return
-        mutableSnapshot.update { current ->
-            if (subscription == null) {
-                val existing = current.profiles.mapTo(mutableSetOf()) { it.identityKey() }
-                val additions = profiles
-                    .filter { existing.add(it.identityKey()) }
-                    .map { it.copy(subscriptionId = null) }
-                val combined = current.profiles + additions
-                val selected = current.selectedProfileId
-                    ?: additions.firstOrNull()?.id
-                    ?: combined.firstOrNull()?.id
-                repository.saveProfiles(combined)
-                repository.saveSelected(selected)
-                return@update current.copy(
-                    profiles = combined,
-                    selectedProfileId = selected,
-                )
-            }
-
-            val merged = SubscriptionMerger.merge(
-                currentProfiles = current.profiles,
-                currentSubscriptions = current.subscriptions,
-                importedProfiles = profiles,
-                draft = subscription,
-                selectedProfileId = current.selectedProfileId,
-            )
-            repository.saveProfiles(merged.profiles)
-            repository.saveSelected(merged.selectedProfileId)
-            repository.saveSubscriptionName(merged.subscription.name)
-            repository.saveSubscriptions(merged.subscriptions)
-            current.copy(
-                profiles = merged.profiles,
-                selectedProfileId = merged.selectedProfileId,
-                subscriptionName = merged.subscription.name,
-                subscriptions = merged.subscriptions,
-            )
-        }
+        mutate(
+            transform = { current ->
+                if (subscription == null) {
+                    val existing = current.profiles.mapTo(mutableSetOf()) { it.identityKey() }
+                    val additions = profiles
+                        .filter { existing.add(it.identityKey()) }
+                        .map { it.copy(subscriptionId = null) }
+                    val combined = current.profiles + additions
+                    val selected = current.selectedProfileId
+                        ?: additions.firstOrNull()?.id
+                        ?: combined.firstOrNull()?.id
+                    current.copy(
+                        profiles = combined,
+                        selectedProfileId = selected,
+                    )
+                } else {
+                    val merged = SubscriptionMerger.merge(
+                        currentProfiles = current.profiles,
+                        currentSubscriptions = current.subscriptions,
+                        importedProfiles = profiles,
+                        draft = subscription,
+                        selectedProfileId = current.selectedProfileId,
+                    )
+                    current.copy(
+                        profiles = merged.profiles,
+                        selectedProfileId = merged.selectedProfileId,
+                        subscriptionName = merged.subscription.name,
+                        subscriptions = merged.subscriptions,
+                    )
+                }
+            },
+            commands = { _, after ->
+                if (subscription == null) {
+                    listOf(
+                        AppPersistenceCommand.SaveProfilesAndSelected(
+                            profiles = after.profiles,
+                            selectedId = after.selectedProfileId,
+                        ),
+                    )
+                } else {
+                    listOf(
+                        AppPersistenceCommand.SaveSubscriptionImport(
+                            profiles = after.profiles,
+                            selectedId = after.selectedProfileId,
+                            subscriptionName = after.subscriptionName,
+                            subscriptions = after.subscriptions,
+                        ),
+                    )
+                }
+            },
+        )
     }
 
     fun selectProfile(id: String) {
-        repository.saveSelected(id)
-        mutableSnapshot.update { it.copy(selectedProfileId = id) }
+        mutate(
+            transform = { it.copy(selectedProfileId = id) },
+            commands = { _, after ->
+                listOf(AppPersistenceCommand.SaveSelected(after.selectedProfileId))
+            },
+        )
     }
 
     fun deleteProfile(id: String) {
-        mutableSnapshot.update { current ->
-            val profiles = current.profiles.filterNot { it.id == id }
-            val selected = current.selectedProfileId
-                ?.takeIf { selectedId -> profiles.any { it.id == selectedId } }
-                ?: profiles.firstOrNull()?.id
-            repository.saveProfiles(profiles)
-            repository.saveSelected(selected)
-            current.copy(profiles = profiles, selectedProfileId = selected)
-        }
+        mutate(
+            transform = { current ->
+                val profiles = current.profiles.filterNot { it.id == id }
+                val selected = current.selectedProfileId
+                    ?.takeIf { selectedId -> profiles.any { it.id == selectedId } }
+                    ?: profiles.firstOrNull()?.id
+                current.copy(profiles = profiles, selectedProfileId = selected)
+            },
+            commands = { _, after ->
+                listOf(
+                    AppPersistenceCommand.SaveProfilesAndSelected(
+                        profiles = after.profiles,
+                        selectedId = after.selectedProfileId,
+                    ),
+                )
+            },
+        )
     }
 
     fun updateLatencies(values: Map<String, Int>) {
         if (values.isEmpty()) return
-        mutableSnapshot.update { current ->
-            val profiles = current.profiles.map { profile ->
-                values[profile.id]?.let { profile.copy(latencyMs = it) } ?: profile
-            }
-            repository.saveProfiles(profiles)
-            current.copy(profiles = profiles)
-        }
+        mutate(
+            transform = { current ->
+                current.copy(
+                    profiles = current.profiles.map { profile ->
+                        values[profile.id]?.let { profile.copy(latencyMs = it) } ?: profile
+                    },
+                )
+            },
+            commands = { _, after ->
+                listOf(AppPersistenceCommand.SaveProfiles(after.profiles))
+            },
+        )
     }
 
     fun setFavorite(id: String, favorite: Boolean) {
-        mutableSnapshot.update { current ->
-            val profiles = current.profiles.map {
-                if (it.id == id) it.copy(favorite = favorite) else it
-            }
-            repository.saveProfiles(profiles)
-            current.copy(profiles = profiles)
-        }
+        mutate(
+            transform = { current ->
+                current.copy(
+                    profiles = current.profiles.map {
+                        if (it.id == id) it.copy(favorite = favorite) else it
+                    },
+                )
+            },
+            commands = { _, after ->
+                listOf(AppPersistenceCommand.SaveProfiles(after.profiles))
+            },
+        )
     }
 
     fun updateTheme(themeMode: io.singbox.compose.data.ThemeMode) {
@@ -172,13 +218,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun requireConnectionRestart() {
-        mutableSnapshot.update { current ->
+        mutate { current ->
             if (current.restartRequired) current else current.copy(restartRequired = true)
         }
     }
 
     fun clearConnectionRestart() {
-        mutableSnapshot.update { current ->
+        mutate { current ->
             if (!current.restartRequired) current else current.copy(restartRequired = false)
         }
     }
@@ -200,41 +246,63 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setChinaIp(enabled: Boolean) = updateRouting { it.copy(chinaIp = enabled) }
 
     fun addCustomRule(rule: CustomRouteRule) {
-        mutableSnapshot.update { current ->
-            val rules = current.customRules + rule
-            repository.saveCustomRules(rules)
-            current.copy(customRules = rules)
-        }
+        mutate(
+            transform = { current ->
+                current.copy(customRules = current.customRules + rule)
+            },
+            commands = { _, after ->
+                listOf(AppPersistenceCommand.SaveCustomRules(after.customRules))
+            },
+        )
     }
 
     fun deleteCustomRule(id: String) {
-        mutableSnapshot.update { current ->
-            val removed = current.customRules.firstOrNull { it.id == id }
-            val rules = current.customRules.filterNot { it.id == id }
-            removed?.localPath?.let { runCatching { File(it).delete() } }
-            repository.saveCustomRules(rules)
-            current.copy(customRules = rules)
-        }
+        mutate(
+            transform = { current ->
+                current.copy(customRules = current.customRules.filterNot { it.id == id })
+            },
+            commands = { before, after ->
+                buildList {
+                    add(AppPersistenceCommand.SaveCustomRules(after.customRules))
+                    before.customRules.firstOrNull { it.id == id }
+                        ?.localPath
+                        ?.takeIf(String::isNotBlank)
+                        ?.let { add(AppPersistenceCommand.DeleteRuleFile(it)) }
+                }
+            },
+        )
     }
 
     fun setCustomRuleEnabled(id: String, enabled: Boolean) {
-        mutableSnapshot.update { current ->
-            val rules = current.customRules.map {
-                if (it.id == id) it.copy(enabled = enabled) else it
-            }
-            repository.saveCustomRules(rules)
-            current.copy(customRules = rules)
-        }
+        mutate(
+            transform = { current ->
+                current.copy(
+                    customRules = current.customRules.map {
+                        if (it.id == id) it.copy(enabled = enabled) else it
+                    },
+                )
+            },
+            commands = { _, after ->
+                listOf(AppPersistenceCommand.SaveCustomRules(after.customRules))
+            },
+        )
     }
 
     fun replaceCustomRules(updatedRules: List<CustomRouteRule>) {
         if (updatedRules.isEmpty()) return
-        mutableSnapshot.update { current ->
-            val replacements = updatedRules.associateBy { it.id }
-            val rules = current.customRules.map { replacements[it.id] ?: it }
-            repository.saveCustomRules(rules)
-            current.copy(customRules = rules)
-        }
+        mutate(
+            transform = { current ->
+                val replacements = updatedRules.associateBy { it.id }
+                current.copy(
+                    customRules = current.customRules.map {
+                        replacements[it.id] ?: it
+                    },
+                )
+            },
+            commands = { _, after ->
+                listOf(AppPersistenceCommand.SaveCustomRules(after.customRules))
+            },
+        )
     }
 
     suspend fun refreshDueBuiltInRules(): Int {
@@ -260,18 +328,47 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun updateSettings(transform: (AppSettings) -> AppSettings) {
-        mutableSnapshot.update { current ->
-            val settings = transform(current.settings)
-            repository.saveSettings(settings)
-            current.copy(settings = settings)
-        }
+        mutate(
+            transform = { current -> current.copy(settings = transform(current.settings)) },
+            commands = { _, after ->
+                listOf(AppPersistenceCommand.SaveSettings(after.settings))
+            },
+        )
     }
 
     private fun updateRouting(transform: (RoutingSettings) -> RoutingSettings) {
-        mutableSnapshot.update { current ->
-            val routing = transform(current.routing)
-            repository.saveRouting(routing)
-            current.copy(routing = routing)
+        mutate(
+            transform = { current -> current.copy(routing = transform(current.routing)) },
+            commands = { _, after ->
+                listOf(AppPersistenceCommand.SaveRouting(after.routing))
+            },
+        )
+    }
+
+    private fun mutate(
+        transform: (UiSnapshot) -> UiSnapshot,
+        commands: (before: UiSnapshot, after: UiSnapshot) -> List<AppPersistenceCommand> =
+            { _, _ -> emptyList() },
+    ) {
+        synchronized(stateLock) {
+            val before = mutableSnapshot.value
+            val after = transform(before)
+            if (after == before) return
+            mutableSnapshot.value = after
+            commands(before, after).forEach { command ->
+                if (!persistence.enqueue(command)) {
+                    Log.w(TAG, "State persistence queue is closed: ${command::class.simpleName}")
+                }
+            }
         }
+    }
+
+    override fun onCleared() {
+        persistence.close()
+        super.onCleared()
+    }
+
+    private companion object {
+        const val TAG = "AppViewModel"
     }
 }

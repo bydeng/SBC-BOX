@@ -576,7 +576,7 @@ private fun ThemeSelector(selected: ThemeMode, onSelected: (ThemeMode) -> Unit) 
                         modifier = Modifier.padding(start = 5.dp),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         color = if (active) {
-                            if (dark) MaterialTheme.colorScheme.onPrimaryContainer else semantic.sage
+                            if (dark) MaterialTheme.colorScheme.onPrimaryContainer else AppSemanticColors.sage
                         } else {
                             AppSemanticColors.muted
                         },

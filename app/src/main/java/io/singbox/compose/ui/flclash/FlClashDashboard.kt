@@ -337,7 +337,7 @@ private fun FlClashLatencyCard(
                 Text(
                     best?.let { "$it ms" } ?: "—",
                     style = MaterialTheme.typography.titleLarge,
-                    color = best?.let(::flClashLatencyColor) ?: FlClashColors.latencyUnavailable,
+                    color = flClashLatencyColor(best),
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
@@ -413,7 +413,7 @@ private fun FlClashCurrentNodeCard(
             Text(
                 latency?.let { "$it ms" } ?: "未测速",
                 style = MaterialTheme.typography.labelLarge,
-                color = latency?.let(::flClashLatencyColor) ?: FlClashColors.latencyUnavailable,
+                color = flClashLatencyColor(latency),
                 fontWeight = FontWeight.Bold,
             )
         }

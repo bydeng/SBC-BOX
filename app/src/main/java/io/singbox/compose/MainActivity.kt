@@ -16,9 +16,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -34,6 +39,12 @@ import io.singbox.compose.data.SubscriptionImporter
 import io.singbox.compose.ui.AppViewModel
 import io.singbox.compose.ui.MorandiTheme
 import io.singbox.compose.ui.SingBoxApp
+import io.singbox.compose.ui.flclash.FlClashCallbacks
+import io.singbox.compose.ui.flclash.FlClashMainScreen
+import io.singbox.compose.ui.flclash.FlClashQuickSwitchPill
+import io.singbox.compose.ui.flclash.FlClashTheme
+import io.singbox.compose.ui.flclash.UiStyleMode
+import io.singbox.compose.ui.flclash.UiStyleModeStore
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -69,8 +80,95 @@ class MainActivity : ComponentActivity() {
         setContent {
             val snapshot by viewModel.snapshot.collectAsStateWithLifecycle()
             val connection by ConnectionStateBus.state.collectAsStateWithLifecycle()
-            MorandiTheme(snapshot.settings.themeMode) {
-                SingBoxApp(
+            val styleStore = remember { UiStyleModeStore(applicationContext) }
+            var uiStyleMode by remember { mutableStateOf(styleStore.load()) }
+
+            if (uiStyleMode == UiStyleMode.FLCLASH) {
+                FlClashTheme(snapshot.settings.themeMode) {
+                    FlClashMainScreen(
+                        snapshot = snapshot,
+                        connection = connection,
+                        callbacks = FlClashCallbacks(
+                            onToggleConnection = {
+                                if (snapshot.settings.appProxyMode == AppProxyMode.INCLUDE &&
+                                    snapshot.settings.appPackages.isEmpty()
+                                ) {
+                                    ConnectionStateBus.setError("白名单模式下请先勾选至少一个应用")
+                                } else {
+                                    ensureVpnForAppProxy()
+                                    buildConfigOrReportError()?.let { (config, nodeName) ->
+                                        requestTunnelStart(config, nodeName)
+                                    }
+                                }
+                            },
+                            onSelectProfile = { id ->
+                                val changed = viewModel.snapshot.value.selectedProfileId != id
+                                viewModel.selectProfile(id)
+                                if (changed) restartVpnNow()
+                            },
+                            onLatencies = viewModel::updateLatencies,
+                            onFavorite = viewModel::setFavorite,
+                            onRoutingMode = {
+                                viewModel.setRoutingMode(it)
+                                markRestartRequiredIfActive()
+                            },
+                            onRequestLatencyTest = {
+                                if (connection.status == io.singbox.compose.core.VpnStatus.CONNECTED) {
+                                    io.singbox.compose.core.LatencyTestBus.start(
+                                        snapshot.profiles.map { it.id },
+                                    )
+                                    ServiceController.testLatency(this@MainActivity)
+                                } else {
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        "请先连接一个节点，再测试真实延迟",
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            },
+                            onUpdateAllSubscriptions = ::updateAllSubscriptions,
+                            onUpdateSubscription = ::updateSubscription,
+                            onToggleCustomRule = { id, enabled ->
+                                viewModel.setCustomRuleEnabled(id, enabled)
+                                markRestartRequiredIfActive()
+                            },
+                            onTheme = viewModel::updateTheme,
+                            onStyleMode = { mode ->
+                                styleStore.save(mode)
+                                uiStyleMode = mode
+                            },
+                            onBypassLan = {
+                                viewModel.setBypassLan(it)
+                                markRestartRequiredIfActive()
+                            },
+                            onBlockQuic = {
+                                viewModel.setBlockQuic(it)
+                                markRestartRequiredIfActive()
+                            },
+                            onBlockAds = {
+                                viewModel.setBlockAds(it)
+                                markRestartRequiredIfActive()
+                            },
+                            onGooglePlay = {
+                                viewModel.setGooglePlay(it)
+                                markRestartRequiredIfActive()
+                            },
+                            onChinaDomains = {
+                                viewModel.setChinaDomains(it)
+                                markRestartRequiredIfActive()
+                            },
+                            onChinaIp = {
+                                viewModel.setChinaIp(it)
+                                markRestartRequiredIfActive()
+                            },
+                            onRestartConnection = ::restartVpnNow,
+                        ),
+                    )
+                }
+            } else {
+                MorandiTheme(snapshot.settings.themeMode) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        SingBoxApp(
                     snapshot = snapshot,
                     connection = connection,
                     onToggleConnection = {
@@ -184,6 +282,15 @@ class MainActivity : ComponentActivity() {
                     openNodesRequested = openNodesRequested,
                     onOpenNodesHandled = { openNodesRequested = false },
                 )
+                        FlClashQuickSwitchPill(
+                            onSwitch = {
+                                styleStore.save(UiStyleMode.FLCLASH)
+                                uiStyleMode = UiStyleMode.FLCLASH
+                            },
+                            modifier = Modifier.align(Alignment.TopCenter),
+                        )
+                    }
+                }
             }
         }
         window.decorView.post { requestQuickTileIfNeeded() }

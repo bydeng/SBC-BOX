@@ -17,7 +17,7 @@ class HttpFetcherTest {
     @Test
     fun followsHttpsRedirectAndPreservesRequestHeaders() = runBlocking {
         val calls = mutableListOf<URL>()
-        val headers = mutableListOf<Map<String, String?>>()
+        val connections = mutableListOf<FakeHttpConnection>()
         val client = HttpFetcher.create { url ->
             calls += url
             val redirected = url.path == "/latest"
@@ -30,13 +30,7 @@ class HttpFetcherTest {
                 } else {
                     emptyMap()
                 },
-            ).also { connection ->
-                headers += mapOf(
-                    "Accept" to connection.getRequestProperty("Accept"),
-                    "User-Agent" to connection.getRequestProperty("User-Agent"),
-                    "X-Test" to connection.getRequestProperty("X-Test"),
-                )
-            }
+            ).also(connections::add)
         }
 
         val body = client.getText(
@@ -54,9 +48,9 @@ class HttpFetcherTest {
             ),
             calls.map(URL::toString),
         )
-        assertTrue(headers.all { it["Accept"] == "application/json" })
-        assertTrue(headers.all { it["User-Agent"] == "SBC-TEST" })
-        assertTrue(headers.all { it["X-Test"] == "1" })
+        assertTrue(connections.all { it.getRequestProperty("Accept") == "application/json" })
+        assertTrue(connections.all { it.getRequestProperty("User-Agent") == "SBC-TEST" })
+        assertTrue(connections.all { it.getRequestProperty("X-Test") == "1" })
     }
 
     @Test

@@ -130,14 +130,19 @@ class ConfigGoldenOrderTest {
         if (server == "dns-fake") {
             return "route:dns-fake:${rule.getJSONArray("query_type").strings().joinToString(",")}"
         }
+        if (server == "dns-local") return "route:$server:local-domains"
         val suffixes = rule.optJSONArray("domain_suffix")?.strings().orEmpty()
-        if ("localhost" in suffixes) return "route:$server:local-domains"
         if ("browserleaks.com" in suffixes) return "route:$server:forced-remote"
         if ("szbdyd.com" in suffixes) return "route:$server:szbdyd"
-        val sets = rule.optJSONArray("rule_set")?.strings().orEmpty()
-        if (sets.size > 1) return "route:$server:direct-rule-sets"
-        if (sets.singleOrNull() == "dns-fake-foreign") return "route:$server:dns-fake-foreign"
-        return "route:$server:${sets.joinToString(",")}"
+        return when (val raw = rule.opt("rule_set")) {
+            is String -> "route:$server:$raw"
+            is JSONArray -> {
+                val sets = raw.strings()
+                if (sets.size > 1) "route:$server:direct-rule-sets"
+                else "route:$server:${sets.joinToString(",")}"
+            }
+            else -> "route:$server:"
+        }
     }
 
     private fun normalizeDynamic(config: JSONObject): JSONObject {

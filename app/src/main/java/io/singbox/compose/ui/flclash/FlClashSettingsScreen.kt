@@ -73,6 +73,7 @@ private enum class FlClashSettingsDialog {
 internal fun FlClashSettingsScreen(
     snapshot: UiSnapshot,
     callbacks: FlClashCallbacks,
+    uiStyleMode: UiStyleMode,
 ) {
     val context = LocalContext.current
     var dialog by remember { mutableStateOf<FlClashSettingsDialog?>(null) }
@@ -251,7 +252,7 @@ internal fun FlClashSettingsScreen(
         item(key = "settings-appearance") {
             FlClashSectionCard(
                 title = "外观",
-                subtitle = "两套界面共享同一状态与连接",
+                subtitle = "所有界面共享同一状态与连接",
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -303,10 +304,10 @@ internal fun FlClashSettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     UiStyleMode.entries.forEach { mode ->
-                        val active = mode == UiStyleMode.FLCLASH
+                        val active = mode == uiStyleMode
                         Surface(
                             onClick = {
-                                if (mode != UiStyleMode.FLCLASH) {
+                                if (mode != uiStyleMode) {
                                     callbacks.onStyleMode(mode)
                                 }
                             },

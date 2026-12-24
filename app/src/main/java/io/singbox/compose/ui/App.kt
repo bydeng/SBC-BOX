@@ -236,9 +236,7 @@ fun SingBoxApp(
                         AppTab.SETTINGS -> SettingsScreen(
                             snapshot = snapshot,
                             onTheme = actions.onTheme,
-                            onSwitchToFlClash = {
-                                actions.onStyleMode(io.singbox.compose.ui.flclash.UiStyleMode.FLCLASH)
-                            },
+                            onStyleMode = actions.onStyleMode,
                             onAppProxy = actions.onAppProxy,
                             onConfirmAppListAccess = actions.onConfirmAppListAccess,
                             onBlockedWifi = actions.onBlockedWifi,

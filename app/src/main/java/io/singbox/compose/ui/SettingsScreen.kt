@@ -92,6 +92,7 @@ import io.singbox.compose.update.UpdateAccelerator
 import io.singbox.compose.update.UpdateAcceleratorStore
 import io.singbox.compose.update.UpdateEndpointResult
 import io.singbox.compose.update.appendCustomUpdateAccelerator
+import io.singbox.compose.ui.flclash.UiStyleMode
 import io.singbox.compose.update.updateEndpointFetchOrder
 import io.singbox.compose.update.updateEndpointCandidates
 import java.io.File
@@ -104,7 +105,7 @@ import kotlinx.coroutines.withContext
 fun SettingsScreen(
     snapshot: UiSnapshot,
     onTheme: (ThemeMode) -> Unit,
-    onSwitchToFlClash: () -> Unit,
+    onStyleMode: (UiStyleMode) -> Unit,
     onAppProxy: (AppProxyMode, Set<String>) -> Unit,
     onConfirmAppListAccess: () -> Unit,
     onBlockedWifi: (Set<String>) -> Unit,
@@ -367,7 +368,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(10.dp))
         SectionLabel("界面风格", modifier = Modifier.padding(horizontal = 4.dp))
         Spacer(Modifier.height(6.dp))
-        ClassicUiStyleSelector(onSwitchToFlClash)
+        ClassicUiStyleSelector(onStyleMode)
     }
 
     if (showApps) {
@@ -594,7 +595,7 @@ private fun ThemeSelector(selected: ThemeMode, onSelected: (ThemeMode) -> Unit) 
 }
 
 @Composable
-private fun ClassicUiStyleSelector(onSwitchToFlClash: () -> Unit) {
+private fun ClassicUiStyleSelector(onStyleMode: (UiStyleMode) -> Unit) {
     val dark = LocalIsDarkTheme.current
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -610,11 +611,8 @@ private fun ClassicUiStyleSelector(onSwitchToFlClash: () -> Unit) {
             modifier = Modifier.padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            listOf(
-                "经典界面" to false,
-                "FlClash" to true,
-            ).forEach { (label, isFlClash) ->
-                val active = !isFlClash
+            UiStyleMode.entries.forEach { mode ->
+                val active = mode == UiStyleMode.CLASSIC
                 Row(
                     modifier = Modifier
                         .weight(1f)
@@ -631,12 +629,12 @@ private fun ClassicUiStyleSelector(onSwitchToFlClash: () -> Unit) {
                                 Color.Transparent
                             },
                         )
-                        .clickable(enabled = !active, onClick = onSwitchToFlClash),
+                        .clickable(enabled = !active, onClick = { onStyleMode(mode) }),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        label,
+                        mode.label,
                         style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.sp),
                         color = if (active) {
                             if (dark) MaterialTheme.colorScheme.primary else AppSemanticColors.sage

@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -36,7 +37,10 @@ internal fun FlClashCard(
         androidx.compose.foundation.layout.PaddingValues(FlClashDimens.CardPadding),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(FlClashDimens.CardCorner)
+    val auroraStyle = LocalAuroraStyle.current
+    val shape = RoundedCornerShape(
+        if (auroraStyle != null) 22.dp else FlClashDimens.CardCorner,
+    )
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -51,11 +55,20 @@ internal fun FlClashCard(
             ),
         shape = shape,
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            width = FlClashDimens.CardBorderWidth,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-        ),
-        shadowElevation = FlClashDimens.CardElevation,
+        border = if (auroraStyle != null) {
+            BorderStroke(
+                width = FlClashDimens.CardBorderWidth,
+                brush = Brush.linearGradient(
+                    listOf(auroraStyle.cardBorderStart, auroraStyle.cardBorderEnd),
+                ),
+            )
+        } else {
+            BorderStroke(
+                width = FlClashDimens.CardBorderWidth,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            )
+        },
+        shadowElevation = if (auroraStyle != null) 0.dp else FlClashDimens.CardElevation,
     ) {
         Column(
             modifier = Modifier.padding(contentPadding),

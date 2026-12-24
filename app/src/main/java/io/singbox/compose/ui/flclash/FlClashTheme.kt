@@ -32,6 +32,7 @@ import io.singbox.compose.ui.design.LocalAppStatusPalette
 enum class UiStyleMode(val label: String) {
     CLASSIC("经典界面"),
     FLCLASH("FlClash"),
+    AURORA("极光"),
 }
 
 class UiStyleModeStore(context: Context) {
@@ -199,7 +200,7 @@ val LocalFlClashDark = staticCompositionLocalOf { false }
 val FlClashColors: FlClashExtendedColors
     @Composable get() = LocalFlClashExtendedColors.current
 
-private val FlClashShapes = Shapes(
+internal val FlClashShapes = Shapes(
     extraSmall = RoundedCornerShape(10.dp),
     small = RoundedCornerShape(14.dp),
     medium = RoundedCornerShape(16.dp),
@@ -207,7 +208,7 @@ private val FlClashShapes = Shapes(
     extraLarge = RoundedCornerShape(24.dp),
 )
 
-private val FlClashTypography = Typography(
+internal val FlClashTypography = Typography(
     headlineMedium = TextStyle(
         fontSize = 24.sp,
         lineHeight = 30.sp,
@@ -269,6 +270,7 @@ fun FlClashTheme(
     CompositionLocalProvider(
         LocalFlClashExtendedColors provides extended,
         LocalFlClashDark provides dark,
+        LocalAuroraStyle provides null,
         LocalAppStatusPalette provides statusPalette,
     ) {
         MaterialTheme(
@@ -283,7 +285,7 @@ fun FlClashTheme(
 }
 
 @Composable
-private fun ConfigureFlClashSystemBars(dark: Boolean) {
+internal fun ConfigureFlClashSystemBars(dark: Boolean) {
     val view = LocalView.current
     if (view.isInEditMode) return
     SideEffect {

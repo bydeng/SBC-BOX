@@ -2,6 +2,7 @@ package io.singbox.compose.ui.flclash
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -60,6 +62,7 @@ internal fun FlClashDashboard(
     connection: VpnConnectionState,
     callbacks: FlClashCallbacks,
     onOpenProxies: () -> Unit,
+    onToggleConnection: () -> Unit,
 ) {
     val latency by LatencyTestBus.state.collectAsStateWithLifecycle()
     val colors = FlClashColors
@@ -107,11 +110,25 @@ internal fun FlClashDashboard(
         }
 
         item(span = { GridItemSpan(maxLineSpan) }) {
-            FlClashStatusCard(
-                connection = connection,
-                elapsedSeconds = elapsed,
-                onRestart = callbacks.onRestartConnection,
-            )
+            if (LocalAuroraStyle.current != null) {
+                AuroraStatusCard(
+                    connection = connection,
+                    elapsedSeconds = elapsed,
+                    nodeName = connection.nodeName.withoutNodeFlagEmoji().ifBlank {
+                        selected?.compactDisplayName().orEmpty().ifBlank { "当前节点" }
+                    },
+                    protocol = selected?.type?.label.orEmpty(),
+                    latency = selected?.latencyMs,
+                    onRestart = callbacks.onRestartConnection,
+                    onToggleConnection = onToggleConnection,
+                )
+            } else {
+                FlClashStatusCard(
+                    connection = connection,
+                    elapsedSeconds = elapsed,
+                    onRestart = callbacks.onRestartConnection,
+                )
+            }
         }
 
         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -147,6 +164,184 @@ internal fun FlClashDashboard(
             )
         }
 
+    }
+}
+
+@Composable
+private fun AuroraStatusCard(
+    connection: VpnConnectionState,
+    elapsedSeconds: Long,
+    nodeName: String,
+    protocol: String,
+    latency: Int?,
+    onRestart: () -> Unit,
+    onToggleConnection: () -> Unit,
+) {
+    val style = LocalAuroraStyle.current ?: return
+    val connected = connection.status == VpnStatus.CONNECTED
+    val statusText = when (connection.status) {
+        VpnStatus.CONNECTED -> "已连接"
+        VpnStatus.CONNECTING -> "正在连接"
+        VpnStatus.ERROR -> "连接失败"
+        VpnStatus.DISCONNECTED -> "未连接"
+    }
+    val statusColor = when (connection.status) {
+        VpnStatus.CONNECTED -> style.connectedText
+        VpnStatus.CONNECTING -> style.accentEnd
+        VpnStatus.ERROR -> style.rose
+        VpnStatus.DISCONNECTED -> style.heroTextSecondary
+    }
+    val shape = RoundedCornerShape(26.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.linearGradient(listOf(style.heroStart, style.heroMid, style.heroEnd)),
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(listOf(style.heroBorderStart, style.heroBorderEnd)),
+                shape = shape,
+            )
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(statusColor),
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        statusText,
+                        color = statusColor,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    if (connected) {
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            "重启",
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(FlClashDimens.PillCorner))
+                                .background(style.heroPill)
+                                .clickable(onClick = onRestart)
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.heroText,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+                if (connected) {
+                    Text(
+                        formatElapsed(elapsedSeconds),
+                        modifier = Modifier.padding(top = 6.dp),
+                        color = style.heroText,
+                        fontSize = 32.sp,
+                        lineHeight = 38.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                val subtitle = if (connected) {
+                    buildString {
+                        append(nodeName)
+                        if (protocol.isNotBlank()) append(" · ").append(protocol)
+                        if (latency != null) append(" · ").append(latency).append(" ms")
+                    }
+                } else {
+                    connection.message.ifBlank {
+                        if (connection.status == VpnStatus.CONNECTING) {
+                            "正在建立安全隧道…"
+                        } else {
+                            "轻触右侧按钮开始连接"
+                        }
+                    }
+                }
+                Text(
+                    subtitle,
+                    modifier = Modifier.padding(top = 4.dp),
+                    color = style.heroTextSecondary,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            AuroraOrb(
+                style = style,
+                status = connection.status,
+                onClick = onToggleConnection,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AuroraOrb(
+    style: AuroraStyleColors,
+    status: VpnStatus,
+    onClick: () -> Unit,
+) {
+    val active = status == VpnStatus.CONNECTED || status == VpnStatus.CONNECTING
+    Box(
+        modifier = Modifier.size(112.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(104.dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.radialGradient(colors = listOf(style.orbGlow, Color.Transparent)),
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .size(96.dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.sweepGradient(
+                        colors = listOf(
+                            style.orbRingStart,
+                            style.orbRingMid,
+                            style.orbRingEnd,
+                            style.rose,
+                            style.orbRingStart,
+                        ),
+                    ),
+                )
+                .clickable(onClick = onClick)
+                .padding(4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .background(style.orbCore)
+                    .border(1.dp, style.orbCoreBorder, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_power),
+                    contentDescription = if (active) "断开连接" else "连接",
+                    tint = style.orbContent,
+                    modifier = Modifier.size(30.dp),
+                )
+            }
+        }
     }
 }
 
@@ -257,6 +452,7 @@ private fun FlClashModeCard(
     selected: RoutingMode,
     onSelect: (RoutingMode) -> Unit,
 ) {
+    val aurora = LocalAuroraStyle.current
     val modes = listOf(
         RoutingMode.RULES to "规则",
         RoutingMode.GLOBAL to "全局",
@@ -282,10 +478,22 @@ private fun FlClashModeCard(
                         .height(36.dp)
                         .clip(RoundedCornerShape(FlClashDimens.PillCorner))
                         .background(
-                            if (active) {
-                                MaterialTheme.colorScheme.primaryContainer
+                            if (active && aurora != null) {
+                                Brush.linearGradient(listOf(aurora.accentStart, aurora.accentEnd))
+                            } else if (active) {
+                                Brush.linearGradient(
+                                    listOf(
+                                        MaterialTheme.colorScheme.primaryContainer,
+                                        MaterialTheme.colorScheme.primaryContainer,
+                                    ),
+                                )
                             } else {
-                                MaterialTheme.colorScheme.surfaceContainer
+                                Brush.linearGradient(
+                                    listOf(
+                                        MaterialTheme.colorScheme.surfaceContainer,
+                                        MaterialTheme.colorScheme.surfaceContainer,
+                                    ),
+                                )
                             },
                         )
                         .clickable { onSelect(mode) },
@@ -295,7 +503,11 @@ private fun FlClashModeCard(
                         label,
                         style = MaterialTheme.typography.labelLarge,
                         color = if (active) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
+                            if (aurora != null) {
+                                Color.White
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            }
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
@@ -309,6 +521,7 @@ private fun FlClashModeCard(
 @Composable
 private fun FlClashTrafficCard() {
     val traffic by ConnectionStateBus.traffic.collectAsStateWithLifecycle()
+    val aurora = LocalAuroraStyle.current
     FlClashPanel(
         title = "实时流量",
         subtitle = "当前速率",
@@ -324,7 +537,7 @@ private fun FlClashTrafficCard() {
             FlClashTrafficMetric(
                 label = "上传",
                 value = formatRate(traffic.uplink),
-                color = MaterialTheme.colorScheme.secondary,
+                color = aurora?.accentEnd ?: MaterialTheme.colorScheme.secondary,
                 symbol = "↑",
                 modifier = Modifier.weight(1f),
             )
@@ -339,7 +552,7 @@ private fun FlClashTrafficCard() {
             FlClashTrafficMetric(
                 label = "下载",
                 value = formatRate(traffic.downlink),
-                color = MaterialTheme.colorScheme.primary,
+                color = aurora?.mint ?: MaterialTheme.colorScheme.primary,
                 symbol = "↓",
                 modifier = Modifier.weight(1f),
             )

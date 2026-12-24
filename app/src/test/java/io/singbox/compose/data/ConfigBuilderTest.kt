@@ -714,6 +714,38 @@ class ConfigBuilderTest {
         }
     }
 
+    @Test
+    fun configFingerprintIgnoresUiOnlyStateAndTracksRuntimeInputs() {
+        val profile = sampleProfile()
+        val base = UiSnapshot(profiles = listOf(profile), selectedProfileId = profile.id)
+        val themed = base.copy(
+            settings = base.settings.copy(
+                themeMode = ThemeMode.DARK,
+                nodeSortOrder = NodeSortOrder.NAME,
+            ),
+        )
+        val withLatency = base.copy(
+            profiles = listOf(profile.copy(latencyMs = 42, favorite = true)),
+        )
+
+        assertEquals(ConfigBuilder.configFingerprint(base), ConfigBuilder.configFingerprint(themed))
+        assertEquals(
+            ConfigBuilder.configFingerprint(base),
+            ConfigBuilder.configFingerprint(withLatency),
+        )
+
+        val changedDns = base.copy(
+            settings = base.settings.copy(remoteDns = "https://dns.google/dns-query"),
+        )
+        val changedRouting = base.copy(routing = base.routing.copy(blockQuic = false))
+        assertTrue(
+            ConfigBuilder.configFingerprint(base) != ConfigBuilder.configFingerprint(changedDns),
+        )
+        assertTrue(
+            ConfigBuilder.configFingerprint(base) != ConfigBuilder.configFingerprint(changedRouting),
+        )
+    }
+
     private fun sampleProfile(): ProxyProfile = ProxyProfile(
         id = "node-1",
         name = "Test",

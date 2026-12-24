@@ -39,6 +39,7 @@ import io.singbox.compose.ui.AppViewModel
 import io.singbox.compose.ui.AppUiActions
 import io.singbox.compose.ui.MorandiTheme
 import io.singbox.compose.ui.SingBoxApp
+import io.singbox.compose.ui.flclash.AuroraTheme
 import io.singbox.compose.ui.flclash.FlClashMainScreen
 import io.singbox.compose.ui.flclash.FlClashTheme
 import io.singbox.compose.ui.flclash.UiStyleMode
@@ -194,16 +195,24 @@ class MainActivity : ComponentActivity() {
                             },
                 onRestartConnection = ::restartVpnNow,
             )
-            if (uiStyleMode == UiStyleMode.FLCLASH) {
-                FlClashTheme(snapshot.settings.themeMode) {
+            when (uiStyleMode) {
+                UiStyleMode.AURORA -> AuroraTheme(snapshot.settings.themeMode) {
                     FlClashMainScreen(
                         snapshot = snapshot,
                         connection = connection,
                         actions = actions,
+                        uiStyleMode = uiStyleMode,
                     )
                 }
-            } else {
-                MorandiTheme(snapshot.settings.themeMode) {
+                UiStyleMode.FLCLASH -> FlClashTheme(snapshot.settings.themeMode) {
+                    FlClashMainScreen(
+                        snapshot = snapshot,
+                        connection = connection,
+                        actions = actions,
+                        uiStyleMode = uiStyleMode,
+                    )
+                }
+                UiStyleMode.CLASSIC -> MorandiTheme(snapshot.settings.themeMode) {
                     SingBoxApp(
                         snapshot = snapshot,
                         connection = connection,

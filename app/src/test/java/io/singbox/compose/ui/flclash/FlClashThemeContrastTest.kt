@@ -94,6 +94,50 @@ class FlClashThemeContrastTest {
         )
     }
 
+    @Test
+    fun auroraColorSchemesMeetContrastTargets() {
+        assertScheme("aurora light", AuroraLightColors, AuroraLightExtended)
+        assertScheme("aurora dark", AuroraDarkColors, AuroraDarkExtended)
+    }
+
+    private fun assertScheme(
+        prefix: String,
+        colors: androidx.compose.material3.ColorScheme,
+        extended: FlClashExtendedColors,
+    ) {
+        assertPair("$prefix onSurface", colors.onSurface, "surface", colors.surface)
+        assertPair(
+            "$prefix onSurfaceVariant",
+            colors.onSurfaceVariant,
+            "surface",
+            colors.surface,
+        )
+        assertPair("$prefix primary", colors.primary, "background", colors.background)
+        assertPair("$prefix onPrimary", colors.onPrimary, "primary", colors.primary)
+        assertPair(
+            "$prefix onPrimaryContainer",
+            colors.onPrimaryContainer,
+            "primaryContainer",
+            colors.primaryContainer,
+        )
+        assertPair("$prefix onError", colors.onError, "error", colors.error)
+        assertOutline(colors.outline, colors.background)
+        assertPair("$prefix latency low", extended.latencyLow, "surface", colors.surface)
+        assertPair(
+            "$prefix latency medium",
+            extended.latencyMedium,
+            "surface",
+            colors.surface,
+        )
+        assertPair("$prefix latency high", extended.latencyHigh, "surface", colors.surface)
+        assertPair(
+            "$prefix latency unavailable",
+            extended.latencyUnavailable,
+            "surface",
+            colors.surface,
+        )
+    }
+
     private fun assertPair(
         foregroundName: String,
         foreground: Color,

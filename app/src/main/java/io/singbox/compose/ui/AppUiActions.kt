@@ -19,7 +19,6 @@ data class AppUiActions(
     val onStartConnection: () -> Unit,
     val onSelectProfile: (String) -> Unit,
     val onDeleteProfile: (String) -> Unit,
-    val onLatencies: (Map<String, Int>) -> Unit,
     val onFavorite: (String, Boolean) -> Unit,
     val onNodeSort: (NodeSortOrder) -> Unit,
     val onImport: (List<ProxyProfile>, SubscriptionDraft?) -> Unit,

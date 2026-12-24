@@ -90,7 +90,6 @@ fun NodesScreen(
     snapshot: UiSnapshot,
     onSelect: (String) -> Unit,
     onDelete: (String) -> Unit,
-    onLatencies: (Map<String, Int>) -> Unit,
     onFavorite: (String, Boolean) -> Unit,
     onSort: (NodeSortOrder) -> Unit,
     onImport: (List<ProxyProfile>, SubscriptionDraft?) -> Unit,
@@ -102,12 +101,6 @@ fun NodesScreen(
     var showSearch by remember { mutableStateOf(false) }
     var detailProfile by remember { mutableStateOf<ProxyProfile?>(null) }
     val latencyState by LatencyTestBus.state.collectAsStateWithLifecycle()
-    LaunchedEffect(latencyState.results) {
-        if (latencyState.results.isNotEmpty()) {
-            kotlinx.coroutines.delay(350)
-            onLatencies(latencyState.results)
-        }
-    }
 
     val sortOrder = snapshot.settings.nodeSortOrder
     val sortedProfiles = remember(snapshot.profiles, sortOrder) {

@@ -443,6 +443,69 @@ class ConfigBuilderTest {
     }
 
     @Test
+    fun includesOnlyReferencedProfilesAndSkipsBrokenOnes() {
+        val selected = sampleProfile()
+        val referenced = selected.copy(
+            id = "node-referenced",
+            name = "Referenced",
+            outbound = """{"type":"socks","server":"referenced.example.com","server_port":1080}""",
+        )
+        val broken = selected.copy(
+            id = "node-broken",
+            name = "Broken",
+            outbound = """{"type":"unsupported","server":"broken.example.com","server_port":443}""",
+        )
+        val unused = selected.copy(
+            id = "node-unused",
+            name = "Unused",
+            outbound = """{"type":"socks","server":"unused.example.com","server_port":1080}""",
+        )
+        val rules = listOf(
+            CustomRouteRule(
+                id = "to-referenced",
+                name = "Referenced",
+                sourceUrl = "https://example.com/a.srs",
+                localPath = "/tmp/a.srs",
+                format = RuleSetFormat.BINARY,
+                targetProfileId = referenced.id,
+            ),
+            CustomRouteRule(
+                id = "to-broken",
+                name = "Broken",
+                sourceUrl = "https://example.com/b.srs",
+                localPath = "/tmp/b.srs",
+                format = RuleSetFormat.BINARY,
+                targetProfileId = broken.id,
+            ),
+        )
+        val config = JSONObject(
+            ConfigBuilder.build(
+                selected,
+                RoutingSettings(),
+                profiles = listOf(selected, referenced, broken, unused),
+                customRules = rules,
+            ),
+        )
+        val tags = config.getJSONArray("outbounds").objects().map { it.getString("tag") }
+        val routeRules = config.getJSONObject("route").getJSONArray("rules").objects()
+
+        assertTrue("proxy" in tags)
+        assertTrue("node-node-referenced" in tags)
+        assertFalse("node-node-broken" in tags)
+        assertFalse("node-node-unused" in tags)
+        assertEquals(
+            "node-node-referenced",
+            routeRules.first { it.optString("rule_set") == "custom-toreferenced" }
+                .getString("outbound"),
+        )
+        assertEquals(
+            "proxy",
+            routeRules.first { it.optString("rule_set") == "custom-tobroken" }
+                .getString("outbound"),
+        )
+    }
+
+    @Test
     fun proxyServerDomainsUseDirectDnsToAvoidBootstrapLoops() {
         val selected = sampleProfile()
         val alternative = selected.copy(
@@ -451,11 +514,20 @@ class ConfigBuilderTest {
             host = "alternative.example.com",
             outbound = """{"type":"socks","server":"alternative.example.com","server_port":1080}""",
         )
+        val alternativeRule = CustomRouteRule(
+            id = "use-alternative",
+            name = "Use Alternative",
+            sourceUrl = "https://example.com/alternative.srs",
+            localPath = "/tmp/alternative.srs",
+            format = RuleSetFormat.BINARY,
+            targetProfileId = alternative.id,
+        )
         val outbounds = JSONObject(
             ConfigBuilder.build(
                 selected,
                 RoutingSettings(),
                 profiles = listOf(selected, alternative),
+                customRules = listOf(alternativeRule),
             ),
         ).getJSONArray("outbounds").objects()
 

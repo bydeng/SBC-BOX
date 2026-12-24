@@ -208,7 +208,6 @@ fun SingBoxApp(
                             snapshot = snapshot,
                             onSelect = actions.onSelectProfile,
                             onDelete = actions.onDeleteProfile,
-                            onLatencies = actions.onLatencies,
                             onFavorite = actions.onFavorite,
                             onSort = actions.onNodeSort,
                             onImport = actions.onImport,

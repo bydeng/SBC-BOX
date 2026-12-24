@@ -50,6 +50,11 @@ import io.singbox.compose.data.RuntimeMode
 import io.singbox.compose.data.ThemeMode
 import io.singbox.compose.data.TunImplementation
 import io.singbox.compose.data.UiSnapshot
+import io.singbox.compose.ui.INSTALLED_APPS_PERMISSION
+import io.singbox.compose.ui.appProxySummary
+import io.singbox.compose.ui.hasInstalledAppsPermission
+import io.singbox.compose.ui.openApplicationSettings
+import io.singbox.compose.ui.requiresVendorInstalledAppsPermission
 
 private enum class FlClashSettingsDialog {
     APPS,
@@ -213,7 +218,7 @@ internal fun FlClashSettingsScreen(
             ) {
                 FlClashSettingRow(
                     title = "应用代理",
-                    subtitle = flClashAppProxySummary(snapshot),
+                    subtitle = appProxySummary(snapshot),
                     onClick = ::openAppProxy,
                 )
                 FlClashSettingRow(
@@ -370,7 +375,7 @@ internal fun FlClashSettingsScreen(
             initialMode = snapshot.settings.appProxyMode,
             initialPackages = snapshot.settings.appPackages,
             permissionDenied = appListPermissionDenied,
-            onOpenAppSettings = { openFlClashApplicationSettings(context) },
+            onOpenAppSettings = { openApplicationSettings(context) },
             onDismiss = { dialog = null },
             onApply = { mode, packages ->
                 callbacks.onAppProxy(mode, packages)
@@ -692,16 +697,6 @@ private fun FlClashInfoLine(label: String, value: String) {
     }
 }
 
-private fun flClashAppProxySummary(snapshot: UiSnapshot): String {
-    val mode = when (snapshot.settings.appProxyMode) {
-        AppProxyMode.ALL -> "全部应用"
-        AppProxyMode.INCLUDE -> "白名单"
-        AppProxyMode.EXCLUDE -> "黑名单"
-    }
-    val count = snapshot.settings.appPackages.size
-    return if (snapshot.settings.appProxyMode == AppProxyMode.ALL) mode else "$mode · $count 个应用"
-}
-
 private fun flClashDnsSummary(snapshot: UiSnapshot): String {
     val direct = when {
         snapshot.settings.directDns.contains("223.5.5.5") -> "AliDNS"
@@ -722,33 +717,4 @@ private fun flClashCoreVersion(): String =
         ?.takeUnless { it.isBlank() || it.equals("unknown", ignoreCase = true) }
         ?: BuildConfig.CORE_VERSION
 
-private const val INSTALLED_APPS_PERMISSION = "com.android.permission.GET_INSTALLED_APPS"
 
-private fun hasInstalledAppsPermission(context: Context): Boolean =
-    ContextCompat.checkSelfPermission(
-        context,
-        INSTALLED_APPS_PERMISSION,
-    ) == PackageManager.PERMISSION_GRANTED
-
-private fun requiresVendorInstalledAppsPermission(): Boolean {
-    val identity = "${Build.MANUFACTURER} ${Build.BRAND}".lowercase()
-    return listOf(
-        "oneplus", "oppo", "oplus", "realme", "vivo", "iqoo", "xiaomi",
-        "redmi", "poco", "honor", "huawei", "meizu", "nubia", "zte",
-        "lenovo", "blackshark", "coolpad", "gionee", "smartisan", "hisense",
-        "tcl", "transsion", "tecno", "infinix", "itel",
-    ).any(identity::contains)
-}
-
-private fun openFlClashApplicationSettings(context: Context) {
-    runCatching {
-        context.startActivity(
-            Intent(
-                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.parse("package:${context.packageName}"),
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-    }.onFailure {
-        Toast.makeText(context, "无法打开系统应用设置", Toast.LENGTH_SHORT).show()
-    }
-}

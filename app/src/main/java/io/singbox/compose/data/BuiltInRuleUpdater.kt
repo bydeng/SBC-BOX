@@ -21,12 +21,9 @@ object BuiltInRuleUpdater {
         rules: List<CustomRouteRule>,
         now: Long = System.currentTimeMillis(),
     ): List<CustomRouteRule> = withContext(Dispatchers.IO) {
-        val updated = mutableListOf<CustomRouteRule>()
-        for (rule in dueRules(rules, now)) {
-            runCatching {
-                RuleDownloader.update(context.applicationContext, rule)
-            }.onSuccess(updated::add)
-        }
-        updated
+        RuleDownloader.updateEach(
+            context = context.applicationContext,
+            rules = dueRules(rules, now),
+        ).updatedRules
     }
 }

@@ -85,6 +85,10 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
     private var clashApiPort = 0
     private var clashApiSecret = ""
     private val connectionEvents = ConnectionEventTracker()
+    private val connectionsPublishLock = Any()
+    private var connectionsPublishGeneration = 0L
+    private var connectionsPublishJob: kotlinx.coroutines.Job? = null
+    private var lastConnectionsPublishAt = 0L
     @Volatile
     private var profileNamesByTag: Map<String, String> = emptyMap()
 
@@ -170,8 +174,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
     private fun queueStart(config: String, nodeName: String, restart: Boolean) {
         desiredRunning.set(true)
         stopping.set(false)
-        ConnectionsBus.clear()
-        connectionEvents.clear()
+        clearConnectionEvents()
         repository.saveActiveService(config, nodeName)
         ConnectionStateBus.setConnecting(nodeName)
         startInForeground()
@@ -460,8 +463,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         activeConfig = ""
         activeNodeName = ""
         profileNamesByTag = emptyMap()
-        connectionEvents.clear()
-        ConnectionsBus.clear()
+        clearConnectionEvents()
     }
 
     private fun handleClearCache(intent: Intent) {
@@ -642,7 +644,41 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
                 }
             }
         }
-        ConnectionsBus.update(connectionEvents.snapshot())
+        publishConnectionEvents()
+    }
+
+    private fun clearConnectionEvents() {
+        synchronized(connectionsPublishLock) {
+            connectionsPublishGeneration++
+            connectionsPublishJob?.cancel()
+            connectionsPublishJob = null
+            lastConnectionsPublishAt = 0L
+            connectionEvents.clear()
+            ConnectionsBus.clear()
+        }
+    }
+
+    private fun publishConnectionEvents() {
+        val now = System.currentTimeMillis()
+        synchronized(connectionsPublishLock) {
+            val elapsed = now - lastConnectionsPublishAt
+            if (lastConnectionsPublishAt == 0L || elapsed >= CONNECTIONS_PUBLISH_INTERVAL_MS) {
+                lastConnectionsPublishAt = now
+                ConnectionsBus.update(connectionEvents.snapshot())
+                return
+            }
+            if (connectionsPublishJob?.isActive == true) return
+            val generation = connectionsPublishGeneration
+            val delayMs = CONNECTIONS_PUBLISH_INTERVAL_MS - elapsed
+            connectionsPublishJob = scope.launch {
+                delay(delayMs)
+                synchronized(connectionsPublishLock) {
+                    if (generation != connectionsPublishGeneration) return@synchronized
+                    lastConnectionsPublishAt = System.currentTimeMillis()
+                    ConnectionsBus.update(connectionEvents.snapshot())
+                }
+            }
+        }
     }
 
     private fun buildConnectionInfo(
@@ -831,9 +867,11 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
 
         override fun writeStatus(message: StatusMessage) {
             if (statusHandler !== this || stopping.get() || !coreStarted) return
+            // Libbox reports per-interval byte deltas, not bytes per second.
+            val intervalSeconds = (interval / 1_000L).coerceAtLeast(1L)
             val traffic = TrafficSnapshot(
-                uplink = message.uplink,
-                downlink = message.downlink,
+                uplink = message.uplink.coerceAtLeast(0) / intervalSeconds,
+                downlink = message.downlink.coerceAtLeast(0) / intervalSeconds,
             )
             ConnectionStateBus.updateTraffic(traffic)
         }
@@ -871,6 +909,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
         const val LATENCY_TEST_CONCURRENCY = 8
         const val LATENCY_TEST_URL = "https://www.gstatic.com/generate_204"
         const val MAX_LOCAL_CONTROL_RESPONSE_BYTES = 64 * 1024
+        const val CONNECTIONS_PUBLISH_INTERVAL_MS = 250L
         const val TAG = "SBC-BOX"
         const val BUNDLED_RULES_MARKER = ".bundled-rules-version"
         val BUNDLED_RULES = listOf(

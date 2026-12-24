@@ -43,7 +43,7 @@ object ConfigBuilder {
         customRules: List<CustomRouteRule> = emptyList(),
         runtimeValues: ConfigRuntimeValues,
     ): String {
-        val sanitizedProxy = OutboundSanitizer.sanitize(JSONObject(profile.outbound))
+        val sanitizedProxy = OutboundSanitizer.sanitizeCached(profile.outbound)
         val proxy = sanitizedProxy.outbound
             .put("tag", "proxy")
             .applyBootstrapDomainResolver(sanitizedProxy.domainStrategy)
@@ -55,11 +55,21 @@ object ConfigBuilder {
                     .put("tag", "direct")
                     .put("domain_resolver", "dns-direct"),
             )
+        val enabledCustomRules: List<CustomRouteRule> = if (routing.mode == RoutingMode.RULES) {
+            customRules.filter { it.enabled }
+        } else {
+            emptyList()
+        }
+        val referencedProfileIds = mutableSetOf<String>()
+        enabledCustomRules.forEach { customRule ->
+            RouteTargetResolver.resolve(customRule, profiles, profile)?.id?.let(referencedProfileIds::add)
+        }
         val profileTags = mutableMapOf<String, String>()
         profiles.distinctBy { it.id }.forEach { node ->
+            if (node.id == profile.id || node.id !in referencedProfileIds) return@forEach
             val tag = profileNodeTag(node.id)
             val sanitized = runCatching {
-                OutboundSanitizer.sanitize(JSONObject(node.outbound))
+                OutboundSanitizer.sanitizeCached(node.outbound)
             }.getOrNull() ?: return@forEach
             val outbound = sanitized.outbound
                 .put("tag", tag)
@@ -239,7 +249,7 @@ object ConfigBuilder {
                         .put("no_drop", true),
                 )
             }
-            customRules.filter { it.enabled }.forEach { customRule ->
+            enabledCustomRules.forEach { customRule ->
                 val target = RouteTargetResolver.resolve(customRule, profiles, profile) ?: profile
                 val outboundTag = if (target.id == profile.id) {
                     "proxy"
@@ -407,6 +417,44 @@ object ConfigBuilder {
                     ),
             )
         return config.toString()
+    }
+
+    /**
+     * Stable fingerprint of every input that affects the generated runtime
+     * config. UI-only preferences (theme, sorting, latency, favorites) are
+     * intentionally excluded so changing them never reports a restart.
+     */
+    fun configFingerprint(snapshot: UiSnapshot): String {
+        val profile = snapshot.selectedProfile
+        val settings = snapshot.settings
+        return buildString {
+            append(profile?.id.orEmpty()).append('\u0000')
+            append(profile?.outbound.orEmpty()).append('\u0000')
+            append(snapshot.routing).append('\u0000')
+            append(settings.runtimeMode).append('|')
+            append(settings.tunImplementation).append('|')
+            append(settings.ipv6Enabled).append('|')
+            append(settings.allowLan).append('|')
+            append(settings.proxyPort).append('|')
+            append(settings.appProxyMode).append('|')
+            append(settings.appPackages.sorted().joinToString(",")).append('|')
+            append(settings.directDns).append('|')
+            append(settings.remoteDns).append('\u0000')
+            if (snapshot.routing.mode == RoutingMode.RULES && profile != null) {
+                snapshot.customRules.filter { it.enabled }.forEach { rule ->
+                    val target = RouteTargetResolver.resolve(
+                        rule,
+                        snapshot.profiles,
+                        profile,
+                    ) ?: profile
+                    append(rule.id).append('|')
+                    append(rule.localPath).append('|')
+                    append(rule.format.name).append('|')
+                    append(target.id).append('|')
+                    append(target.outbound).append('\u0000')
+                }
+            }
+        }
     }
 
     private fun ruleSetRule(tag: String, outbound: String): JSONObject = JSONObject()

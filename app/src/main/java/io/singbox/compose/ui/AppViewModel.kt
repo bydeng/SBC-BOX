@@ -4,6 +4,8 @@ import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.singbox.compose.core.ConnectionStateBus
+import io.singbox.compose.core.VpnStatus
 import io.singbox.compose.data.AppNetworking
 import io.singbox.compose.data.AppPersistenceCommand
 import io.singbox.compose.data.AppRepository
@@ -220,14 +222,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun requireConnectionRestart() {
-        mutate(
-            transform = { current ->
-                if (current.restartRequired) current else current.copy(restartRequired = true)
-            },
-        )
-    }
-
     fun clearConnectionRestart() {
         mutate(
             transform = { current ->
@@ -362,8 +356,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         synchronized(stateLock) {
             val before = mutableSnapshot.value
-            val after = transform(before)
+            var after = transform(before)
             if (after == before) return
+            val status = ConnectionStateBus.state.value.status
+            if (!after.restartRequired &&
+                (status == VpnStatus.CONNECTED || status == VpnStatus.CONNECTING) &&
+                ConfigBuilder.configFingerprint(before) != ConfigBuilder.configFingerprint(after)
+            ) {
+                after = after.copy(restartRequired = true)
+            }
             mutableSnapshot.value = after
             commands(before, after).forEach { command ->
                 if (!persistence.enqueue(command)) {

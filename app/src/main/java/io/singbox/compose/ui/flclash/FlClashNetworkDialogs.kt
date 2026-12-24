@@ -51,18 +51,14 @@ import androidx.core.content.ContextCompat
 import io.singbox.compose.BuildConfig
 import io.singbox.compose.core.WifiSsidReader
 import io.singbox.compose.data.AppProxyMode
-import io.singbox.compose.data.ProxyAppDefaults
+import io.singbox.compose.ui.InstalledAppEntry
+import io.singbox.compose.ui.filterInstalledApps
+import io.singbox.compose.ui.loadInstalledApps
 import io.singbox.compose.update.KernelRelease
 import io.singbox.compose.update.KernelUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-private data class FlClashInstalledApp(
-    val packageName: String,
-    val label: String,
-    val categoryLabels: List<String>,
-)
 
 @Composable
 internal fun FlClashAppProxyDialog(
@@ -77,12 +73,12 @@ internal fun FlClashAppProxyDialog(
     var mode by remember { mutableStateOf(initialMode) }
     var selected by remember { mutableStateOf(initialPackages) }
     var search by remember { mutableStateOf("") }
-    var apps by remember { mutableStateOf<List<FlClashInstalledApp>>(emptyList()) }
+    var apps by remember { mutableStateOf<List<InstalledAppEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         try {
             val loaded = withContext(Dispatchers.IO) {
-                loadFlClashInstalledApps(context)
+                loadInstalledApps(context, includeIcons = false)
             }
             val installed = loaded.mapTo(mutableSetOf()) { it.packageName }
             selected = selected.filterTo(mutableSetOf()) { it in installed }
@@ -92,18 +88,7 @@ internal fun FlClashAppProxyDialog(
         }
     }
     val filtered = remember(apps, search, selected) {
-        apps.asSequence()
-            .filter {
-                search.isBlank() ||
-                    it.label.contains(search, ignoreCase = true) ||
-                    it.packageName.contains(search, ignoreCase = true)
-            }
-            .sortedWith(
-                compareByDescending<FlClashInstalledApp> { it.packageName in selected }
-                    .thenBy { it.label.lowercase() }
-                    .thenBy { it.packageName },
-            )
-            .toList()
+        filterInstalledApps(apps, search, selected)
     }
 
     FlClashDialog(
@@ -641,28 +626,6 @@ internal fun FlClashKernelDialog(
             }
         }
     }
-}
-
-private fun loadFlClashInstalledApps(context: Context): List<FlClashInstalledApp> {
-    val packageManager = context.packageManager
-    val browserPackages = ProxyAppDefaults.browserCategoryPackages(packageManager)
-    return packageManager
-        .getInstalledApplications(PackageManager.GET_META_DATA)
-        .asSequence()
-        .filter { it.packageName != context.packageName }
-        .distinctBy { it.packageName }
-        .map {
-            FlClashInstalledApp(
-                packageName = it.packageName,
-                label = it.loadLabel(packageManager).toString(),
-                categoryLabels = ProxyAppDefaults.recommendationLabels(
-                    packageName = it.packageName,
-                    browserCategory = it.packageName in browserPackages,
-                ),
-            )
-        }
-        .sortedBy { it.label.lowercase() }
-        .toList()
 }
 
 private fun flClashWifiPermissions(): Array<String> =

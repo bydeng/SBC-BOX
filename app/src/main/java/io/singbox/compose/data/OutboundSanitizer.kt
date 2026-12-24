@@ -16,6 +16,22 @@ data class SanitizedOutbound(
  * forwarding arbitrary sing-box configuration supplied by a subscription.
  */
 object OutboundSanitizer {
+    private const val CACHE_CAPACITY = 512
+
+    private data class CachedOutbound(
+        val json: String,
+        val type: ProxyType,
+        val host: String,
+        val port: Int,
+        val domainStrategy: String?,
+    )
+
+    private val cache = object : LinkedHashMap<String, CachedOutbound>(64, 0.75f, true) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<String, CachedOutbound>?,
+        ): Boolean = size > CACHE_CAPACITY
+    }
+
     private val commonFields = setOf(
         "type",
         "tag",
@@ -220,6 +236,34 @@ object OutboundSanitizer {
             domainStrategy = domainStrategy,
         )
     }
+
+    /**
+     * Caches the sanitized result per raw outbound JSON so repeated config
+     * builds do not re-parse and re-validate every node. Each call returns an
+     * independent [SanitizedOutbound] whose JSON object can be mutated safely.
+     */
+    fun sanitizeCached(rawOutbound: String): SanitizedOutbound = synchronized(cache) {
+        val cached = cache[rawOutbound]
+        if (cached != null) return@synchronized cached.toResult()
+        val sanitized = sanitize(JSONObject(rawOutbound))
+        val entry = CachedOutbound(
+            json = sanitized.outbound.toString(),
+            type = sanitized.type,
+            host = sanitized.host,
+            port = sanitized.port,
+            domainStrategy = sanitized.domainStrategy,
+        )
+        cache[rawOutbound] = entry
+        entry.toResult()
+    }
+
+    private fun CachedOutbound.toResult(): SanitizedOutbound = SanitizedOutbound(
+        outbound = JSONObject(json),
+        type = type,
+        host = host,
+        port = port,
+        domainStrategy = domainStrategy,
+    )
 
     private fun JSONObject.requestedDomainStrategy(): String? {
         val legacy = optString("domain_strategy").trim()

@@ -143,4 +143,16 @@ class OutboundSanitizerTest {
         assertFalse(outbound.has("disable_sni"))
         assertTrue(outbound.getJSONObject("tls").getBoolean("disable_sni"))
     }
+
+    @Test
+    fun cachedSanitizeReturnsIndependentMutableCopies() {
+        val raw = """{"type":"socks","server":"cache.example.com","server_port":1080}"""
+        val first = OutboundSanitizer.sanitizeCached(raw)
+        first.outbound.put("tag", "first")
+        val second = OutboundSanitizer.sanitizeCached(raw)
+
+        assertFalse(second.outbound.has("tag"))
+        assertEquals("socks", second.outbound.getString("type"))
+        assertEquals(1080, second.outbound.getInt("server_port"))
+    }
 }

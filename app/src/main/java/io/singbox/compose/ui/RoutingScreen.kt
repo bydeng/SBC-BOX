@@ -128,27 +128,16 @@ fun RoutingScreen(
             updatingRules = true
             updateSucceeded = true
             val rules = snapshot.customRules
-            val updated = mutableListOf<CustomRouteRule>()
-            var failures = 0
-            var firstError = ""
-            rules.forEachIndexed { index, rule ->
+            val outcome = RuleDownloader.updateEach(context, rules) { index, _ ->
                 updateMessage = "正在更新 ${index + 1}/${rules.size}"
-                runCatching {
-                    RuleDownloader.update(context, rule)
-                }.onSuccess {
-                    updated += it
-                }.onFailure {
-                    failures++
-                    if (firstError.isBlank()) firstError = it.message.orEmpty()
-                }
             }
-            onUpdateCustomRules(updated)
-            updateSucceeded = failures == 0
-            updateMessage = if (failures == 0) {
-                "已更新 ${updated.size} 条规则"
+            if (outcome.updatedRules.isNotEmpty()) onUpdateCustomRules(outcome.updatedRules)
+            updateSucceeded = outcome.failedCount == 0
+            updateMessage = if (outcome.failedCount == 0) {
+                "已更新 ${outcome.updatedRules.size} 条规则"
             } else {
-                "成功 ${updated.size} 条，失败 $failures 条${
-                    firstError.takeIf(String::isNotBlank)?.let { "：$it" }.orEmpty()
+                "成功 ${outcome.updatedRules.size} 条，失败 ${outcome.failedCount} 条${
+                    outcome.firstError.takeIf(String::isNotBlank)?.let { "：$it" }.orEmpty()
                 }"
             }
             updatingRules = false

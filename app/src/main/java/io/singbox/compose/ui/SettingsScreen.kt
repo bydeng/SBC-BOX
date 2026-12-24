@@ -664,11 +664,13 @@ private fun AppProxyDialog(
     var mode by remember { mutableStateOf(initialMode) }
     var selected by remember { mutableStateOf(initialPackages) }
     var search by remember { mutableStateOf("") }
-    var apps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
+    var apps by remember { mutableStateOf<List<InstalledAppEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         try {
-            val loaded = withContext(Dispatchers.IO) { loadInstalledApps(context) }
+            val loaded = withContext(Dispatchers.IO) {
+                loadInstalledApps(context, includeIcons = true)
+            }
             val installedPackages = loaded.mapTo(mutableSetOf()) { it.packageName }
             selected = selected.filterTo(mutableSetOf()) { it in installedPackages }
             apps = loaded
@@ -677,18 +679,7 @@ private fun AppProxyDialog(
         }
     }
     val filtered = remember(apps, search, selected) {
-        apps.asSequence()
-            .filter {
-                search.isBlank() ||
-                    it.label.contains(search, ignoreCase = true) ||
-                    it.packageName.contains(search, ignoreCase = true)
-            }
-            .sortedWith(
-                compareByDescending<InstalledApp> { it.packageName in selected }
-                    .thenBy { it.label.lowercase() }
-                    .thenBy { it.packageName },
-            )
-            .toList()
+        filterInstalledApps(apps, search, selected)
     }
 
     SecondaryDialog(
@@ -846,7 +837,7 @@ private fun AppProxyDialog(
 
 @Composable
 private fun AppProxyAppRow(
-    app: InstalledApp,
+    app: InstalledAppEntry,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
@@ -871,15 +862,25 @@ private fun AppProxyAppRow(
                 .padding(start = 7.dp, top = 6.dp, bottom = 6.dp, end = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(
-                bitmap = app.icon,
-                contentDescription = null,
-                modifier = Modifier
-                    .size(35.dp)
-                    .clip(RoundedCornerShape(AppDimens.BadgeCorner))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-            )
+            val icon = app.icon
+            if (icon != null) {
+                Image(
+                    bitmap = icon,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(35.dp)
+                        .clip(RoundedCornerShape(AppDimens.BadgeCorner))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(35.dp)
+                        .clip(RoundedCornerShape(AppDimens.BadgeCorner))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                )
+            }
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -2144,107 +2145,6 @@ private fun InfoLine(label: String, value: String) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = AppSemanticColors.muted)
         Text(value, style = MaterialTheme.typography.labelLarge)
     }
-}
-
-private data class InstalledApp(
-    val packageName: String,
-    val label: String,
-    val icon: androidx.compose.ui.graphics.ImageBitmap,
-    val categoryLabels: List<String>,
-)
-
-private fun openApplicationSettings(context: Context) {
-    runCatching {
-        context.startActivity(
-            Intent(
-                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.parse("package:${context.packageName}"),
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-    }.onFailure {
-        Toast.makeText(context, "无法打开系统应用设置", Toast.LENGTH_SHORT).show()
-    }
-}
-
-private const val INSTALLED_APPS_PERMISSION = "com.android.permission.GET_INSTALLED_APPS"
-
-private fun hasInstalledAppsPermission(context: Context): Boolean =
-    ContextCompat.checkSelfPermission(
-        context,
-        INSTALLED_APPS_PERMISSION,
-    ) == PackageManager.PERMISSION_GRANTED
-
-private fun requiresVendorInstalledAppsPermission(): Boolean {
-    val identity = "${Build.MANUFACTURER} ${Build.BRAND}".lowercase()
-    return listOf(
-        "oneplus",
-        "oppo",
-        "oplus",
-        "realme",
-        "vivo",
-        "iqoo",
-        "xiaomi",
-        "redmi",
-        "poco",
-        "honor",
-        "huawei",
-        "meizu",
-        "nubia",
-        "zte",
-        "lenovo",
-        "blackshark",
-        "coolpad",
-        "gionee",
-        "smartisan",
-        "hisense",
-        "tcl",
-        "transsion",
-        "tecno",
-        "infinix",
-        "itel",
-    ).any(identity::contains)
-}
-
-private fun loadInstalledApps(context: Context): List<InstalledApp> {
-    val packageManager = context.packageManager
-    val browserPackages = ProxyAppDefaults.browserCategoryPackages(packageManager)
-    return packageManager
-        .getInstalledApplications(PackageManager.GET_META_DATA)
-        .asSequence()
-        .filter { it.packageName != context.packageName }
-        .distinctBy { it.packageName }
-        .map {
-            InstalledApp(
-                it.packageName,
-                it.loadLabel(context.packageManager).toString(),
-                drawableToImageBitmap(it.loadIcon(context.packageManager)),
-                ProxyAppDefaults.recommendationLabels(
-                    packageName = it.packageName,
-                    browserCategory = it.packageName in browserPackages,
-                ),
-            )
-        }
-        .sortedBy { it.label.lowercase() }
-        .toList()
-}
-
-private fun drawableToImageBitmap(drawable: android.graphics.drawable.Drawable): androidx.compose.ui.graphics.ImageBitmap {
-    val size = 72
-    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val canvas = AndroidCanvas(bitmap)
-    drawable.setBounds(0, 0, size, size)
-    drawable.draw(canvas)
-    return bitmap.asImageBitmap()
-}
-
-private fun appProxySummary(snapshot: UiSnapshot): String {
-    val mode = when (snapshot.settings.appProxyMode) {
-        AppProxyMode.ALL -> "全部应用"
-        AppProxyMode.INCLUDE -> "白名单"
-        AppProxyMode.EXCLUDE -> "黑名单"
-    }
-    val count = snapshot.settings.appPackages.size
-    return if (snapshot.settings.appProxyMode == AppProxyMode.ALL) mode else "$mode · $count 个应用"
 }
 
 @Composable

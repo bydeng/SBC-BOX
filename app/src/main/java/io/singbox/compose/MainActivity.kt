@@ -24,6 +24,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import io.singbox.compose.core.ConnectionStateBus
+import io.singbox.compose.core.LatencyTestBus
 import io.singbox.compose.core.QuickToggleTileService
 import io.singbox.compose.core.ServiceController
 import io.singbox.compose.data.AppProxyMode
@@ -42,6 +43,10 @@ import io.singbox.compose.ui.flclash.FlClashMainScreen
 import io.singbox.compose.ui.flclash.FlClashTheme
 import io.singbox.compose.ui.flclash.UiStyleMode
 import io.singbox.compose.ui.flclash.UiStyleModeStore
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -99,15 +104,12 @@ class MainActivity : ComponentActivity() {
                             },
                             onDeleteProfile = {
                                 viewModel.deleteProfile(it)
-                                markRestartRequiredIfActive()
                             },
-                            onLatencies = viewModel::updateLatencies,
                             onFavorite = viewModel::setFavorite,
                             onNodeSort = viewModel::setNodeSortOrder,
                             onImport = viewModel::importProfiles,
                             onRoutingMode = {
                                 viewModel.setRoutingMode(it)
-                                markRestartRequiredIfActive()
                             },
                             onRequestLatencyTest = {
                                 if (connection.status == io.singbox.compose.core.VpnStatus.CONNECTED) {
@@ -127,53 +129,41 @@ class MainActivity : ComponentActivity() {
                             onUpdateSubscription = ::updateSubscription,
                             onAddCustomRule = {
                                 viewModel.addCustomRule(it)
-                                markRestartRequiredIfActive()
                             },
                             onUpdateCustomRules = {
                                 viewModel.replaceCustomRules(it)
-                                markRestartRequiredIfActive()
                             },
                             onDeleteCustomRule = {
                                 viewModel.deleteCustomRule(it)
-                                markRestartRequiredIfActive()
                             },
                             onToggleCustomRule = { id, enabled ->
                                 viewModel.setCustomRuleEnabled(id, enabled)
-                                markRestartRequiredIfActive()
                             },
                             onAppProxy = { mode, packages ->
                                 viewModel.setAppProxy(mode, packages)
                                 ensureVpnForAppProxy()
-                                markRestartRequiredIfActive()
                             },
                             onConfirmAppListAccess = viewModel::confirmAppListAccess,
                             onBlockedWifi = {
                                 viewModel.setBlockedWifi(it)
-                                markRestartRequiredIfActive()
                             },
                             onDnsSettings = { direct, remote ->
                                 viewModel.setDnsSettings(direct, remote)
-                                markRestartRequiredIfActive()
                             },
                             onRuntimeMode = {
                                 viewModel.setRuntimeMode(it)
-                                markRestartRequiredIfActive()
                             },
                             onTunMode = {
                                 viewModel.setTunImplementation(it)
-                                markRestartRequiredIfActive()
                             },
                             onIpv6 = {
                                 viewModel.setIpv6Enabled(it)
-                                markRestartRequiredIfActive()
                             },
                             onAllowLan = {
                                 viewModel.setAllowLan(it)
-                                markRestartRequiredIfActive()
                             },
                             onProxyPort = {
                                 viewModel.setProxyPort(it)
-                                markRestartRequiredIfActive()
                             },
                             onClearCache = ::clearCache,
                             onCloseAllConnections = {
@@ -186,27 +176,21 @@ class MainActivity : ComponentActivity() {
                             },
                             onBypassLan = {
                                 viewModel.setBypassLan(it)
-                                markRestartRequiredIfActive()
                             },
                             onBlockQuic = {
                                 viewModel.setBlockQuic(it)
-                                markRestartRequiredIfActive()
                             },
                             onBlockAds = {
                                 viewModel.setBlockAds(it)
-                                markRestartRequiredIfActive()
                             },
                             onGooglePlay = {
                                 viewModel.setGooglePlay(it)
-                                markRestartRequiredIfActive()
                             },
                             onChinaDomains = {
                                 viewModel.setChinaDomains(it)
-                                markRestartRequiredIfActive()
                             },
                             onChinaIp = {
                                 viewModel.setChinaIp(it)
-                                markRestartRequiredIfActive()
                             },
                 onRestartConnection = ::restartVpnNow,
             )
@@ -233,10 +217,21 @@ class MainActivity : ComponentActivity() {
         window.decorView.post { requestQuickTileIfNeeded() }
         handleExternalStart(intent)
         lifecycleScope.launch {
-            val updated = runCatching {
+            LatencyTestBus.state
+                .map { it.results }
+                .distinctUntilChanged()
+                .collectLatest { results ->
+                    if (results.isNotEmpty()) {
+                        delay(LATENCY_PERSIST_DELAY_MS)
+                        viewModel.updateLatencies(results)
+                    }
+                }
+        }
+        lifecycleScope.launch {
+            delay(COLD_START_RULE_REFRESH_DELAY_MS)
+            runCatching {
                 viewModel.refreshDueBuiltInRules()
-            }.getOrDefault(0)
-            if (updated > 0) markRestartRequiredIfActive()
+            }
         }
     }
 
@@ -286,15 +281,6 @@ class MainActivity : ComponentActivity() {
         } else {
             pendingStart = request
             vpnPermissionLauncher.launch(prepareIntent)
-        }
-    }
-
-    private fun markRestartRequiredIfActive() {
-        val status = ConnectionStateBus.state.value.status
-        if (status == io.singbox.compose.core.VpnStatus.CONNECTED ||
-            status == io.singbox.compose.core.VpnStatus.CONNECTING
-        ) {
-            viewModel.requireConnectionRestart()
         }
     }
 
@@ -354,7 +340,6 @@ class MainActivity : ComponentActivity() {
             runCatching {
                 fetchAndMergeSubscription(subscription)
             }.onSuccess { nodeCount ->
-                markRestartRequiredIfActive()
                 Toast.makeText(
                     this@MainActivity,
                     "订阅已更新：$nodeCount 个节点",
@@ -405,7 +390,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            if (succeeded > 0) markRestartRequiredIfActive()
             subscriptionUpdateInFlight = false
             val message = when {
                 failed == 0 -> "已更新 $succeeded 个订阅，共 $totalNodes 个节点"
@@ -499,4 +483,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private companion object {
+        const val LATENCY_PERSIST_DELAY_MS = 350L
+        const val COLD_START_RULE_REFRESH_DELAY_MS = 1_500L
+    }
 }

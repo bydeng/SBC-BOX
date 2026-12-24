@@ -33,7 +33,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,7 +56,6 @@ import io.singbox.compose.ui.RegionBadge
 import io.singbox.compose.ui.compactDisplayName
 import io.singbox.compose.ui.filterNodeSearchResults
 import io.singbox.compose.ui.sortNodeProfiles
-import kotlinx.coroutines.delay
 
 private data class FlClashProxyGroup(
     val id: String,
@@ -80,12 +78,6 @@ internal fun FlClashProxiesScreen(
     var sortExpanded by remember { mutableStateOf(false) }
     var detailProfile by remember { mutableStateOf<ProxyProfile?>(null) }
     var proxyLayout by remember { mutableStateOf(layoutStore.load()) }
-    LaunchedEffect(latencyState.results) {
-        if (latencyState.results.isNotEmpty()) {
-            delay(350)
-            callbacks.onLatencies(latencyState.results)
-        }
-    }
     val sortedProfiles = remember(snapshot.profiles, snapshot.settings.nodeSortOrder) {
         sortNodeProfiles(snapshot.profiles, snapshot.settings.nodeSortOrder)
     }

@@ -61,7 +61,6 @@ internal fun FlClashDashboard(
     callbacks: FlClashCallbacks,
     onOpenProxies: () -> Unit,
 ) {
-    val traffic by ConnectionStateBus.traffic.collectAsStateWithLifecycle()
     val latency by LatencyTestBus.state.collectAsStateWithLifecycle()
     val colors = FlClashColors
     val selected = snapshot.selectedProfile
@@ -77,9 +76,10 @@ internal fun FlClashDashboard(
     } else {
         0
     }
-    val runningNodeLatencies = snapshot.profiles.mapNotNull { it.latencyMs }
-    val bestLatency = runningNodeLatencies.minOrNull()
-    val averageLatency = runningNodeLatencies.takeIf { it.isNotEmpty() }?.average()?.toInt()
+    val (bestLatency, averageLatency) = remember(snapshot.profiles) {
+        val latencies = snapshot.profiles.mapNotNull { it.latencyMs }
+        latencies.minOrNull() to latencies.takeIf { it.isNotEmpty() }?.average()?.toInt()
+    }
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
@@ -122,10 +122,7 @@ internal fun FlClashDashboard(
         }
 
         item {
-            FlClashTrafficCard(
-                up = traffic.uplink,
-                down = traffic.downlink,
-            )
+            FlClashTrafficCard()
         }
 
         item {
@@ -310,7 +307,8 @@ private fun FlClashModeCard(
 }
 
 @Composable
-private fun FlClashTrafficCard(up: Long, down: Long) {
+private fun FlClashTrafficCard() {
+    val traffic by ConnectionStateBus.traffic.collectAsStateWithLifecycle()
     FlClashPanel(
         title = "实时流量",
         subtitle = "当前速率",
@@ -325,7 +323,7 @@ private fun FlClashTrafficCard(up: Long, down: Long) {
         ) {
             FlClashTrafficMetric(
                 label = "上传",
-                value = formatRate(up),
+                value = formatRate(traffic.uplink),
                 color = MaterialTheme.colorScheme.secondary,
                 symbol = "↑",
                 modifier = Modifier.weight(1f),
@@ -340,7 +338,7 @@ private fun FlClashTrafficCard(up: Long, down: Long) {
             )
             FlClashTrafficMetric(
                 label = "下载",
-                value = formatRate(down),
+                value = formatRate(traffic.downlink),
                 color = MaterialTheme.colorScheme.primary,
                 symbol = "↓",
                 modifier = Modifier.weight(1f),

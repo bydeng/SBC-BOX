@@ -94,7 +94,7 @@ fun SingBoxApp(
     val colorScheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     val washEndPx = with(LocalDensity.current) { 230.dp.toPx() }
-    val routeKey = connectionRouteKey(snapshot.selectedProfile?.id, connection)
+    val routeKey = connectionRouteKey(snapshot.selectedLineId, connection)
     val connected = connection.status == VpnStatus.CONNECTED
 
     LaunchedEffect(connected, routeKey) {
@@ -219,6 +219,7 @@ fun SingBoxApp(
                             AppTab.NODES -> NodesScreen(
                                 snapshot = snapshot,
                                 onSelect = actions.onSelectProfile,
+                                onSelectRegion = actions.onSelectRegion,
                                 onDelete = actions.onDeleteProfile,
                                 onFavorite = actions.onFavorite,
                                 onSort = actions.onNodeSort,

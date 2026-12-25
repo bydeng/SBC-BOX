@@ -17,6 +17,7 @@ import io.singbox.compose.data.CustomRouteRule
 import io.singbox.compose.data.DnsDefaults
 import io.singbox.compose.data.NodeSortOrder
 import io.singbox.compose.data.ProxyProfile
+import io.singbox.compose.data.RegionCatalog
 import io.singbox.compose.data.RoutingSettings
 import io.singbox.compose.data.SerialActor
 import io.singbox.compose.data.SubscriptionDraft
@@ -73,9 +74,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     val selected = current.selectedProfileId
                         ?: additions.firstOrNull()?.id
                         ?: combined.firstOrNull()?.id
+                    val region = current.selectedRegionCode?.takeIf { code ->
+                        RegionCatalog.regionGroups(combined).any { it.code == code }
+                    }
                     current.copy(
                         profiles = combined,
                         selectedProfileId = selected,
+                        selectedRegionCode = region,
                     )
                 } else {
                     val merged = SubscriptionMerger.merge(
@@ -85,9 +90,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         draft = subscription,
                         selectedProfileId = current.selectedProfileId,
                     )
+                    val region = current.selectedRegionCode?.takeIf { code ->
+                        RegionCatalog.regionGroups(merged.profiles).any { it.code == code }
+                    }
                     current.copy(
                         profiles = merged.profiles,
                         selectedProfileId = merged.selectedProfileId,
+                        selectedRegionCode = region,
                         subscriptionName = merged.subscription.name,
                         subscriptions = merged.subscriptions,
                     )
@@ -99,6 +108,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         AppPersistenceCommand.SaveProfilesAndSelected(
                             profiles = after.profiles,
                             selectedId = after.selectedProfileId,
+                            selectedRegionCode = after.selectedRegionCode,
                         ),
                     )
                 } else {
@@ -106,6 +116,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         AppPersistenceCommand.SaveSubscriptionImport(
                             profiles = after.profiles,
                             selectedId = after.selectedProfileId,
+                            selectedRegionCode = after.selectedRegionCode,
                             subscriptionName = after.subscriptionName,
                             subscriptions = after.subscriptions,
                         ),
@@ -117,9 +128,39 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectProfile(id: String) {
         mutate(
-            transform = { it.copy(selectedProfileId = id) },
+            transform = { current ->
+                if (current.profiles.none { it.id == id }) {
+                    current
+                } else {
+                    current.copy(selectedProfileId = id, selectedRegionCode = null)
+                }
+            },
             commands = { _, after ->
-                listOf(AppPersistenceCommand.SaveSelected(after.selectedProfileId))
+                listOf(
+                    AppPersistenceCommand.SaveSelected(
+                        selectedId = after.selectedProfileId,
+                        selectedRegionCode = after.selectedRegionCode,
+                    ),
+                )
+            },
+        )
+    }
+
+    fun selectRegion(code: String) {
+        val normalized = RegionCatalog.normalizeCode(code) ?: return
+        mutate(
+            transform = { current ->
+                val valid = RegionCatalog.regionGroups(current.profiles)
+                    .any { it.code == normalized && it.profiles.isNotEmpty() }
+                if (!valid) current else current.copy(selectedRegionCode = normalized)
+            },
+            commands = { _, after ->
+                listOf(
+                    AppPersistenceCommand.SaveSelected(
+                        selectedId = after.selectedProfileId,
+                        selectedRegionCode = after.selectedRegionCode,
+                    ),
+                )
             },
         )
     }
@@ -131,13 +172,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val selected = current.selectedProfileId
                     ?.takeIf { selectedId -> profiles.any { it.id == selectedId } }
                     ?: profiles.firstOrNull()?.id
-                current.copy(profiles = profiles, selectedProfileId = selected)
+                val region = current.selectedRegionCode?.takeIf { code ->
+                    RegionCatalog.regionGroups(profiles)
+                        .any { it.code == code && it.profiles.isNotEmpty() }
+                }
+                current.copy(
+                    profiles = profiles,
+                    selectedProfileId = selected,
+                    selectedRegionCode = region,
+                )
             },
             commands = { _, after ->
                 listOf(
                     AppPersistenceCommand.SaveProfilesAndSelected(
                         profiles = after.profiles,
                         selectedId = after.selectedProfileId,
+                        selectedRegionCode = after.selectedRegionCode,
                     ),
                 )
             },
@@ -357,10 +407,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             snapshot.settings,
             snapshot.profiles,
             snapshot.customRules,
+            selectedRegionCode = snapshot.selectedRegionCode,
         )
         ConfigBuildResult(
             config = built.config,
-            nodeName = profile.name,
+            nodeName = snapshot.selectedLineName.ifBlank { profile.name },
             profileTags = built.outboundTagsByProfileId,
             fingerprint = ConfigBuilder.configFingerprint(snapshot),
         )

@@ -1,4 +1,7 @@
-package io.singbox.compose.ui
+package io.singbox.compose.data
+
+const val OTHER_REGION_CODE = "OTHER"
+const val OTHER_REGION_NAME = "其他"
 
 data class RegionInfo(
     val code: String,
@@ -6,12 +9,18 @@ data class RegionInfo(
     val aliases: List<String>,
 )
 
+data class RegionGroup(
+    val code: String,
+    val displayName: String,
+    val profiles: List<ProxyProfile>,
+)
+
 object RegionCatalog {
     val regions: List<RegionInfo> = listOf(
-        region("HK", "香港", "香港", "港", "hong kong", "hongkong", "hkg", "xianggang"),
-        region("MO", "澳门", "澳门", "澳門", "macao", "macau", "mo"),
-        region("TW", "台湾", "台湾", "台灣", "台北", "taiwan", "taipei", "twn", "tpe", "tw"),
-        region("CN", "中国大陆", "中国", "中国大陆", "大陆", "china", "mainland china", "cn", "chn", "beijing", "shanghai", "guangzhou", "shenzhen", "北京", "上海", "广州", "深圳"),
+        region("HK", "香港", "香港", "港", "中国香港", "中國香港", "hong kong", "hongkong", "hkg", "xianggang"),
+        region("MO", "澳门", "澳门", "澳門", "中国澳门", "中國澳門", "macao", "macau", "mo"),
+        region("TW", "台湾", "台湾", "台灣", "台北", "臺北", "taiwan", "taipei", "twn", "tpe", "tw"),
+        region("CN", "中国大陆", "中国", "中國", "中国大陆", "中國大陸", "大陆", "大陸", "中国内地", "中國內地", "中华人民共和国", "中華人民共和國", "china", "mainland china", "mainland", "prc", "cn", "chn", "cn2", "beijing", "shanghai", "guangzhou", "shenzhen", "北京", "上海", "广州", "廣州", "深圳"),
         region("JP", "日本", "日本", "东京", "東京", "大阪", "japan", "nippon", "nihon", "tokyo", "osaka", "jpn", "jp", "nrt", "hnd", "kix", "dongjing", "daban"),
         region("SG", "新加坡", "新加坡", "狮城", "singapore", "sgp", "sg", "sin", "changi", "xinjiapo"),
         region("KR", "韩国", "韩国", "韓國", "首尔", "korea", "south korea", "seoul", "kor", "kr", "icn", "hanguo", "shouer"),
@@ -20,7 +29,7 @@ object RegionCatalog {
         region("GB", "英国", "英国", "英國", "伦敦", "united kingdom", "britain", "england", "london", "uk", "gb", "gbr", "lhr", "manchester", "yingguo", "lundun"),
         region("DE", "德国", "德国", "德國", "法兰克福", "柏林", "慕尼黑", "germany", "deutschland", "frankfurt", "berlin", "munich", "de", "deu", "fra", "muc", "deguo"),
         region("FR", "法国", "法国", "法國", "巴黎", "马赛", "france", "paris", "marseille", "fr", "fra", "cdg", "faguo", "bali"),
-        region("NL", "荷兰", "荷兰", "荷蘭", "阿姆斯特丹", "netherlands", "holland", "amsterdam", "nl", "nld", "ams", "helan"),
+        region("NL", "荷兰", "荷兰", "荷蘭", "尼德兰", "尼德蘭", "阿姆斯特丹", "鹿特丹", "海牙", "netherlands", "holland", "nederland", "amsterdam", "rotterdam", "nl", "nld", "ams", "helan"),
         region("AU", "澳大利亚", "澳大利亚", "澳洲", "悉尼", "墨尔本", "australia", "sydney", "melbourne", "au", "aus", "syd", "mel", "aodaliya"),
         region("NZ", "新西兰", "新西兰", "紐西蘭", "奥克兰", "new zealand", "auckland", "nz", "nzl", "akl", "xinxilan"),
         region("IN", "印度", "印度", "孟买", "新德里", "india", "mumbai", "delhi", "new delhi", "in", "ind", "yindu"),
@@ -40,7 +49,7 @@ object RegionCatalog {
         region("PE", "秘鲁", "秘鲁", "利马", "peru", "lima", "pe", "per", "bilu"),
         region("UY", "乌拉圭", "乌拉圭", "蒙得维的亚", "uruguay", "montevideo", "uy", "ury", "wulagui"),
         region("MX", "墨西哥", "墨西哥", "墨西哥城", "mexico", "mexico city", "mx", "mex", "moxige"),
-        region("IT", "意大利", "意大利", "米兰", "罗马", "italy", "italia", "milan", "rome", "yidali"),
+        region("IT", "意大利", "意大利", "義大利", "义大利", "米兰", "米蘭", "罗马", "羅馬", "威尼斯", "佛罗伦萨", "佛羅倫薩", "都灵", "都靈", "italy", "italia", "italian", "milan", "milano", "rome", "roma", "venice", "venezia", "turin", "torino", "ita", "mil", "fco", "mxp", "yidali"),
         region("CH", "瑞士", "瑞士", "苏黎世", "日内瓦", "switzerland", "zurich", "geneva", "ch", "che", "zrh", "gva", "ruishi"),
         region("SE", "瑞典", "瑞典", "斯德哥尔摩", "sweden", "stockholm", "se", "swe", "arn", "ruidian"),
         region("FI", "芬兰", "芬兰", "芬蘭", "赫尔辛基", "finland", "helsinki", "fi", "fin", "hel", "fenlan"),
@@ -86,6 +95,30 @@ object RegionCatalog {
     )
 
     private val byCode = regions.associateBy { it.code }
+
+    fun normalizeCode(value: String?): String? {
+        val normalized = value?.trim()?.uppercase().orEmpty()
+        if (normalized == OTHER_REGION_CODE) return OTHER_REGION_CODE
+        return normalized.takeIf { it in byCode }
+    }
+
+    fun regionGroups(profiles: List<ProxyProfile>): List<RegionGroup> {
+        val grouped = LinkedHashMap<String, MutableList<ProxyProfile>>()
+        profiles.forEach { profile ->
+            val code = resolve(profile.name)?.code ?: OTHER_REGION_CODE
+            grouped.getOrPut(code) { mutableListOf() }.add(profile)
+        }
+        val catalogGroups = regions.mapNotNull { info ->
+            grouped.remove(info.code)?.let { members ->
+                RegionGroup(info.code, info.displayName, members)
+            }
+        }
+        val other = grouped.remove(OTHER_REGION_CODE)?.let { members ->
+            RegionGroup(OTHER_REGION_CODE, OTHER_REGION_NAME, members)
+        }
+        return if (other == null) catalogGroups else catalogGroups + other
+    }
+
     private val chineseAliases: List<Pair<String, RegionInfo>> = regions.flatMap { region ->
         region.aliases
             .filter { alias: String -> alias.any { it.code > 0x7f } }
@@ -119,7 +152,6 @@ object RegionCatalog {
         if (trimmed.length == 2) {
             byCode[trimmed.uppercase()]?.let { return it }
         }
-        flagEmojiCode(value)?.let { code -> byCode[code]?.let { return it } }
         uppercaseCodePatterns.firstOrNull { (_, pattern) ->
             pattern.containsMatchIn(value)
         }?.let { (code, _) -> byCode[code]?.let { return it } }
@@ -138,10 +170,15 @@ object RegionCatalog {
         compactLatinAliases.firstOrNull { (alias, _) -> compact.contains(alias) }?.let {
             return it.second
         }
+        flagEmojiCode(value)?.let { code -> byCode[code]?.let { return it } }
         return null
     }
 
-    fun displayName(code: String): String? = byCode[code]?.displayName
+    fun displayName(code: String?): String? = when (val normalized = normalizeCode(code)) {
+        null -> null
+        OTHER_REGION_CODE -> OTHER_REGION_NAME
+        else -> byCode[normalized]?.displayName
+    }
 }
 
 private fun region(code: String, displayName: String, vararg aliases: String) =

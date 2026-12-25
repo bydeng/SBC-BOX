@@ -65,7 +65,10 @@ import io.singbox.compose.core.LatencyTestBus
 import io.singbox.compose.core.LatencyTestState
 import io.singbox.compose.R
 import io.singbox.compose.data.NodeSortOrder
+import io.singbox.compose.data.OTHER_REGION_CODE
 import io.singbox.compose.data.ProxyProfile
+import io.singbox.compose.data.RegionCatalog
+import io.singbox.compose.data.RegionGroup
 import io.singbox.compose.data.ShareLinkParser
 import io.singbox.compose.data.SubscriptionDraft
 import io.singbox.compose.data.SubscriptionImporter
@@ -77,6 +80,7 @@ import java.util.Locale
 
 private const val UNGROUPED_ID = "__ungrouped__"
 private const val ALL_NODES_ID = "__all_nodes__"
+private const val AUTO_SPEED_GROUP_ID = "__auto_speed__"
 private val nodeRegionOrder = RegionCatalog.regions.withIndex()
     .associate { (index, region) -> region.code to index }
 
@@ -85,12 +89,14 @@ private data class SubscriptionSection(
     val name: String,
     val updatedAt: Long?,
     val profiles: List<ProxyProfile>,
+    val isUrlTest: Boolean = false,
 )
 
 @Composable
 fun NodesScreen(
     snapshot: UiSnapshot,
     onSelect: (String) -> Unit,
+    onSelectRegion: (String) -> Unit,
     onDelete: (String) -> Unit,
     onFavorite: (String, Boolean) -> Unit,
     onSort: (NodeSortOrder) -> Unit,
@@ -116,6 +122,15 @@ fun NodesScreen(
                     name = "全部节点",
                     updatedAt = null,
                     profiles = sortedProfiles,
+                ),
+            )
+            add(
+                SubscriptionSection(
+                    id = AUTO_SPEED_GROUP_ID,
+                    name = "自动测速",
+                    updatedAt = null,
+                    profiles = sortedProfiles,
+                    isUrlTest = true,
                 ),
             )
             snapshot.subscriptions
@@ -154,6 +169,17 @@ fun NodesScreen(
     val activeSection = sections.firstOrNull { it.id == selectedGroupId }
         ?: sections.firstOrNull()
     val activeProfiles = activeSection?.profiles.orEmpty()
+    val isUrlTestSection = activeSection?.isUrlTest == true
+    val regionGroups = remember(activeProfiles) {
+        RegionCatalog.regionGroups(activeProfiles)
+    }
+    var expandedRegionCodes by remember { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(snapshot.selectedRegionCode, regionGroups.map { it.code }) {
+        val selectedCode = snapshot.selectedRegionGroup?.code
+        if (selectedCode != null && regionGroups.any { it.code == selectedCode }) {
+            expandedRegionCodes = expandedRegionCodes + selectedCode
+        }
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -230,13 +256,12 @@ fun NodesScreen(
                 ) {
                     sections.forEach { section ->
                         SubscriptionChip(
-                            iconRes = if (
+                            iconRes = when {
+                                section.isUrlTest -> R.drawable.ic_speed
                                 section.id == ALL_NODES_ID ||
-                                section.id == UNGROUPED_ID
-                            ) {
-                                R.drawable.ic_nav_nodes
-                            } else {
-                                R.drawable.ic_airport
+                                    section.id == UNGROUPED_ID ->
+                                    R.drawable.ic_nav_nodes
+                                else -> R.drawable.ic_airport
                             },
                             text = "${section.name} ${section.profiles.size}",
                             selected = section.id == (activeSection?.id),
@@ -271,7 +296,11 @@ fun NodesScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "${activeProfiles.size} 个节点",
+                        if (isUrlTestSection) {
+                            "${regionGroups.size} 个地区 · ${activeProfiles.size} 个节点"
+                        } else {
+                            "${activeProfiles.size} 个节点"
+                        },
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontSize = 11.5.sp,
@@ -283,7 +312,8 @@ fun NodesScreen(
                     if (
                         activeSection != null &&
                         activeSection.id != UNGROUPED_ID &&
-                        activeSection.id != ALL_NODES_ID
+                        activeSection.id != ALL_NODES_ID &&
+                        !activeSection.isUrlTest
                     ) {
                         Row(
                             modifier = Modifier
@@ -307,10 +337,12 @@ fun NodesScreen(
                         }
                         Spacer(Modifier.size(4.dp))
                     }
-                    NodeSortMenu(
-                        current = sortOrder,
-                        onSelect = onSort,
-                    )
+                    if (!isUrlTestSection) {
+                        NodeSortMenu(
+                            current = sortOrder,
+                            onSelect = onSort,
+                        )
+                    }
                 }
                 if (
                     latencyState.running ||
@@ -340,6 +372,43 @@ fun NodesScreen(
                     }
                 }
             }
+        } else if (isUrlTestSection) {
+            item(key = "url-test-summary") {
+                UrlTestSummaryCard(
+                    regionCount = regionGroups.size,
+                    nodeCount = activeProfiles.size,
+                    modifier = Modifier
+                        .padding(horizontal = AppDimens.ScreenHorizontal)
+                        .padding(bottom = 9.dp),
+                )
+            }
+            items(
+                items = regionGroups,
+                key = { "region-${it.code}" },
+            ) { group ->
+                RegionUrlTestCard(
+                    group = group,
+                    selectedRegion = snapshot.selectedRegionGroup?.code == group.code,
+                    selectedProfileId = snapshot.selectedProfileId
+                        .takeIf { snapshot.selectedRegionGroup == null },
+                    expanded = group.code in expandedRegionCodes,
+                    onToggleExpand = {
+                        expandedRegionCodes = if (group.code in expandedRegionCodes) {
+                            expandedRegionCodes - group.code
+                        } else {
+                            expandedRegionCodes + group.code
+                        }
+                    },
+                    onSelectRegion = { onSelectRegion(group.code) },
+                    onSelectProfile = onSelect,
+                    onFavorite = onFavorite,
+                    onMore = { detailProfile = it },
+                    latencyState = latencyState,
+                    modifier = Modifier
+                        .padding(horizontal = AppDimens.ScreenHorizontal)
+                        .padding(bottom = 9.dp),
+                )
+            }
         } else {
             itemsIndexed(
                 items = activeProfiles.chunked(12),
@@ -354,7 +423,8 @@ fun NodesScreen(
                         if (index > 0) CompactDivider()
                         NodeCard(
                             profile = profile,
-                            selected = profile.id == snapshot.selectedProfileId,
+                            selected = snapshot.selectedRegionGroup == null &&
+                                profile.id == snapshot.selectedProfileId,
                             onClick = { onSelect(profile.id) },
                             onFavorite = { onFavorite(profile.id, !profile.favorite) },
                             onMore = { detailProfile = profile },
@@ -407,13 +477,288 @@ fun NodesScreen(
     if (showSearch) {
         NodeSearchDialog(
             profiles = sortedProfiles,
-            selectedProfileId = snapshot.selectedProfileId,
+            selectedProfileId = snapshot.selectedProfileId
+                .takeIf { snapshot.selectedRegionGroup == null },
             onSelect = { profileId ->
                 onSelect(profileId)
                 showSearch = false
             },
             onDismiss = { showSearch = false },
         )
+    }
+}
+
+@Composable
+private fun UrlTestSummaryCard(
+    regionCount: Int,
+    nodeCount: Int,
+    modifier: Modifier = Modifier,
+) {
+    val semantic = AppSemanticColors
+    val shape = RoundedCornerShape(18.dp)
+    val background = Brush.linearGradient(
+        listOf(semantic.skySoft, MaterialTheme.colorScheme.surface),
+    )
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(background)
+            .border(1.dp, semantic.cardBorderStrong, shape)
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(semantic.skySoft)
+                .border(1.dp, semantic.skyLine, RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_speed),
+                contentDescription = null,
+                tint = semantic.skyInk,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "自动测速",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 13.5.sp,
+                        lineHeight = 17.sp,
+                        letterSpacing = (-0.1).sp,
+                    ),
+                    color = semantic.ink,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.size(6.dp))
+                Text(
+                    "按地区自动选择",
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(semantic.skySoft)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 8.5.sp,
+                        lineHeight = 10.sp,
+                        letterSpacing = 0.sp,
+                    ),
+                    color = semantic.skyInk,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Text(
+                "$nodeCount 个节点按地区分组，选中地区后自动选择最快线路",
+                modifier = Modifier.padding(top = 2.dp),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 10.sp,
+                    lineHeight = 13.sp,
+                    letterSpacing = 0.sp,
+                ),
+                color = semantic.muted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Column(
+            modifier = Modifier.padding(start = 8.dp),
+            horizontalAlignment = Alignment.End,
+        ) {
+            Text(
+                regionCount.toString(),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 15.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = semantic.ink,
+                maxLines = 1,
+            )
+            Text(
+                "个地区",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 8.5.sp,
+                    lineHeight = 10.sp,
+                    letterSpacing = 0.sp,
+                ),
+                color = semantic.muted,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RegionUrlTestCard(
+    group: RegionGroup,
+    selectedRegion: Boolean,
+    selectedProfileId: String?,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
+    onSelectRegion: () -> Unit,
+    onSelectProfile: (String) -> Unit,
+    onFavorite: (String, Boolean) -> Unit,
+    onMore: (ProxyProfile) -> Unit,
+    latencyState: LatencyTestState,
+    modifier: Modifier = Modifier,
+) {
+    val semantic = AppSemanticColors
+    val selectedBrush = Brush.horizontalGradient(
+        listOf(semantic.sageSoft, semantic.sageSoft.copy(alpha = 0.55f)),
+    )
+    val bestLatency = group.profiles
+        .mapNotNull { latencyState.results[it.id] ?: it.latencyMs }
+        .minOrNull()
+    GroupedCard(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .then(
+                    if (selectedRegion) {
+                        Modifier
+                            .background(selectedBrush)
+                            .drawBehind {
+                                drawRect(
+                                    color = semantic.accentStrong,
+                                    topLeft = androidx.compose.ui.geometry.Offset.Zero,
+                                    size = androidx.compose.ui.geometry.Size(
+                                        3.dp.toPx(),
+                                        size.height,
+                                    ),
+                                )
+                            }
+                    } else {
+                        Modifier
+                    },
+                )
+                .clickable(onClick = onSelectRegion)
+                .padding(start = 12.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RegionBadge(
+                name = group.displayName,
+                code = group.code,
+                size = 34.dp,
+                fontSize = 11.sp,
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 10.dp),
+            ) {
+                Text(
+                    group.displayName,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 13.5.sp,
+                        lineHeight = 17.sp,
+                        letterSpacing = (-0.1).sp,
+                    ),
+                    color = semantic.ink,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    buildString {
+                        append("${group.profiles.size} 个节点")
+                        append(" · ")
+                        append(
+                            if (group.code == OTHER_REGION_CODE) {
+                                "未识别地区"
+                            } else {
+                                "自动选择最快"
+                            },
+                        )
+                    },
+                    modifier = Modifier.padding(top = 2.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.5.sp,
+                        lineHeight = 13.sp,
+                        letterSpacing = 0.sp,
+                    ),
+                    color = semantic.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (selectedRegion) {
+                Box(
+                    modifier = Modifier
+                        .size(17.dp)
+                        .clip(CircleShape)
+                        .background(semantic.accentStrong),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_check),
+                        contentDescription = "当前地区",
+                        tint = semantic.onAccentStrong,
+                        modifier = Modifier.size(10.dp),
+                    )
+                }
+                Spacer(Modifier.size(5.dp))
+            }
+            bestLatency?.let { latency ->
+                val tone = latencyTone(latency)
+                Text(
+                    "$latency ms",
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(tone.background())
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.5.sp,
+                        lineHeight = 12.sp,
+                        letterSpacing = 0.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = tone.foreground(),
+                    maxLines = 1,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onToggleExpand),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(
+                        if (expanded) R.drawable.ic_arrow_up else R.drawable.ic_arrow_down,
+                    ),
+                    contentDescription = if (expanded) "收起地区节点" else "展开地区节点",
+                    tint = semantic.iconMuted,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+        if (expanded) {
+            CompactDivider()
+            group.profiles.forEachIndexed { index, profile ->
+                if (index > 0) CompactDivider()
+                NodeCard(
+                    profile = profile,
+                    selected = selectedProfileId == profile.id,
+                    onClick = { onSelectProfile(profile.id) },
+                    onFavorite = { onFavorite(profile.id, !profile.favorite) },
+                    onMore = { onMore(profile) },
+                    latencyError = latencyState.errors[profile.id],
+                )
+            }
+        }
     }
 }
 

@@ -18,6 +18,7 @@ import io.singbox.compose.data.TunImplementation
 data class AppUiActions(
     val onStartConnection: () -> Unit,
     val onSelectProfile: (String) -> Unit,
+    val onSelectRegion: (String) -> Unit,
     val onDeleteProfile: (String) -> Unit,
     val onFavorite: (String, Boolean) -> Unit,
     val onNodeSort: (NodeSortOrder) -> Unit,

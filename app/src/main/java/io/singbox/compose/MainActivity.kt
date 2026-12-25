@@ -109,9 +109,16 @@ class MainActivity : ComponentActivity() {
                                 }
                 },
                             onSelectProfile = { id ->
-                                val changed = viewModel.snapshot.value.selectedProfileId != id
+                                val changed = viewModel.snapshot.value.selectedLineId != id
                                 viewModel.selectProfile(id)
                                 if (changed) restartVpnNow()
+                            },
+                            onSelectRegion = { code ->
+                                val before = viewModel.snapshot.value.selectedLineId
+                                viewModel.selectRegion(code)
+                                if (viewModel.snapshot.value.selectedLineId != before) {
+                                    restartVpnNow()
+                                }
                             },
                             onDeleteProfile = {
                                 viewModel.deleteProfile(it)

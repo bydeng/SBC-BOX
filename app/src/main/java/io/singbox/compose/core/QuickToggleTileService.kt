@@ -160,11 +160,12 @@ class QuickToggleTileService : TileService() {
             decision.settings,
             snapshot.profiles,
             snapshot.customRules,
+            selectedRegionCode = snapshot.selectedRegionCode,
         )
         return PreparedOutcome(
             prepared = PreparedStart(
                 config = built.config,
-                nodeName = profile.name,
+                nodeName = snapshot.selectedLineName.ifBlank { profile.name },
                 runtimeMode = decision.settings.runtimeMode,
                 profileTags = built.outboundTagsByProfileId,
             ),

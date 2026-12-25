@@ -216,6 +216,7 @@ data class CustomRouteRule(
 data class UiSnapshot(
     val profiles: List<ProxyProfile> = emptyList(),
     val selectedProfileId: String? = null,
+    val selectedRegionCode: String? = null,
     val settings: AppSettings = AppSettings(),
     val routing: RoutingSettings = RoutingSettings(),
     val customRules: List<CustomRouteRule> = emptyList(),
@@ -225,6 +226,25 @@ data class UiSnapshot(
 ) {
     val selectedProfile: ProxyProfile?
         get() = profiles.firstOrNull { it.id == selectedProfileId } ?: profiles.firstOrNull()
+
+    val regionGroups: List<RegionGroup>
+        get() = RegionCatalog.regionGroups(profiles)
+
+    val selectedRegionGroup: RegionGroup?
+        get() {
+            val code = RegionCatalog.normalizeCode(selectedRegionCode) ?: return null
+            return regionGroups.firstOrNull { it.code == code && it.profiles.isNotEmpty() }
+        }
+
+    val isRegionSelection: Boolean
+        get() = selectedRegionGroup != null
+
+    val selectedLineId: String?
+        get() = selectedRegionGroup?.let { "region:${it.code}" } ?: selectedProfile?.id
+
+    val selectedLineName: String
+        get() = selectedRegionGroup?.let { "${it.displayName} · 自动选择" }
+            ?: selectedProfile?.name.orEmpty()
 }
 
 data class TrafficSnapshot(

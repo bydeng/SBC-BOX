@@ -131,9 +131,18 @@ class AppRepository(private val context: Context) {
         val savedSelection = preferences.getString(KEY_SELECTED_PROFILE, null)
         val selection = savedSelection?.takeIf { id -> profiles.any { it.id == id } }
             ?: profiles.firstOrNull()?.id
+        val storedRegion = RegionCatalog.normalizeCode(
+            preferences.getString(KEY_SELECTED_REGION, null),
+        )
+        val region = storedRegion?.takeIf { code ->
+            RegionCatalog.regionGroups(profiles).any { it.code == code && it.profiles.isNotEmpty() }
+        }
 
-        if (savedSelection != selection) {
-            preferences.edit().putString(KEY_SELECTED_PROFILE, selection).apply()
+        if (savedSelection != selection || storedRegion != region) {
+            preferences.edit()
+                .putString(KEY_SELECTED_PROFILE, selection)
+                .putString(KEY_SELECTED_REGION, region)
+                .apply()
         }
         val subscriptionName = preferences.getString(KEY_SUBSCRIPTION_NAME, null)
             ?.trim()
@@ -143,6 +152,7 @@ class AppRepository(private val context: Context) {
         return UiSnapshot(
             profiles = profiles,
             selectedProfileId = selection,
+            selectedRegionCode = region,
             settings = settings,
             routing = routing,
             customRules = customRules,
@@ -157,8 +167,11 @@ class AppRepository(private val context: Context) {
         preferences.edit().putString(KEY_PROFILES, array.toString()).apply()
     }
 
-    fun saveSelected(id: String?) {
-        preferences.edit().putString(KEY_SELECTED_PROFILE, id).apply()
+    fun saveSelection(selectedId: String?, selectedRegionCode: String?) {
+        preferences.edit()
+            .putString(KEY_SELECTED_PROFILE, selectedId)
+            .putString(KEY_SELECTED_REGION, selectedRegionCode)
+            .apply()
     }
 
     fun saveSubscriptionName(name: String) {
@@ -311,6 +324,7 @@ class AppRepository(private val context: Context) {
     private companion object {
         const val KEY_PROFILES = "profiles"
         const val KEY_SELECTED_PROFILE = "selected_profile"
+        const val KEY_SELECTED_REGION = "selected_region"
         const val KEY_SUBSCRIPTION_NAME = "subscription_name"
         const val KEY_SUBSCRIPTIONS = "subscriptions"
         const val KEY_THEME = "theme"

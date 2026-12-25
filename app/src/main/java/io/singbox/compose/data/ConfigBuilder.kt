@@ -26,12 +26,14 @@ object ConfigBuilder {
         appSettings: AppSettings = AppSettings(),
         profiles: List<ProxyProfile> = listOf(profile),
         customRules: List<CustomRouteRule> = emptyList(),
+        selectedRegionCode: String? = null,
     ): String = buildDetailed(
         profile = profile,
         routing = routing,
         appSettings = appSettings,
         profiles = profiles,
         customRules = customRules,
+        selectedRegionCode = selectedRegionCode,
     ).config
 
     fun buildDetailed(
@@ -40,6 +42,7 @@ object ConfigBuilder {
         appSettings: AppSettings = AppSettings(),
         profiles: List<ProxyProfile> = listOf(profile),
         customRules: List<CustomRouteRule> = emptyList(),
+        selectedRegionCode: String? = null,
     ): BuiltConfig = buildWithRuntimeDetailed(
         profile = profile,
         routing = routing,
@@ -47,6 +50,7 @@ object ConfigBuilder {
         profiles = profiles,
         customRules = customRules,
         runtimeValues = ConfigRuntimeValues.create(appSettings.proxyPort),
+        selectedRegionCode = selectedRegionCode,
     )
 
     fun buildWithRuntime(
@@ -56,6 +60,7 @@ object ConfigBuilder {
         profiles: List<ProxyProfile> = listOf(profile),
         customRules: List<CustomRouteRule> = emptyList(),
         runtimeValues: ConfigRuntimeValues,
+        selectedRegionCode: String? = null,
     ): String = buildWithRuntimeDetailed(
         profile = profile,
         routing = routing,
@@ -63,6 +68,7 @@ object ConfigBuilder {
         profiles = profiles,
         customRules = customRules,
         runtimeValues = runtimeValues,
+        selectedRegionCode = selectedRegionCode,
     ).config
 
     fun buildWithRuntimeDetailed(
@@ -72,11 +78,62 @@ object ConfigBuilder {
         profiles: List<ProxyProfile> = listOf(profile),
         customRules: List<CustomRouteRule> = emptyList(),
         runtimeValues: ConfigRuntimeValues,
+        selectedRegionCode: String? = null,
     ): BuiltConfig {
-        val sanitizedProxy = OutboundSanitizer.sanitizeCached(profile.outbound)
-        val proxy = sanitizedProxy.outbound
-            .put("tag", "proxy")
-            .applyBootstrapDomainResolver(sanitizedProxy.domainStrategy)
+        val distinctProfiles = profiles.distinctBy { it.id }
+        val selectedRegion = RegionCatalog.normalizeCode(selectedRegionCode)
+            ?.let { code ->
+                RegionCatalog.regionGroups(distinctProfiles)
+                    .firstOrNull { it.code == code && it.profiles.isNotEmpty() }
+            }
+        val enabledCustomRules: List<CustomRouteRule> = if (routing.mode == RoutingMode.RULES) {
+            customRules.filter { it.enabled }
+        } else {
+            emptyList()
+        }
+        val profileTags = LinkedHashMap<String, String>()
+        val nodeOutbounds = mutableListOf<JSONObject>()
+        val proxy: JSONObject
+        if (selectedRegion != null) {
+            distinctProfiles.forEach { node ->
+                val sanitized = runCatching {
+                    OutboundSanitizer.sanitizeCached(node.outbound)
+                }.getOrNull() ?: return@forEach
+                val tag = profileNodeTag(node.id)
+                val outbound = sanitized.outbound
+                    .put("tag", tag)
+                    .applyBootstrapDomainResolver(sanitized.domainStrategy)
+                profileTags[node.id] = tag
+                nodeOutbounds += outbound
+            }
+            val regionTags = selectedRegion.profiles.mapNotNull { profileTags[it.id] }
+            require(regionTags.isNotEmpty()) { "所选地区没有可用节点" }
+            proxy = urlTestOutbound(regionTags)
+        } else {
+            val sanitizedProxy = OutboundSanitizer.sanitizeCached(profile.outbound)
+            proxy = sanitizedProxy.outbound
+                .put("tag", "proxy")
+                .applyBootstrapDomainResolver(sanitizedProxy.domainStrategy)
+            val referencedProfileIds = mutableSetOf<String>()
+            enabledCustomRules.forEach { customRule ->
+                val manualTargetId = customRule.targetProfileId?.trim().orEmpty()
+                if (manualTargetId.isNotEmpty() && manualTargetId != profile.id) {
+                    referencedProfileIds += manualTargetId
+                }
+            }
+            distinctProfiles.forEach { node ->
+                if (node.id == profile.id || node.id !in referencedProfileIds) return@forEach
+                val sanitized = runCatching {
+                    OutboundSanitizer.sanitizeCached(node.outbound)
+                }.getOrNull() ?: return@forEach
+                val tag = profileNodeTag(node.id)
+                val outbound = sanitized.outbound
+                    .put("tag", tag)
+                    .applyBootstrapDomainResolver(sanitized.domainStrategy)
+                profileTags[node.id] = tag
+                nodeOutbounds += outbound
+            }
+        }
         val outbounds = JSONArray()
             .put(proxy)
             .put(
@@ -85,28 +142,7 @@ object ConfigBuilder {
                     .put("tag", "direct")
                     .put("domain_resolver", "dns-direct"),
             )
-        val enabledCustomRules: List<CustomRouteRule> = if (routing.mode == RoutingMode.RULES) {
-            customRules.filter { it.enabled }
-        } else {
-            emptyList()
-        }
-        val referencedProfileIds = mutableSetOf<String>()
-        enabledCustomRules.forEach { customRule ->
-            RouteTargetResolver.resolve(customRule, profiles, profile)?.id?.let(referencedProfileIds::add)
-        }
-        val profileTags = mutableMapOf<String, String>()
-        profiles.distinctBy { it.id }.forEach { node ->
-            if (node.id == profile.id || node.id !in referencedProfileIds) return@forEach
-            val tag = profileNodeTag(node.id)
-            val sanitized = runCatching {
-                OutboundSanitizer.sanitizeCached(node.outbound)
-            }.getOrNull() ?: return@forEach
-            val outbound = sanitized.outbound
-                .put("tag", tag)
-                .applyBootstrapDomainResolver(sanitized.domainStrategy)
-            profileTags[node.id] = tag
-            outbounds.put(outbound)
-        }
+        nodeOutbounds.forEach(outbounds::put)
 
         val rules = JSONArray()
         val ruleSets = JSONArray()
@@ -280,11 +316,11 @@ object ConfigBuilder {
                 )
             }
             enabledCustomRules.forEach { customRule ->
-                val target = RouteTargetResolver.resolve(customRule, profiles, profile) ?: profile
-                val outboundTag = if (target.id == profile.id) {
+                val manualTargetId = customRule.targetProfileId?.trim().orEmpty()
+                val outboundTag = if (manualTargetId.isEmpty()) {
                     "proxy"
                 } else {
-                    profileTags[target.id] ?: "proxy"
+                    profileTags[manualTargetId] ?: "proxy"
                 }
                 val ruleSetTag = "custom-${customRule.id.replace("-", "")}"
                 rules.put(
@@ -448,9 +484,13 @@ object ConfigBuilder {
             )
         return BuiltConfig(
             config = config.toString(),
-            outboundTagsByProfileId = LinkedHashMap<String, String>().apply {
-                put(profile.id, "proxy")
-                putAll(profileTags)
+            outboundTagsByProfileId = if (selectedRegion != null) {
+                LinkedHashMap(profileTags)
+            } else {
+                LinkedHashMap<String, String>().apply {
+                    put(profile.id, "proxy")
+                    putAll(profileTags)
+                }
             },
         )
     }
@@ -462,10 +502,22 @@ object ConfigBuilder {
      */
     fun configFingerprint(snapshot: UiSnapshot): String {
         val profile = snapshot.selectedProfile
+        val region = snapshot.selectedRegionGroup
         val settings = snapshot.settings
+        val distinctProfiles = snapshot.profiles.distinctBy { it.id }
         return buildString {
-            append(profile?.id.orEmpty()).append('\u0000')
-            append(profile?.outbound.orEmpty()).append('\u0000')
+            if (region != null) {
+                append("region:").append(region.code).append('\u0000')
+                region.profiles.forEach { append(it.id).append('|') }
+                append('\u0000')
+                distinctProfiles.forEach { node ->
+                    append(node.id).append('|')
+                    append(node.outbound).append('\u0000')
+                }
+            } else {
+                append(profile?.id.orEmpty()).append('\u0000')
+                append(profile?.outbound.orEmpty()).append('\u0000')
+            }
             append(snapshot.routing).append('\u0000')
             append(settings.runtimeMode).append('|')
             append(settings.tunImplementation).append('|')
@@ -478,17 +530,18 @@ object ConfigBuilder {
             append(settings.remoteDns).append('\u0000')
             if (snapshot.routing.mode == RoutingMode.RULES && profile != null) {
                 snapshot.customRules.filter { it.enabled }.forEach { rule ->
-                    val target = RouteTargetResolver.resolve(
-                        rule,
-                        snapshot.profiles,
-                        profile,
-                    ) ?: profile
                     append(rule.id).append('|')
                     append(rule.localPath).append('|')
                     append(rule.format.name).append('|')
                     append(rule.updatedAt).append('|')
-                    append(target.id).append('|')
-                    append(target.outbound).append('\u0000')
+                    val manualTargetId = rule.targetProfileId?.trim().orEmpty()
+                    if (manualTargetId.isEmpty()) {
+                        append("proxy").append('\u0000')
+                    } else {
+                        val target = distinctProfiles.firstOrNull { it.id == manualTargetId }
+                        append(target?.id ?: manualTargetId).append('|')
+                        append(target?.outbound.orEmpty()).append('\u0000')
+                    }
                 }
             }
         }
@@ -817,6 +870,17 @@ object ConfigBuilder {
     )
 
     fun profileNodeTag(profileId: String): String = "node-$profileId"
+
+    private fun urlTestOutbound(memberTags: List<String>): JSONObject = JSONObject()
+        .put("type", "urltest")
+        .put("tag", "proxy")
+        .put("outbounds", JSONArray(memberTags))
+        .put("url", URL_TEST_PROBE_URL)
+        .put("interval", "3m")
+        .put("tolerance", 50)
+        .put("idle_timeout", "30m")
+
+    private const val URL_TEST_PROBE_URL = "https://www.gstatic.com/generate_204"
 
     private fun isIpAddress(value: String): Boolean {
         if (value.contains(':')) {

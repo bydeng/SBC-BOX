@@ -829,6 +829,175 @@ class ConfigBuilderTest {
         assertTrue(mappedTags.all { it in configTags })
     }
 
+    @Test
+    fun regionSelectionBuildsUrlTestGroupReferencingEveryRegionNode() {
+        val hk1 = regionProfile("hk-1", "Hong Kong 01")
+        val hk2 = regionProfile("hk-2", "香港 02")
+        val jp = regionProfile("jp-1", "东京 01")
+        val other = regionProfile("other-1", "Plus 专线")
+        val followRule = CustomRouteRule(
+            id = "follow-default",
+            name = "Follow",
+            sourceUrl = "https://example.com/follow.srs",
+            localPath = "/tmp/follow.srs",
+            format = RuleSetFormat.BINARY,
+        )
+        val manualRule = CustomRouteRule(
+            id = "manual-jp",
+            name = "Manual JP",
+            sourceUrl = "https://example.com/manual.srs",
+            localPath = "/tmp/manual.srs",
+            format = RuleSetFormat.BINARY,
+            targetProfileId = jp.id,
+        )
+        val built = ConfigBuilder.buildDetailed(
+            profile = hk1,
+            routing = RoutingSettings(),
+            profiles = listOf(hk1, hk2, jp, other),
+            customRules = listOf(followRule, manualRule),
+            selectedRegionCode = "HK",
+        )
+        val config = JSONObject(built.config)
+        val outbounds = config.getJSONArray("outbounds").objects()
+        val proxy = outbounds.first { it.getString("tag") == "proxy" }
+
+        assertEquals("urltest", proxy.getString("type"))
+        assertEquals(
+            listOf("node-${hk1.id}", "node-${hk2.id}"),
+            proxy.getJSONArray("outbounds").strings(),
+        )
+        assertEquals("https://www.gstatic.com/generate_204", proxy.getString("url"))
+        assertEquals("3m", proxy.getString("interval"))
+        assertEquals(50, proxy.getInt("tolerance"))
+        assertEquals("30m", proxy.getString("idle_timeout"))
+        assertEquals(
+            setOf(
+                "proxy",
+                "direct",
+                "node-${hk1.id}",
+                "node-${hk2.id}",
+                "node-${jp.id}",
+                "node-${other.id}",
+            ),
+            outbounds.map { it.getString("tag") }.toSet(),
+        )
+        assertEquals("proxy", config.getJSONObject("route").getString("final"))
+        assertEquals("proxy", dnsServer(config, "dns-remote").getString("detour"))
+        val routeRules = config.getJSONObject("route").getJSONArray("rules").objects()
+        assertEquals(
+            "proxy",
+            routeRules.first { it.optString("rule_set") == "custom-followdefault" }
+                .getString("outbound"),
+        )
+        assertEquals(
+            "node-${jp.id}",
+            routeRules.first { it.optString("rule_set") == "custom-manualjp" }
+                .getString("outbound"),
+        )
+        assertEquals(
+            mapOf(
+                hk1.id to "node-${hk1.id}",
+                hk2.id to "node-${hk2.id}",
+                jp.id to "node-${jp.id}",
+                other.id to "node-${other.id}",
+            ),
+            built.outboundTagsByProfileId,
+        )
+    }
+
+    @Test
+    fun otherRegionUrlTestCoversUnresolvedNodesAndInvalidRegionFallsBack() {
+        val hk = regionProfile("hk-1", "Hong Kong 01")
+        val other1 = regionProfile("other-1", "Plus 专线")
+        val other2 = regionProfile("other-2", "No.1 高速节点")
+        val profiles = listOf(hk, other1, other2)
+
+        val built = ConfigBuilder.buildDetailed(
+            profile = hk,
+            routing = RoutingSettings(),
+            profiles = profiles,
+            selectedRegionCode = "OTHER",
+        )
+        val proxy = JSONObject(built.config).getJSONArray("outbounds").objects()
+            .first { it.getString("tag") == "proxy" }
+        assertEquals("urltest", proxy.getString("type"))
+        assertEquals(
+            listOf("node-${other1.id}", "node-${other2.id}"),
+            proxy.getJSONArray("outbounds").strings(),
+        )
+        assertTrue(hk.id in built.outboundTagsByProfileId)
+
+        val fallback = JSONObject(
+            ConfigBuilder.buildDetailed(
+                profile = hk,
+                routing = RoutingSettings(),
+                profiles = profiles,
+                selectedRegionCode = "ZZ",
+            ).config,
+        ).getJSONArray("outbounds").objects()
+            .first { it.getString("tag") == "proxy" }
+        assertFalse(fallback.optString("type") == "urltest")
+        assertEquals("socks", fallback.getString("type"))
+    }
+
+    @Test
+    fun configFingerprintTracksRegionSelectionAndRegionMembers() {
+        val hk1 = regionProfile("hk-1", "Hong Kong 01")
+        val hk2 = regionProfile("hk-2", "香港 02")
+        val jp = regionProfile("jp-1", "东京 01")
+        val base = UiSnapshot(
+            profiles = listOf(hk1, hk2, jp),
+            selectedProfileId = hk1.id,
+            selectedRegionCode = "HK",
+        )
+        val withLatency = base.copy(
+            profiles = base.profiles.map { it.copy(latencyMs = 42, favorite = true) },
+        )
+        assertEquals(
+            ConfigBuilder.configFingerprint(base),
+            ConfigBuilder.configFingerprint(withLatency),
+        )
+        assertTrue(
+            ConfigBuilder.configFingerprint(base) !=
+                ConfigBuilder.configFingerprint(base.copy(selectedRegionCode = "JP")),
+        )
+        assertTrue(
+            ConfigBuilder.configFingerprint(base) !=
+                ConfigBuilder.configFingerprint(base.copy(selectedRegionCode = null)),
+        )
+        assertTrue(
+            ConfigBuilder.configFingerprint(base) !=
+                ConfigBuilder.configFingerprint(
+                    base.copy(
+                        profiles = base.profiles.map {
+                            if (it.id == hk2.id) {
+                                it.copy(
+                                    outbound = """{"type":"socks","server":"changed.example.com","server_port":1080}""",
+                                )
+                            } else {
+                                it
+                            }
+                        },
+                    ),
+                ),
+        )
+        assertTrue(
+            ConfigBuilder.configFingerprint(base) !=
+                ConfigBuilder.configFingerprint(
+                    base.copy(profiles = base.profiles + regionProfile("hk-3", "香港 03")),
+                ),
+        )
+    }
+
+    private fun regionProfile(id: String, name: String): ProxyProfile = ProxyProfile(
+        id = id,
+        name = name,
+        type = ProxyType.SOCKS,
+        host = "$id.example.com",
+        port = 1080,
+        outbound = """{"type":"socks","server":"$id.example.com","server_port":1080}""",
+    )
+
     private fun sampleProfile(): ProxyProfile = ProxyProfile(
         id = "node-1",
         name = "Test",

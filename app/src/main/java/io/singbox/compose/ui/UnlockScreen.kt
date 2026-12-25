@@ -1,6 +1,7 @@
 package io.singbox.compose.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,14 +11,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +46,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,40 +55,37 @@ import io.singbox.compose.R
 import io.singbox.compose.core.VpnConnectionState
 import io.singbox.compose.core.VpnStatus
 import io.singbox.compose.core.connectionRouteKey
-import io.singbox.compose.data.NetworkInsights
+import io.singbox.compose.data.RegionCatalog
 import io.singbox.compose.data.UiSnapshot
-import io.singbox.compose.data.UnlockStatus
+import io.singbox.compose.data.UnlockService
+import io.singbox.compose.data.UnlockSessionState
+import io.singbox.compose.data.UnlockState
+import io.singbox.compose.data.UnlockTestResult
+import io.singbox.compose.data.UnlockTestService
+import io.singbox.compose.data.normalizeRegionCode
+import io.singbox.compose.data.unlockRegionAlpha2
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.Canvas
 
-private data class ServiceUi(
-    val key: String,
-    val name: String,
-    val meta: String,
-    @DrawableRes val iconRes: Int,
-)
-
-private val serviceUi: List<ServiceUi> = listOf(
-    ServiceUi("netflix", "Netflix", "视频 · 4K HDR", R.drawable.svc_netflix),
-    ServiceUi("youtube", "YouTube", "视频 · Premium", R.drawable.svc_youtube),
-    ServiceUi("disney_plus", "Disney+", "视频 · 4K", R.drawable.svc_disney_plus),
-    ServiceUi("prime_video", "Prime Video", "视频 · 4K", R.drawable.svc_prime_video),
-    ServiceUi("hbo_max", "HBO Max", "视频 · 4K", R.drawable.svc_hbo_max),
-    ServiceUi("apple_tv_plus", "Apple TV+", "视频 · 4K", R.drawable.svc_apple_tv_plus),
-    ServiceUi("spotify", "Spotify", "音乐 · 曲库", R.drawable.svc_spotify),
-    ServiceUi("tiktok", "TikTok", "短视频 · 地区", R.drawable.svc_tiktok),
-    ServiceUi("hulu", "Hulu", "视频 · 美国", R.drawable.svc_hulu),
-    ServiceUi("viu", "Viu", "视频 · 亚洲", R.drawable.svc_viu),
-    ServiceUi("dazn", "DAZN", "体育 · 日本", R.drawable.svc_dazn),
-    ServiceUi("bilibili", "bilibili", "视频 · 港澳台", R.drawable.svc_bilibili),
-    ServiceUi("iqiyi", "iQIYI", "视频 · 国际版", R.drawable.svc_iqiyi),
-)
+private val UnlockTimeFormatter: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("HH:mm", Locale.US).withZone(ZoneId.systemDefault())
 
 private enum class UnlockFilter(val label: String) {
     ALL("全部"),
-    UNLOCKED("已解锁"),
-    LOCKED("未解锁"),
+    SUPPORTED("支持"),
+    AMBIGUOUS("存疑"),
+    UNSUPPORTED("不支持"),
+}
+
+private fun UnlockFilter.matches(state: UnlockState?): Boolean = when (this) {
+    UnlockFilter.ALL -> true
+    UnlockFilter.SUPPORTED -> state == UnlockState.YES
+    UnlockFilter.AMBIGUOUS -> state == UnlockState.RISKY || state == UnlockState.SOON
+    UnlockFilter.UNSUPPORTED -> state == UnlockState.NO || state == UnlockState.FAILED
 }
 
 @Composable
@@ -96,17 +98,20 @@ fun UnlockScreen(
     val semantic = AppSemanticColors
     val selected = snapshot.selectedProfile
     val connected = connection.status == VpnStatus.CONNECTED
-    val routeKey = connectionRouteKey(selected?.id, connection)
-    val state by NetworkInsights.unlockState.collectAsStateWithLifecycle()
+    val routeKey = connectionRouteKey(snapshot.selectedLineId, connection)
+    val rawState by UnlockTestService.state.collectAsStateWithLifecycle()
+    val state = if (rawState.routeKey == routeKey) {
+        rawState
+    } else {
+        UnlockSessionState(routeKey = routeKey)
+    }
     val scope = rememberCoroutineScope()
     var filter by rememberSaveable { mutableStateOf(UnlockFilter.ALL) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
-    LaunchedEffect(connected, routeKey, state.running, state.routeKey, state.results.size) {
-        if (connected && !state.running &&
-            (state.routeKey != routeKey || state.results.isEmpty())
-        ) {
-            NetworkInsights.runUnlockTests(routeKey)
+    LaunchedEffect(connected, routeKey) {
+        if (connected) {
+            UnlockTestService.runAll(routeKey)
         }
     }
     LaunchedEffect(state.testedAt) {
@@ -117,34 +122,36 @@ fun UnlockScreen(
             }
         }
     }
-    LaunchedEffect(filter, state.results) {
-        val remaining = serviceUi.count { spec ->
-            when (filter) {
-                UnlockFilter.ALL -> true
-                UnlockFilter.UNLOCKED -> state.statusOf(spec.key) == UnlockStatus.UNLOCKED
-                UnlockFilter.LOCKED -> state.statusOf(spec.key) == UnlockStatus.LOCKED
-            }
+    LaunchedEffect(filter, state.results, state.isBusy) {
+        val remaining = UnlockService.entries.count { service ->
+            filter.matches(state.results[service]?.state)
         }
-        if (filter != UnlockFilter.ALL && remaining == 0 && state.results.isNotEmpty()) {
+        if (filter != UnlockFilter.ALL &&
+            remaining == 0 &&
+            state.results.isNotEmpty() &&
+            !state.isBusy
+        ) {
             filter = UnlockFilter.ALL
         }
     }
 
-    val resultsReady = state.routeKey == routeKey && state.results.isNotEmpty()
-    val unlockedCount = if (resultsReady) state.unlockedCount else 0
-    val lockedCount = if (resultsReady) state.lockedCount else 0
-    val total = serviceUi.size
-    val visibleServices = serviceUi.filter { spec ->
-        when (filter) {
-            UnlockFilter.ALL -> true
-            UnlockFilter.UNLOCKED -> resultsReady && state.statusOf(spec.key) == UnlockStatus.UNLOCKED
-            UnlockFilter.LOCKED -> resultsReady && state.statusOf(spec.key) == UnlockStatus.LOCKED
-        }
+    val resultsReady = state.results.isNotEmpty()
+    val supportedCount = if (resultsReady) state.supportedCount else 0
+    val ambiguousCount = if (resultsReady) state.ambiguousCount else 0
+    val unsupportedCount = if (resultsReady) state.unsupportedCount else 0
+    val total = UnlockService.entries.size
+    val visibleServices = UnlockService.entries.filter { service ->
+        filter == UnlockFilter.ALL || (resultsReady && filter.matches(state.results[service]?.state))
     }
 
-    fun startTest() {
-        if (!connected || state.running) return
-        scope.launch { NetworkInsights.runUnlockTests(routeKey) }
+    fun startAll() {
+        if (!connected || state.isBusy) return
+        scope.launch { UnlockTestService.runAll(routeKey, force = true) }
+    }
+
+    fun startOne(service: UnlockService) {
+        if (!connected || state.running || state.isTesting(service)) return
+        scope.launch { UnlockTestService.checkOne(routeKey, service) }
     }
 
     Column(
@@ -156,7 +163,7 @@ fun UnlockScreen(
         Spacer(Modifier.height(8.dp))
         ScreenHeader(
             title = "解锁测试",
-            subtitle = "流媒体解锁检测",
+            subtitle = "当前出口服务支持检测",
             leading = {
                 HeaderIconButton(
                     onClick = onBack,
@@ -166,10 +173,14 @@ fun UnlockScreen(
             },
             actions = {
                 HeaderCapsuleButton(
-                    text = "重新测试",
-                    onClick = ::startTest,
-                    enabled = connected && !state.running,
-                    iconRes = R.drawable.ic_sync,
+                    text = when {
+                        state.running -> "测试中..."
+                        resultsReady -> "重新测试"
+                        else -> "测试全部"
+                    },
+                    onClick = ::startAll,
+                    enabled = connected && !state.isBusy,
+                    iconRes = if (state.running) null else R.drawable.ic_sync,
                 )
             },
         )
@@ -178,19 +189,21 @@ fun UnlockScreen(
             snapshot = snapshot,
             connected = connected,
             running = state.running,
+            busy = state.isBusy,
             resultsReady = resultsReady,
-            unlockedCount = unlockedCount,
-            lockedCount = lockedCount,
-            failedCount = if (resultsReady) state.failedCount else 0,
+            supportedCount = supportedCount,
+            ambiguousCount = ambiguousCount,
+            unsupportedCount = unsupportedCount,
             total = total,
         )
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             UnlockFilter.entries.forEach { entry ->
                 val count = when (entry) {
                     UnlockFilter.ALL -> total
-                    UnlockFilter.UNLOCKED -> unlockedCount
-                    UnlockFilter.LOCKED -> lockedCount
+                    UnlockFilter.SUPPORTED -> supportedCount
+                    UnlockFilter.AMBIGUOUS -> ambiguousCount
+                    UnlockFilter.UNSUPPORTED -> unsupportedCount
                 }
                 val active = filter == entry
                 val shape = RoundedCornerShape(10.dp)
@@ -210,7 +223,7 @@ fun UnlockScreen(
                         .clickable(enabled = entry == UnlockFilter.ALL || resultsReady) {
                             filter = entry
                         }
-                        .padding(horizontal = 11.dp),
+                        .padding(horizontal = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -223,7 +236,7 @@ fun UnlockScreen(
                         color = if (active) semantic.onAccent else semantic.muted,
                         maxLines = 1,
                     )
-                    Spacer(Modifier.size(5.dp))
+                    Spacer(Modifier.size(4.dp))
                     Text(
                         count.toString(),
                         style = TextStyle(
@@ -246,10 +259,11 @@ fun UnlockScreen(
                     text = when {
                         !connected -> "未连接"
                         state.running -> "测试中"
-                        resultsReady -> "$unlockedCount 项已解锁"
+                        state.isBusy -> "检测中"
+                        resultsReady -> "$supportedCount 项支持"
                         else -> "未测试"
                     },
-                    tone = if (resultsReady && unlockedCount > 0) AppTone.OK else AppTone.SKY,
+                    tone = if (resultsReady && supportedCount > 0) AppTone.OK else AppTone.SKY,
                 )
             },
         )
@@ -257,11 +271,12 @@ fun UnlockScreen(
         if (visibleServices.isEmpty()) {
             GroupedCard {
                 Text(
-                    when {
-                        !connected -> "连接 VPN 后即可检测当前线路的流媒体解锁情况。"
-                        state.running -> "正在测试 13 项服务，请稍候…"
-                        filter == UnlockFilter.UNLOCKED -> "当前线路没有已解锁的服务。"
-                        filter == UnlockFilter.LOCKED -> "当前线路没有未解锁的服务。"
+                    text = when {
+                        !connected -> "连接 VPN 后即可检测当前出口的服务支持情况。"
+                        state.isBusy -> "正在测试 $total 项服务，请稍候…"
+                        filter == UnlockFilter.SUPPORTED -> "当前线路没有支持的服务。"
+                        filter == UnlockFilter.AMBIGUOUS -> "当前线路没有存疑的服务。"
+                        filter == UnlockFilter.UNSUPPORTED -> "当前线路没有不支持的服务。"
                         else -> "暂无检测结果。"
                     },
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 16.dp),
@@ -276,11 +291,13 @@ fun UnlockScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        rowItems.forEach { spec ->
+                        rowItems.forEach { service ->
                             ServiceCard(
-                                spec = spec,
-                                status = if (resultsReady) state.statusOf(spec.key) else null,
-                                running = connected && state.running,
+                                service = service,
+                                result = state.resultOf(service),
+                                testing = state.isTesting(service),
+                                canTest = connected && !state.running && !state.isTesting(service),
+                                onTest = { startOne(service) },
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -294,18 +311,18 @@ fun UnlockScreen(
         Spacer(Modifier.height(12.dp))
         Text(
             text = when {
-                !connected -> "连接 VPN 后可检测当前出口 IP 的流媒体解锁情况"
-                state.running -> "正在基于当前出口 IP 检测 13 项服务…"
+                !connected -> "连接 VPN 后可检测当前出口的服务支持情况"
+                state.isBusy -> "正在基于当前出口检测 $total 项服务…"
                 resultsReady -> {
                     val testedAt = state.testedAt
                     if (testedAt != null) {
-                        "结果基于当前出口 IP · 上次测试 ${relativeTestTime(testedAt, now)}"
+                        "结果基于当前出口 · 切换节点后请重新检测 · 上次测试 ${relativeTestTime(testedAt, now)}"
                     } else {
-                        "结果基于当前出口 IP"
+                        "结果基于当前出口 · 切换节点后请重新检测"
                     }
                 }
                 state.error != null -> state.error.orEmpty()
-                else -> "结果基于当前出口 IP"
+                else -> "结果基于当前出口"
             },
             modifier = Modifier.fillMaxWidth(),
             style = TextStyle(
@@ -313,8 +330,8 @@ fun UnlockScreen(
                 lineHeight = 14.sp,
                 fontWeight = FontWeight.Medium,
             ),
-            color = if (state.error != null && connected && !state.running) semantic.rose else semantic.muted,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            color = if (state.error != null && connected && !state.isBusy) semantic.roseInk else semantic.muted,
+            textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -326,14 +343,16 @@ private fun UnlockSummaryCard(
     snapshot: UiSnapshot,
     connected: Boolean,
     running: Boolean,
+    busy: Boolean,
     resultsReady: Boolean,
-    unlockedCount: Int,
-    lockedCount: Int,
-    failedCount: Int,
+    supportedCount: Int,
+    ambiguousCount: Int,
+    unsupportedCount: Int,
     total: Int,
 ) {
     val semantic = AppSemanticColors
     val selected = snapshot.selectedProfile
+    val selectedRegion = snapshot.selectedRegionGroup
     val dark = LocalIsDarkTheme.current
     val shape = RoundedCornerShape(24.dp)
     val background = if (dark) {
@@ -341,7 +360,7 @@ private fun UnlockSummaryCard(
     } else {
         Brush.linearGradient(listOf(semantic.skySoft.copy(alpha = 0.55f), semantic.skySoft))
     }
-    val progress = if (resultsReady && total > 0) unlockedCount.toFloat() / total else 0f
+    val progress = if (resultsReady && total > 0) supportedCount.toFloat() / total else 0f
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -353,19 +372,22 @@ private fun UnlockSummaryCard(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (selected != null) {
+                if (selectedRegion != null || selected != null) {
                     RegionBadge(
-                        name = selected.name,
+                        name = selectedRegion?.displayName ?: selected?.name.orEmpty(),
+                        code = selectedRegion?.code,
                         size = 20.dp,
                         fontSize = 9.sp,
                     )
                     Spacer(Modifier.size(5.dp))
                 }
                 Text(
-                    if (selected != null) {
-                        "当前线路 · ${selected.compactDisplayName()}"
-                    } else {
-                        "当前线路 · 未选择"
+                    when {
+                        selectedRegion != null ->
+                            "当前线路 · ${selectedRegion.displayName} · 自动选择"
+                        selected != null ->
+                            "当前线路 · ${selected.compactDisplayName()}"
+                        else -> "当前线路 · 未选择"
                     },
                     style = TextStyle(
                         fontSize = 11.5.sp,
@@ -382,7 +404,7 @@ private fun UnlockSummaryCard(
                 verticalAlignment = Alignment.Bottom,
             ) {
                 Text(
-                    if (resultsReady) unlockedCount.toString() else "—",
+                    if (resultsReady) supportedCount.toString() else "—",
                     style = TextStyle(
                         fontSize = 38.sp,
                         lineHeight = 38.sp,
@@ -406,13 +428,11 @@ private fun UnlockSummaryCard(
                 )
             }
             Text(
-                when {
+                text = when {
                     !connected -> "未连接 · 连接后可开始检测"
                     running -> "正在测试 $total 项服务…"
-                    resultsReady -> buildString {
-                        append("$unlockedCount 项已解锁 · $lockedCount 项不可用")
-                        if (failedCount > 0) append(" · $failedCount 项检测失败")
-                    }
+                    resultsReady -> "支持 $supportedCount · 存疑 $ambiguousCount · 不支持 $unsupportedCount"
+                    busy -> "正在检测…"
                     else -> "尚未测试"
                 },
                 modifier = Modifier.padding(top = 4.dp),
@@ -422,7 +442,7 @@ private fun UnlockSummaryCard(
                     fontWeight = FontWeight.Medium,
                 ),
                 color = semantic.muted,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -470,7 +490,7 @@ private fun UnlockSummaryCard(
                     color = semantic.ink,
                 )
                 Text(
-                    "解锁率",
+                    "支持率",
                     modifier = Modifier.padding(top = 2.dp),
                     style = TextStyle(
                         fontSize = 9.sp,
@@ -486,50 +506,79 @@ private fun UnlockSummaryCard(
 
 @Composable
 private fun ServiceCard(
-    spec: ServiceUi,
-    status: UnlockStatus?,
-    running: Boolean,
+    service: UnlockService,
+    result: UnlockTestResult,
+    testing: Boolean,
+    canTest: Boolean,
+    onTest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val semantic = AppSemanticColors
     val dark = LocalIsDarkTheme.current
     val shape = RoundedCornerShape(16.dp)
-    val locked = status == UnlockStatus.LOCKED
-    val failed = status == UnlockStatus.ERROR
-    val background = if (dark || locked || failed) {
-        Brush.linearGradient(listOf(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surface))
-    } else {
+    val state = if (testing) UnlockState.TESTING else result.state
+    val dimmed = state == UnlockState.NO || state == UnlockState.FAILED
+    val background = if (!dark && state == UnlockState.YES) {
         Brush.linearGradient(
             listOf(MaterialTheme.colorScheme.surface, semantic.skySoft.copy(alpha = 0.42f)),
         )
+    } else {
+        Brush.linearGradient(
+            listOf(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surface),
+        )
     }
-    Row(
+    val stateBg = when (state) {
+        UnlockState.YES -> semantic.okSoft
+        UnlockState.NO, UnlockState.FAILED -> semantic.roseSoft
+        UnlockState.RISKY, UnlockState.SOON -> semantic.sandSoft
+        UnlockState.TESTING -> semantic.skySoft
+        UnlockState.PENDING -> semantic.surface2
+    }
+    val stateFg = when (state) {
+        UnlockState.YES -> semantic.ok
+        UnlockState.NO, UnlockState.FAILED -> semantic.roseInk
+        UnlockState.RISKY, UnlockState.SOON -> semantic.sandInk
+        UnlockState.TESTING -> semantic.skyInk
+        UnlockState.PENDING -> semantic.muted
+    }
+    val statusText = unlockStatusText(state)
+    val grayscale = remember { ColorMatrix().apply { setToSaturation(0f) } }
+    val regionCode = normalizeRegionCode(result.region)
+    val regionInfo = unlockRegionAlpha2(result.region)?.let(RegionCatalog::resolve)
+    val detail = if (testing) {
+        "正在检测…"
+    } else {
+        result.note?.takeIf { it.isNotBlank() && it != statusText }
+            ?: unlockServiceMeta(service)
+    }
+
+    Column(
         modifier = modifier
-            .height(54.dp)
+            .heightIn(min = 88.dp)
             .clip(shape)
             .background(background)
             .border(1.dp, semantic.cardBorderStrong, shape)
-            .padding(start = 9.dp, end = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .clickable(enabled = canTest, onClick = onTest)
+            .padding(horizontal = 9.dp, vertical = 9.dp),
     ) {
-        val grayscale = remember { ColorMatrix().apply { setToSaturation(0f) } }
-        Image(
-            painterResource(spec.iconRes),
-            contentDescription = spec.name,
-            modifier = Modifier
-                .size(32.dp)
-                .alpha(if (locked || failed) 0.36f else 1f),
-            colorFilter = if (locked || failed) ColorFilter.colorMatrix(grayscale) else null,
-        )
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 7.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
+            Image(
+                painterResource(unlockServiceIcon(service)),
+                contentDescription = service.displayName,
+                modifier = Modifier
+                    .size(28.dp)
+                    .alpha(if (dimmed) 0.42f else 1f),
+                colorFilter = if (dimmed) ColorFilter.colorMatrix(grayscale) else null,
+            )
             Text(
-                spec.name,
+                service.displayName,
+                modifier = Modifier.weight(1f),
                 style = TextStyle(
-                    fontSize = 11.5.sp,
+                    fontSize = 11.sp,
                     lineHeight = 14.sp,
                     fontWeight = FontWeight.Bold,
                 ),
@@ -537,54 +586,169 @@ private fun ServiceCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (testing) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(15.dp),
+                    color = semantic.skyInk,
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(17.dp)
+                        .clip(CircleShape)
+                        .background(stateBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    when (state) {
+                        UnlockState.YES -> Icon(
+                            painterResource(R.drawable.ic_check),
+                            contentDescription = "支持",
+                            tint = stateFg,
+                            modifier = Modifier.size(10.dp),
+                        )
+                        UnlockState.NO, UnlockState.FAILED -> Icon(
+                            painterResource(R.drawable.ic_close),
+                            contentDescription = "不支持",
+                            tint = stateFg,
+                            modifier = Modifier.size(10.dp),
+                        )
+                        UnlockState.RISKY, UnlockState.SOON, UnlockState.PENDING -> Text(
+                            "?",
+                            style = TextStyle(
+                                fontSize = 10.sp,
+                                lineHeight = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            color = stateFg,
+                        )
+                        UnlockState.TESTING -> Unit
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(5.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             Text(
-                spec.meta,
-                modifier = Modifier.padding(top = 2.dp),
+                statusText,
+                modifier = Modifier
+                    .height(19.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(stateBg)
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
                 style = TextStyle(
                     fontSize = 9.sp,
-                    lineHeight = 11.sp,
-                    fontWeight = FontWeight.Medium,
+                    lineHeight = 12.sp,
+                    fontWeight = FontWeight.Bold,
                 ),
-                color = semantic.muted,
+                color = stateFg,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
+            if (!testing &&
+                regionCode != null &&
+                state != UnlockState.PENDING &&
+                state != UnlockState.TESTING
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    if (regionInfo != null) {
+                        RegionBadge(
+                            name = regionInfo.displayName,
+                            code = regionInfo.code,
+                            size = 13.dp,
+                            corner = 4.dp,
+                        )
+                    }
+                    Text(
+                        regionCode,
+                        style = TextStyle(
+                            fontSize = 8.5.sp,
+                            lineHeight = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = semantic.muted,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            if (!testing && result.checkedAt > 0L) {
+                Text(
+                    UnlockTimeFormatter.format(Instant.ofEpochMilli(result.checkedAt)),
+                    style = TextStyle(
+                        fontSize = 8.5.sp,
+                        lineHeight = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = semantic.muted,
+                    maxLines = 1,
+                )
+            }
         }
-        val stateText = when (status) {
-            UnlockStatus.UNLOCKED -> "已解锁"
-            UnlockStatus.LOCKED -> "未解锁"
-            UnlockStatus.ERROR -> "检测失败"
-            null -> if (running) "测试中" else "未测试"
-        }
-        val stateBg = when (status) {
-            UnlockStatus.UNLOCKED -> semantic.okSoft
-            UnlockStatus.LOCKED -> semantic.roseSoft
-            UnlockStatus.ERROR -> semantic.sandSoft
-            null -> semantic.surface2
-        }
-        val stateFg = when (status) {
-            UnlockStatus.UNLOCKED -> semantic.ok
-            UnlockStatus.LOCKED -> semantic.roseInk
-            UnlockStatus.ERROR -> semantic.sandInk
-            null -> semantic.muted
-        }
+        Spacer(Modifier.height(4.dp))
         Text(
-            stateText,
-            modifier = Modifier
-                .height(19.dp)
-                .clip(RoundedCornerShape(50))
-                .background(stateBg)
-                .padding(horizontal = 5.dp, vertical = 3.dp),
+            detail,
+            modifier = Modifier.fillMaxWidth(),
             style = TextStyle(
-                fontSize = 8.5.sp,
+                fontSize = 9.sp,
                 lineHeight = 12.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.sp,
+                fontWeight = FontWeight.Medium,
             ),
-            color = stateFg,
+            color = semantic.muted,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+private fun unlockStatusText(state: UnlockState): String = when (state) {
+    UnlockState.PENDING -> "待检测"
+    UnlockState.TESTING -> "检测中"
+    UnlockState.YES -> "支持"
+    UnlockState.NO -> "不支持"
+    UnlockState.RISKY -> "存疑"
+    UnlockState.SOON -> "即将上线"
+    UnlockState.FAILED -> "测试失败"
+}
+
+private fun unlockServiceMeta(service: UnlockService): String = when (service) {
+    UnlockService.BILIBILI_MAINLAND -> "视频 · 大陆"
+    UnlockService.BILIBILI_HK_MC_TW -> "视频 · 港澳台"
+    UnlockService.CHATGPT_WEB -> "AI · OpenAI"
+    UnlockService.CLAUDE -> "AI · Anthropic"
+    UnlockService.GEMINI -> "AI · Google"
+    UnlockService.MUSE_AI -> "AI · 视频工具"
+    UnlockService.YOUTUBE_PREMIUM -> "视频 · Premium"
+    UnlockService.BAHAMUT_ANIME -> "动画 · 台湾"
+    UnlockService.NETFLIX -> "视频 · 原创"
+    UnlockService.DISNEY_PLUS -> "视频 · 地区"
+    UnlockService.PRIME_VIDEO -> "视频 · 地区"
+    UnlockService.SPOTIFY -> "音乐 · 曲库"
+    UnlockService.TIKTOK -> "短视频 · 地区"
+}
+
+@DrawableRes
+private fun unlockServiceIcon(service: UnlockService): Int = when (service) {
+    UnlockService.BILIBILI_MAINLAND,
+    UnlockService.BILIBILI_HK_MC_TW -> R.drawable.svc_bilibili
+    UnlockService.CHATGPT_WEB -> R.drawable.svc_chatgpt
+    UnlockService.CLAUDE -> R.drawable.svc_claude
+    UnlockService.GEMINI -> R.drawable.svc_gemini
+    UnlockService.MUSE_AI -> R.drawable.svc_muse_ai
+    UnlockService.YOUTUBE_PREMIUM -> R.drawable.svc_youtube
+    UnlockService.BAHAMUT_ANIME -> R.drawable.svc_bahamut
+    UnlockService.NETFLIX -> R.drawable.svc_netflix
+    UnlockService.DISNEY_PLUS -> R.drawable.svc_disney_plus
+    UnlockService.PRIME_VIDEO -> R.drawable.svc_prime_video
+    UnlockService.SPOTIFY -> R.drawable.svc_spotify
+    UnlockService.TIKTOK -> R.drawable.svc_tiktok
 }
 
 private fun relativeTestTime(testedAt: Long, now: Long): String {

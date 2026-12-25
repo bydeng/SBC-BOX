@@ -63,13 +63,18 @@ import io.singbox.compose.core.VpnStatus
 import io.singbox.compose.core.connectionRouteKey
 import io.singbox.compose.data.IpLookupState
 import io.singbox.compose.data.NetworkInsights
+import io.singbox.compose.data.OTHER_REGION_CODE
 import io.singbox.compose.data.ProxyProfile
+import io.singbox.compose.data.RegionCatalog
+import io.singbox.compose.data.RegionGroup
 import io.singbox.compose.data.RoutingMode
 import io.singbox.compose.data.ThemeStyle
 import io.singbox.compose.data.TunImplementation
 import io.singbox.compose.data.UiSnapshot
+import io.singbox.compose.data.UnlockService
+import io.singbox.compose.data.UnlockSessionState
 import io.singbox.compose.data.UnlockState
-import io.singbox.compose.data.UnlockStatus
+import io.singbox.compose.data.UnlockTestService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -84,12 +89,18 @@ fun HomeScreen(
     onUpdateAllSubscriptions: () -> Unit,
 ) {
     val selected = snapshot.selectedProfile
+    val selectedRegion = snapshot.selectedRegionGroup
     val connected = connection.status == VpnStatus.CONNECTED
-    val routeKey = connectionRouteKey(selected?.id, connection)
+    val routeKey = connectionRouteKey(snapshot.selectedLineId, connection)
 
     val rawIpState by NetworkInsights.ipState.collectAsStateWithLifecycle()
     val ipState = rawIpState.forRoute(routeKey)
-    val unlockState by NetworkInsights.unlockState.collectAsStateWithLifecycle()
+    val rawUnlockState by UnlockTestService.state.collectAsStateWithLifecycle()
+    val unlockState = if (rawUnlockState.routeKey == routeKey) {
+        rawUnlockState
+    } else {
+        UnlockSessionState(routeKey = routeKey)
+    }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     LaunchedEffect(connected, routeKey, ipState) {
@@ -120,6 +131,7 @@ fun HomeScreen(
         ConnectionHero(
             connection = connection,
             selected = selected,
+            selectedRegion = selectedRegion,
             tunMode = snapshot.settings.tunImplementation,
             onToggle = onToggleConnection,
             onOpenNodes = onOpenNodes,
@@ -129,6 +141,7 @@ fun HomeScreen(
         Spacer(Modifier.height(9.dp))
         CurrentLineCard(
             profile = selected,
+            selectedRegion = selectedRegion,
             routingMode = snapshot.routing.mode,
             onOpenNodes = onOpenNodes,
         )
@@ -150,7 +163,7 @@ fun HomeScreen(
                 modifier = Modifier.weight(1f),
             )
             UnlockModule(
-                state = if (unlockState.routeKey == routeKey) unlockState else UnlockState(),
+                state = unlockState,
                 onClick = onOpenUnlock,
                 modifier = Modifier.weight(1f),
             )
@@ -169,6 +182,7 @@ fun HomeScreen(
 private fun ConnectionHero(
     connection: VpnConnectionState,
     selected: ProxyProfile?,
+    selectedRegion: RegionGroup?,
     tunMode: TunImplementation,
     onToggle: () -> Unit,
     onOpenNodes: () -> Unit,
@@ -356,14 +370,26 @@ private fun ConnectionHero(
                         .padding(start = 5.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (selected != null) {
+                    if (selectedRegion != null || selected != null) {
+                        val badgeName = selectedRegion?.displayName ?: selected?.name.orEmpty()
+                        val badgeCode = selectedRegion?.code
+                        val lineLabel = selectedRegion?.let { "${it.displayName} · 自动" }
+                            ?: selected?.compactDisplayName().orEmpty()
+                        val latency = if (selectedRegion != null) {
+                            selectedRegion.profiles
+                                .mapNotNull { it.latencyMs }
+                                .minOrNull()
+                        } else {
+                            selected?.latencyMs
+                        }
                         RegionBadge(
-                            name = selected.name,
+                            name = badgeName,
+                            code = badgeCode,
                             size = 24.dp,
                             fontSize = 10.sp,
                         )
                         Text(
-                            selected.compactDisplayName(),
+                            lineLabel,
                             modifier = Modifier
                                 .padding(start = 7.dp)
                                 .width(112.dp),
@@ -376,10 +402,10 @@ private fun ConnectionHero(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        selected.latencyMs?.let { latency ->
+                        latency?.let { value ->
                             Spacer(Modifier.width(7.dp))
                             Text(
-                                "$latency ms",
+                                "$value ms",
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
                                     .background(semantic.sageSoft)
@@ -701,6 +727,7 @@ private fun Sparkline(
 @Composable
 private fun CurrentLineCard(
     profile: ProxyProfile?,
+    selectedRegion: RegionGroup?,
     routingMode: RoutingMode,
     onOpenNodes: () -> Unit,
 ) {
@@ -729,7 +756,8 @@ private fun CurrentLineCard(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RegionBadge(
-            name = profile?.name.orEmpty(),
+            name = selectedRegion?.displayName ?: profile?.name.orEmpty(),
+            code = selectedRegion?.code,
             size = 34.dp,
             fontSize = 11.sp,
         )
@@ -739,10 +767,12 @@ private fun CurrentLineCard(
                 .padding(start = 10.dp),
         ) {
             Text(
-                if (profile != null) {
-                    "当前线路 · ${profile.compactDisplayName()}"
-                } else {
-                    "尚未选择线路"
+                when {
+                    selectedRegion != null ->
+                        "当前线路 · ${selectedRegion.displayName} · 自动选择"
+                    profile != null ->
+                        "当前线路 · ${profile.compactDisplayName()}"
+                    else -> "尚未选择线路"
                 },
                 style = TextStyle(
                     fontSize = 14.sp,
@@ -755,7 +785,14 @@ private fun CurrentLineCard(
             )
             Text(
                 buildString {
-                    if (profile != null) {
+                    if (selectedRegion != null) {
+                        append("自动测速 · ${selectedRegion.profiles.size} 个节点")
+                        selectedRegion.profiles
+                            .mapNotNull { it.latencyMs }
+                            .minOrNull()
+                            ?.let { append(" · $it ms") }
+                        append(" · ")
+                    } else if (profile != null) {
                         append(profile.type.label)
                         profile.latencyMs?.let { append(" · $it ms") }
                         append(" · ")
@@ -990,7 +1027,7 @@ private fun ExitIpModule(
 
 @Composable
 private fun UnlockModule(
-    state: UnlockState,
+    state: UnlockSessionState,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1003,7 +1040,8 @@ private fun UnlockModule(
         Brush.linearGradient(listOf(MaterialTheme.colorScheme.surface, semantic.coralSoft.copy(alpha = 0.6f)))
     }
     val borderColor = if (dark) semantic.cardBorderStrong else semantic.coral.copy(alpha = 0.24f)
-    val total = NetworkInsights.services.size
+    val services = UnlockService.entries
+    val total = services.size
     val hasResult = state.results.isNotEmpty()
     Column(
         modifier = modifier
@@ -1050,7 +1088,7 @@ private fun UnlockModule(
         Spacer(Modifier.weight(1f))
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
-                if (hasResult) state.unlockedCount.toString() else "—",
+                if (hasResult) state.supportedCount.toString() else "—",
                 style = TextStyle(
                     fontSize = 30.sp,
                     lineHeight = 28.sp,
@@ -1062,7 +1100,7 @@ private fun UnlockModule(
                 maxLines = 1,
             )
             Text(
-                if (state.running) " / 测试中…" else " / $total 项支持",
+                if (state.isBusy) " / 测试中…" else " / $total 项支持",
                 modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
                 style = TextStyle(
                     fontSize = 11.sp,
@@ -1081,12 +1119,13 @@ private fun UnlockModule(
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     repeat(7) { columnIndex ->
                         val index = rowIndex * 7 + columnIndex
-                        val spec = NetworkInsights.services.getOrNull(index)
-                        val status = spec?.let { state.statusOf(it.key) }
+                        val service = services.getOrNull(index)
+                        val status = service?.let { state.results[it]?.state }
                         val color = when {
-                            spec == null -> Color.Transparent
-                            status == UnlockStatus.UNLOCKED -> semantic.ok
-                            status == UnlockStatus.LOCKED -> semantic.rose
+                            service == null -> Color.Transparent
+                            status == UnlockState.YES -> semantic.ok
+                            status == UnlockState.NO || status == UnlockState.FAILED -> semantic.rose
+                            status == UnlockState.RISKY || status == UnlockState.SOON -> semantic.sand
                             else -> semantic.surface3
                         }
                         Box(
@@ -1288,9 +1327,23 @@ internal fun RegionBadge(
     code: String? = null,
 ) {
     val region = code?.let { RegionCatalog.resolve(it) } ?: RegionCatalog.resolve(name)
+    val isOtherRegion = RegionCatalog.normalizeCode(code) == OTHER_REGION_CODE
     val flagRes = regionFlagResource(region?.code)
     val flag = regionFlag(name)
     when {
+        isOtherRegion -> Box(
+            modifier = Modifier
+                .size(size)
+                .clip(RoundedCornerShape(corner * 0.6f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_globe),
+                contentDescription = null,
+                tint = AppSemanticColors.muted,
+                modifier = Modifier.size(size * 0.58f),
+            )
+        }
         flagRes != null -> Image(
             painterResource(flagRes),
             contentDescription = null,
@@ -1348,23 +1401,82 @@ private fun regionFlag(value: String): String? {
     return flagOf(code[0], code[1])
 }
 
-private fun regionFlagResource(code: String?): Int? = when (code) {
+internal fun regionFlagResource(code: String?): Int? = when (code) {
     "HK" -> R.drawable.flag_hk
+    "MO" -> R.drawable.flag_mo
+    "TW" -> R.drawable.flag_tw
+    "CN" -> R.drawable.flag_cn
     "JP" -> R.drawable.flag_jp
     "SG" -> R.drawable.flag_sg
-    "US" -> R.drawable.flag_us
     "KR" -> R.drawable.flag_kr
-    "TW" -> R.drawable.flag_tw
+    "US" -> R.drawable.flag_us
+    "CA" -> R.drawable.flag_ca
     "GB" -> R.drawable.flag_gb
     "DE" -> R.drawable.flag_de
-    "AU" -> R.drawable.flag_au
-    "CA" -> R.drawable.flag_ca
     "FR" -> R.drawable.flag_fr
+    "NL" -> R.drawable.flag_nl
+    "AU" -> R.drawable.flag_au
+    "NZ" -> R.drawable.flag_nz
     "IN" -> R.drawable.flag_in
     "MY" -> R.drawable.flag_my
+    "TH" -> R.drawable.flag_th
+    "VN" -> R.drawable.flag_vn
+    "PH" -> R.drawable.flag_ph
+    "ID" -> R.drawable.flag_id
+    "ES" -> R.drawable.flag_es
+    "PL" -> R.drawable.flag_pl
     "RU" -> R.drawable.flag_ru
     "TR" -> R.drawable.flag_tr
-    "TH" -> R.drawable.flag_th
+    "BR" -> R.drawable.flag_br
+    "AR" -> R.drawable.flag_ar
+    "CL" -> R.drawable.flag_cl
+    "CO" -> R.drawable.flag_co
+    "PE" -> R.drawable.flag_pe
+    "UY" -> R.drawable.flag_uy
+    "MX" -> R.drawable.flag_mx
+    "IT" -> R.drawable.flag_it
+    "CH" -> R.drawable.flag_ch
+    "SE" -> R.drawable.flag_se
+    "FI" -> R.drawable.flag_fi
+    "NO" -> R.drawable.flag_no
+    "DK" -> R.drawable.flag_dk
+    "IE" -> R.drawable.flag_ie
+    "IS" -> R.drawable.flag_is
+    "AT" -> R.drawable.flag_at
+    "BE" -> R.drawable.flag_be
+    "PT" -> R.drawable.flag_pt
+    "GR" -> R.drawable.flag_gr
+    "CZ" -> R.drawable.flag_cz
+    "HU" -> R.drawable.flag_hu
+    "RO" -> R.drawable.flag_ro
+    "BG" -> R.drawable.flag_bg
+    "RS" -> R.drawable.flag_rs
+    "HR" -> R.drawable.flag_hr
+    "LU" -> R.drawable.flag_lu
+    "CY" -> R.drawable.flag_cy
+    "UA" -> R.drawable.flag_ua
+    "KZ" -> R.drawable.flag_kz
+    "PK" -> R.drawable.flag_pk
+    "BD" -> R.drawable.flag_bd
+    "LK" -> R.drawable.flag_lk
+    "NP" -> R.drawable.flag_np
+    "KH" -> R.drawable.flag_kh
+    "LA" -> R.drawable.flag_la
+    "MM" -> R.drawable.flag_mm
+    "MN" -> R.drawable.flag_mn
+    "AE" -> R.drawable.flag_ae
+    "SA" -> R.drawable.flag_sa
+    "IL" -> R.drawable.flag_il
+    "EG" -> R.drawable.flag_eg
+    "ZA" -> R.drawable.flag_za
+    "MA" -> R.drawable.flag_ma
+    "KE" -> R.drawable.flag_ke
+    "NG" -> R.drawable.flag_ng
+    "QA" -> R.drawable.flag_qa
+    "KW" -> R.drawable.flag_kw
+    "JO" -> R.drawable.flag_jo
+    "LB" -> R.drawable.flag_lb
+    "IR" -> R.drawable.flag_ir
     else -> null
 }
 

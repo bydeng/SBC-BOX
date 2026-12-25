@@ -225,6 +225,7 @@ fun SingBoxApp(
                                 onSort = actions.onNodeSort,
                                 onImport = actions.onImport,
                                 onUpdateSubscription = actions.onUpdateSubscription,
+                                onDeleteSubscription = actions.onDeleteSubscription,
                                 onRequestLatencyTest = actions.onRequestLatencyTest,
                             )
                             AppTab.CONNECTIONS -> ConnectionsScreen(

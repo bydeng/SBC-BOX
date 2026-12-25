@@ -113,7 +113,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 } else {
                     listOf(
-                        AppPersistenceCommand.SaveSubscriptionImport(
+                        AppPersistenceCommand.SaveSubscriptionState(
                             profiles = after.profiles,
                             selectedId = after.selectedProfileId,
                             selectedRegionCode = after.selectedRegionCode,
@@ -188,6 +188,48 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         profiles = after.profiles,
                         selectedId = after.selectedProfileId,
                         selectedRegionCode = after.selectedRegionCode,
+                    ),
+                )
+            },
+        )
+    }
+
+    fun deleteSubscription(id: String) {
+        mutate(
+            transform = { current ->
+                if (current.subscriptions.none { it.id == id }) {
+                    current
+                } else {
+                    val removed = SubscriptionMerger.remove(
+                        currentProfiles = current.profiles,
+                        currentSubscriptions = current.subscriptions,
+                        subscriptionId = id,
+                        selectedProfileId = current.selectedProfileId,
+                    )
+                    val region = current.selectedRegionCode?.takeIf { code ->
+                        RegionCatalog.regionGroups(removed.profiles)
+                            .any { it.code == code && it.profiles.isNotEmpty() }
+                    }
+                    current.copy(
+                        profiles = removed.profiles,
+                        selectedProfileId = removed.selectedProfileId,
+                        selectedRegionCode = region,
+                        subscriptionName = removed.subscriptions
+                            .maxByOrNull { it.updatedAt }
+                            ?.name
+                            .orEmpty(),
+                        subscriptions = removed.subscriptions,
+                    )
+                }
+            },
+            commands = { _, after ->
+                listOf(
+                    AppPersistenceCommand.SaveSubscriptionState(
+                        profiles = after.profiles,
+                        selectedId = after.selectedProfileId,
+                        selectedRegionCode = after.selectedRegionCode,
+                        subscriptionName = after.subscriptionName,
+                        subscriptions = after.subscriptions,
                     ),
                 )
             },

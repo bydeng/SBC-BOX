@@ -9,6 +9,12 @@ data class SubscriptionMergeResult(
     val subscription: SubscriptionGroup,
 )
 
+data class SubscriptionRemovalResult(
+    val profiles: List<ProxyProfile>,
+    val subscriptions: List<SubscriptionGroup>,
+    val selectedProfileId: String?,
+)
+
 object SubscriptionMerger {
     fun merge(
         currentProfiles: List<ProxyProfile>,
@@ -72,6 +78,23 @@ object SubscriptionMerger {
             subscriptions = subscriptions,
             selectedProfileId = selected,
             subscription = group,
+        )
+    }
+
+    fun remove(
+        currentProfiles: List<ProxyProfile>,
+        currentSubscriptions: List<SubscriptionGroup>,
+        subscriptionId: String,
+        selectedProfileId: String?,
+    ): SubscriptionRemovalResult {
+        val profiles = currentProfiles.filterNot { it.subscriptionId == subscriptionId }
+        val selected = selectedProfileId
+            ?.takeIf { id -> profiles.any { it.id == id } }
+            ?: profiles.firstOrNull()?.id
+        return SubscriptionRemovalResult(
+            profiles = profiles,
+            subscriptions = currentSubscriptions.filterNot { it.id == subscriptionId },
+            selectedProfileId = selected,
         )
     }
 }

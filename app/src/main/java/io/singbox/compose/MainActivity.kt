@@ -123,6 +123,7 @@ class MainActivity : ComponentActivity() {
                             onDeleteProfile = {
                                 viewModel.deleteProfile(it)
                             },
+                            onDeleteSubscription = ::deleteSubscription,
                             onFavorite = viewModel::setFavorite,
                             onNodeSort = viewModel::setNodeSortOrder,
                             onImport = viewModel::importProfiles,
@@ -365,6 +366,14 @@ class MainActivity : ComponentActivity() {
         decision.notice?.let { message ->
             Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun deleteSubscription(id: String) {
+        if (subscriptionUpdateInFlight) {
+            Toast.makeText(this, "订阅正在更新，请稍后再试", Toast.LENGTH_SHORT).show()
+            return
+        }
+        viewModel.deleteSubscription(id)
     }
 
     private fun updateSubscription(id: String) {

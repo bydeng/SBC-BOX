@@ -39,6 +39,15 @@ class RegionCatalogTest {
     }
 
     @Test
+    fun treatsCn2AsNetworkTypeRatherThanChinaRegion() {
+        assertEquals("US", RegionCatalog.resolve("DMIT-CN2-US")?.code)
+        assertEquals("US", RegionCatalog.resolve("DMIT-CN2-GIA-US-01")?.code)
+        assertEquals("US", RegionCatalog.resolve("🇺🇸 DMIT-CN2-US")?.code)
+        assertEquals("HK", RegionCatalog.resolve("CN2-HK-01")?.code)
+        assertNull(RegionCatalog.resolve("CN2-GIA"))
+    }
+
+    @Test
     fun exposesLocalizedDisplayNames() {
         assertEquals("香港", RegionCatalog.displayName("HK"))
         assertEquals("印度尼西亚", RegionCatalog.displayName("ID"))

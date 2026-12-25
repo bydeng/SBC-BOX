@@ -90,6 +90,7 @@ fun HomeScreen(
 ) {
     val selected = snapshot.selectedProfile
     val selectedRegion = snapshot.selectedRegionGroup
+    val selectedSourceGroup = currentLineSourceGroup(snapshot, selected)
     val connected = connection.status == VpnStatus.CONNECTED
     val routeKey = connectionRouteKey(snapshot.selectedLineId, connection)
 
@@ -103,8 +104,8 @@ fun HomeScreen(
     }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
-    LaunchedEffect(connected, routeKey, ipState) {
-        if (connected && ipState is IpLookupState.Idle) {
+    LaunchedEffect(connected, routeKey) {
+        if (connected) {
             NetworkInsights.refreshExitIp(routeKey)
         }
     }
@@ -142,6 +143,7 @@ fun HomeScreen(
         CurrentLineCard(
             profile = selected,
             selectedRegion = selectedRegion,
+            sourceGroupName = selectedSourceGroup,
             routingMode = snapshot.routing.mode,
             onOpenNodes = onOpenNodes,
         )
@@ -373,7 +375,7 @@ private fun ConnectionHero(
                     if (selectedRegion != null || selected != null) {
                         val badgeName = selectedRegion?.displayName ?: selected?.name.orEmpty()
                         val badgeCode = selectedRegion?.code
-                        val lineLabel = selectedRegion?.let { "${it.displayName} · 自动" }
+                        val lineLabel = selectedRegion?.let { "自动测速 · ${it.displayName}" }
                             ?: selected?.compactDisplayName().orEmpty()
                         val latency = if (selectedRegion != null) {
                             selectedRegion.profiles
@@ -724,10 +726,21 @@ private fun Sparkline(
     }
 }
 
+internal fun currentLineSourceGroup(snapshot: UiSnapshot, profile: ProxyProfile?): String {
+    if (profile == null) return ""
+    val subscriptionId = profile.subscriptionId ?: return "本地节点"
+    return snapshot.subscriptions
+        .firstOrNull { it.id == subscriptionId }
+        ?.name
+        ?.takeIf(String::isNotBlank)
+        ?: "本地节点"
+}
+
 @Composable
 private fun CurrentLineCard(
     profile: ProxyProfile?,
     selectedRegion: RegionGroup?,
+    sourceGroupName: String,
     routingMode: RoutingMode,
     onOpenNodes: () -> Unit,
 ) {
@@ -769,9 +782,9 @@ private fun CurrentLineCard(
             Text(
                 when {
                     selectedRegion != null ->
-                        "当前线路 · ${selectedRegion.displayName} · 自动选择"
+                        "当前线路 · 自动测速 · ${selectedRegion.displayName}"
                     profile != null ->
-                        "当前线路 · ${profile.compactDisplayName()}"
+                        "当前线路 · $sourceGroupName · ${profile.compactDisplayName()}"
                     else -> "尚未选择线路"
                 },
                 style = TextStyle(
@@ -786,7 +799,7 @@ private fun CurrentLineCard(
             Text(
                 buildString {
                     if (selectedRegion != null) {
-                        append("自动测速 · ${selectedRegion.profiles.size} 个节点")
+                        append("${selectedRegion.profiles.size} 个节点")
                         selectedRegion.profiles
                             .mapNotNull { it.latencyMs }
                             .minOrNull()

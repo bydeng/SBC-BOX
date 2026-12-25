@@ -542,7 +542,7 @@ private fun ServiceCard(
         UnlockState.PENDING -> semantic.muted
     }
     val statusText = unlockStatusText(state)
-    val grayscale = remember { ColorMatrix().apply { setToSaturation(0f) } }
+    val dimmedMatrix = remember { ColorMatrix().apply { setToSaturation(0.68f) } }
     val regionCode = normalizeRegionCode(result.region)
     val regionInfo = unlockRegionAlpha2(result.region)?.let(RegionCatalog::resolve)
     val detail = if (testing) {
@@ -571,8 +571,8 @@ private fun ServiceCard(
                 contentDescription = service.displayName,
                 modifier = Modifier
                     .size(28.dp)
-                    .alpha(if (dimmed) 0.42f else 1f),
-                colorFilter = if (dimmed) ColorFilter.colorMatrix(grayscale) else null,
+                    .alpha(if (dimmed) 0.84f else 1f),
+                colorFilter = if (dimmed) ColorFilter.colorMatrix(dimmedMatrix) else null,
             )
             Text(
                 service.displayName,
@@ -736,7 +736,7 @@ private fun unlockServiceMeta(service: UnlockService): String = when (service) {
 
 @DrawableRes
 private fun unlockServiceIcon(service: UnlockService): Int = when (service) {
-    UnlockService.BILIBILI_MAINLAND,
+    UnlockService.BILIBILI_MAINLAND -> R.drawable.svc_bilibili_mainland
     UnlockService.BILIBILI_HK_MC_TW -> R.drawable.svc_bilibili
     UnlockService.CHATGPT_WEB -> R.drawable.svc_chatgpt
     UnlockService.CLAUDE -> R.drawable.svc_claude

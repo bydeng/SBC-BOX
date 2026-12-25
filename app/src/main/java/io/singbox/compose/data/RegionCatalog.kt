@@ -20,7 +20,7 @@ object RegionCatalog {
         region("HK", "香港", "香港", "港", "中国香港", "中國香港", "hong kong", "hongkong", "hkg", "xianggang"),
         region("MO", "澳门", "澳门", "澳門", "中国澳门", "中國澳門", "macao", "macau", "mo"),
         region("TW", "台湾", "台湾", "台灣", "台北", "臺北", "taiwan", "taipei", "twn", "tpe", "tw"),
-        region("CN", "中国大陆", "中国", "中國", "中国大陆", "中國大陸", "大陆", "大陸", "中国内地", "中國內地", "中华人民共和国", "中華人民共和國", "china", "mainland china", "mainland", "prc", "cn", "chn", "cn2", "beijing", "shanghai", "guangzhou", "shenzhen", "北京", "上海", "广州", "廣州", "深圳"),
+        region("CN", "中国大陆", "中国", "中國", "中国大陆", "中國大陸", "大陆", "大陸", "中国内地", "中國內地", "中华人民共和国", "中華人民共和國", "china", "mainland china", "mainland", "prc", "cn", "chn", "beijing", "shanghai", "guangzhou", "shenzhen", "北京", "上海", "广州", "廣州", "深圳"),
         region("JP", "日本", "日本", "东京", "東京", "大阪", "japan", "nippon", "nihon", "tokyo", "osaka", "jpn", "jp", "nrt", "hnd", "kix", "dongjing", "daban"),
         region("SG", "新加坡", "新加坡", "狮城", "singapore", "sgp", "sg", "sin", "changi", "xinjiapo"),
         region("KR", "韩国", "韩国", "韓國", "首尔", "korea", "south korea", "seoul", "kor", "kr", "icn", "hanguo", "shouer"),
@@ -148,14 +148,17 @@ object RegionCatalog {
         .distinctBy { it.first }
 
     fun resolve(value: String): RegionInfo? {
-        val trimmed = value.trim()
+        // CN2 is a China Telecom transit network label, not a country marker;
+        // names like DMIT-CN2-US must resolve by the trailing region code.
+        val normalizedValue = cn2NetworkToken.replace(value, " ")
+        val trimmed = normalizedValue.trim()
         if (trimmed.length == 2) {
             byCode[trimmed.uppercase()]?.let { return it }
         }
         uppercaseCodePatterns.firstOrNull { (_, pattern) ->
-            pattern.containsMatchIn(value)
+            pattern.containsMatchIn(normalizedValue)
         }?.let { (code, _) -> byCode[code]?.let { return it } }
-        val lower = value.lowercase()
+        val lower = normalizedValue.lowercase()
             .replace('-', ' ')
             .replace('_', ' ')
             .replace('·', ' ')
@@ -170,9 +173,11 @@ object RegionCatalog {
         compactLatinAliases.firstOrNull { (alias, _) -> compact.contains(alias) }?.let {
             return it.second
         }
-        flagEmojiCode(value)?.let { code -> byCode[code]?.let { return it } }
+        flagEmojiCode(normalizedValue)?.let { code -> byCode[code]?.let { return it } }
         return null
     }
+
+    private val cn2NetworkToken = Regex("(?i)cn2")
 
     fun displayName(code: String?): String? = when (val normalized = normalizeCode(code)) {
         null -> null

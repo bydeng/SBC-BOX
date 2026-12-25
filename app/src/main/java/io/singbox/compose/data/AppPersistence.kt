@@ -13,7 +13,7 @@ internal sealed interface AppPersistenceCommand {
         val selectedRegionCode: String? = null,
     ) : AppPersistenceCommand
 
-    data class SaveSubscriptionImport(
+    data class SaveSubscriptionState(
         val profiles: List<ProxyProfile>,
         val selectedId: String?,
         val subscriptionName: String,
@@ -52,7 +52,7 @@ internal fun AppRepository.applyPersistence(command: AppPersistenceCommand) {
             saveProfiles(command.profiles)
             saveSelection(command.selectedId, command.selectedRegionCode)
         }
-        is AppPersistenceCommand.SaveSubscriptionImport -> {
+        is AppPersistenceCommand.SaveSubscriptionState -> {
             saveProfiles(command.profiles)
             saveSelection(command.selectedId, command.selectedRegionCode)
             saveSubscriptionName(command.subscriptionName)

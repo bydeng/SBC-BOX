@@ -27,6 +27,7 @@ data class AppUiActions(
     val onRequestLatencyTest: () -> Unit,
     val onUpdateAllSubscriptions: () -> Unit,
     val onUpdateSubscription: (String) -> Unit,
+    val onDeleteSubscription: (String) -> Unit,
     val onAddCustomRule: (CustomRouteRule) -> Unit,
     val onUpdateCustomRules: (List<CustomRouteRule>) -> Unit,
     val onDeleteCustomRule: (String) -> Unit,

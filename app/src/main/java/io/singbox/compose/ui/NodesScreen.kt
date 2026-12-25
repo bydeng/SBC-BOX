@@ -102,12 +102,14 @@ fun NodesScreen(
     onSort: (NodeSortOrder) -> Unit,
     onImport: (List<ProxyProfile>, SubscriptionDraft?) -> Unit,
     onUpdateSubscription: (String) -> Unit,
+    onDeleteSubscription: (String) -> Unit,
     onRequestLatencyTest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showImport by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
     var detailProfile by remember { mutableStateOf<ProxyProfile?>(null) }
+    var deleteSubscriptionTarget by remember { mutableStateOf<SubscriptionSection?>(null) }
     val latencyState by LatencyTestBus.state.collectAsStateWithLifecycle()
 
     val sortOrder = snapshot.settings.nodeSortOrder
@@ -336,6 +338,13 @@ fun NodesScreen(
                             )
                         }
                         Spacer(Modifier.size(4.dp))
+                        HeaderCapsuleButton(
+                            text = "删除订阅",
+                            onClick = { deleteSubscriptionTarget = activeSection },
+                            destructive = true,
+                            iconRes = R.drawable.ic_delete,
+                        )
+                        Spacer(Modifier.size(4.dp))
                     }
                     if (!isUrlTestSection) {
                         NodeSortMenu(
@@ -470,6 +479,24 @@ fun NodesScreen(
                 },
                 destructive = true,
                 iconRes = R.drawable.ic_delete,
+            )
+        }
+    }
+
+    deleteSubscriptionTarget?.let { target ->
+        UnifiedDialog(
+            title = "删除订阅？",
+            onDismissRequest = { deleteSubscriptionTarget = null },
+            confirmText = "删除订阅",
+            onConfirm = {
+                onDeleteSubscription(target.id)
+                deleteSubscriptionTarget = null
+            },
+        ) {
+            Text(
+                "将删除「${target.name}」及其 ${target.profiles.size} 个节点，此操作无法撤销。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppSemanticColors.muted,
             )
         }
     }

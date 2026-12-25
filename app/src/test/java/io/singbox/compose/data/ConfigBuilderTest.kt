@@ -906,6 +906,31 @@ class ConfigBuilderTest {
     }
 
     @Test
+    fun regionUrlTestOrdersMembersByKnownLatencyWithUnknownLast() {
+        val slow = regionProfile("hk-slow", "Hong Kong Slow").copy(latencyMs = 240)
+        val fast = regionProfile("hk-fast", "Hong Kong Fast").copy(latencyMs = 78)
+        val unknown = regionProfile("hk-unknown", "Hong Kong Unknown")
+        val medium = regionProfile("hk-medium", "Hong Kong Medium").copy(latencyMs = 130)
+        val built = ConfigBuilder.buildDetailed(
+            profile = slow,
+            routing = RoutingSettings(),
+            profiles = listOf(slow, unknown, medium, fast),
+            selectedRegionCode = "HK",
+        )
+        val proxy = JSONObject(built.config).getJSONArray("outbounds").objects()
+            .first { it.getString("tag") == "proxy" }
+        assertEquals(
+            listOf(
+                "node-${fast.id}",
+                "node-${medium.id}",
+                "node-${slow.id}",
+                "node-${unknown.id}",
+            ),
+            proxy.getJSONArray("outbounds").strings(),
+        )
+    }
+
+    @Test
     fun otherRegionUrlTestCoversUnresolvedNodesAndInvalidRegionFallsBack() {
         val hk = regionProfile("hk-1", "Hong Kong 01")
         val other1 = regionProfile("other-1", "Plus 专线")

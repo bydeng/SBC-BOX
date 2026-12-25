@@ -106,7 +106,13 @@ object ConfigBuilder {
                 profileTags[node.id] = tag
                 nodeOutbounds += outbound
             }
-            val regionTags = selectedRegion.profiles.mapNotNull { profileTags[it.id] }
+            // urltest 在首次测速完成前直接使用列表首个成员，先按已知延迟排序避免落到失效节点。
+            val regionTags = selectedRegion.profiles
+                .sortedWith(
+                    compareBy<ProxyProfile> { it.latencyMs == null }
+                        .thenBy { it.latencyMs ?: Int.MAX_VALUE },
+                )
+                .mapNotNull { profileTags[it.id] }
             require(regionTags.isNotEmpty()) { "所选地区没有可用节点" }
             proxy = urlTestOutbound(regionTags)
         } else {

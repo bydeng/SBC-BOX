@@ -16,18 +16,45 @@ object ServiceController {
     const val ACTION_STOP = "io.singbox.compose.action.STOP"
     const val EXTRA_CONFIG = "config"
     const val EXTRA_NODE_NAME = "node_name"
+    const val EXTRA_PROFILE_TAG_IDS = "profile_tag_ids"
+    const val EXTRA_PROFILE_TAG_VALUES = "profile_tag_values"
     const val EXTRA_OPEN_NODES = "open_nodes"
     const val EXTRA_INTERNAL_START_TOKEN = "internal_start_token"
     const val EXTRA_RESULT_RECEIVER = "result_receiver"
     const val EXTRA_CACHE_FILES_REMOVED = "cache_files_removed"
     const val EXTRA_CACHE_BYTES_FREED = "cache_bytes_freed"
     const val EXTRA_CACHE_ERROR = "cache_error"
+    const val EXTRA_BLOCKED_WIFI_SSIDS = "blocked_wifi_ssids"
+    const val ACTION_UPDATE_WIFI_GUARD = "io.singbox.compose.action.UPDATE_WIFI_GUARD"
 
-    fun start(context: Context, config: String, nodeName: String) {
+    private fun Intent.putProfileTags(profileTags: Map<String, String>): Intent {
+        putStringArrayListExtra(EXTRA_PROFILE_TAG_IDS, ArrayList(profileTags.keys))
+        putStringArrayListExtra(EXTRA_PROFILE_TAG_VALUES, ArrayList(profileTags.values))
+        return this
+    }
+
+    fun readProfileTags(intent: Intent?): Map<String, String> {
+        val ids = intent?.getStringArrayListExtra(EXTRA_PROFILE_TAG_IDS) ?: return emptyMap()
+        val values = intent.getStringArrayListExtra(EXTRA_PROFILE_TAG_VALUES) ?: return emptyMap()
+        return buildMap {
+            ids.forEachIndexed { index, id ->
+                val tag = values.getOrNull(index)?.takeIf(String::isNotBlank) ?: return@forEachIndexed
+                put(id, tag)
+            }
+        }
+    }
+
+    fun start(
+        context: Context,
+        config: String,
+        nodeName: String,
+        profileTags: Map<String, String> = emptyMap(),
+    ) {
         val intent = Intent(context, SingBoxVpnService::class.java)
             .setAction(ACTION_START)
             .putExtra(EXTRA_CONFIG, config)
             .putExtra(EXTRA_NODE_NAME, nodeName)
+            .putProfileTags(profileTags)
         ContextCompat.startForegroundService(context, intent)
     }
 
@@ -37,12 +64,26 @@ object ServiceController {
         context.startService(intent)
     }
 
-    fun restart(context: Context, config: String, nodeName: String) {
+    fun restart(
+        context: Context,
+        config: String,
+        nodeName: String,
+        profileTags: Map<String, String> = emptyMap(),
+    ) {
         val intent = Intent(context, SingBoxVpnService::class.java)
             .setAction(ACTION_RESTART)
             .putExtra(EXTRA_CONFIG, config)
             .putExtra(EXTRA_NODE_NAME, nodeName)
+            .putProfileTags(profileTags)
         ContextCompat.startForegroundService(context, intent)
+    }
+
+    fun updateWifiGuard(context: Context, blockedWifiSsids: Set<String>) {
+        context.startService(
+            Intent(context, SingBoxVpnService::class.java)
+                .setAction(ACTION_UPDATE_WIFI_GUARD)
+                .putStringArrayListExtra(EXTRA_BLOCKED_WIFI_SSIDS, ArrayList(blockedWifiSsids)),
+        )
     }
 
     fun testLatency(context: Context) {

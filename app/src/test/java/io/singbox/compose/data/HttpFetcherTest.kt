@@ -6,10 +6,15 @@ import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -201,6 +206,35 @@ class HttpFetcherTest {
         }
 
         assertTrue(result.exceptionOrNull() is NetworkTimeoutException)
+    }
+
+    @Test
+    fun cancellationDisconnectsBlockingConnection() = runBlocking {
+        val released = CountDownLatch(1)
+        val disconnected = AtomicBoolean(false)
+        val client = HttpFetcher.create { url ->
+            object : FakeHttpConnection(url, 200, ByteArray(0)) {
+                override fun getResponseCode(): Int {
+                    released.await(5, TimeUnit.SECONDS)
+                    throw java.net.SocketException("connection closed")
+                }
+
+                override fun disconnect() {
+                    disconnected.set(true)
+                    released.countDown()
+                }
+            }
+        }
+
+        val result = withTimeoutOrNull(100) {
+            client.readPrefix(
+                request("https://updates.example.test/blocked"),
+                maxBytes = 1024,
+            )
+        }
+
+        assertNull(result)
+        assertTrue(disconnected.get())
     }
 
     private fun request(

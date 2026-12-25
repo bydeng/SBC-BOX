@@ -64,7 +64,8 @@ private data class RuleEditorRequest(
 private data class RuleVisualStyle(
     val background: Color,
     val tint: Color,
-    val iconRes: Int,
+    val iconRes: Int? = null,
+    val label: String? = null,
 )
 
 private data class TargetNodeGroup(
@@ -150,11 +151,10 @@ fun RoutingScreen(
             .padding(horizontal = AppDimens.ScreenHorizontal)
             .padding(bottom = 26.dp),
     ) {
-        Spacer(Modifier.height(9.dp))
+        Spacer(Modifier.height(8.dp))
         ScreenHeader(
             title = "分流",
-            iconRes = R.drawable.ic_page_routing,
-            subtitle = "规则与策略",
+            subtitle = "规则分流与策略开关",
             actions = {
                 HeaderCapsuleButton(
                     text = "更新规则",
@@ -164,18 +164,30 @@ fun RoutingScreen(
                 )
             },
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         RoutingModeCard(routing.mode, onMode)
-        Spacer(Modifier.height(13.dp))
+        val enabledCount = listOf(
+            routing.bypassLan,
+            routing.blockQuic,
+            routing.blockAds,
+            routing.googlePlay,
+            routing.chinaDomains,
+            routing.chinaIp,
+        ).count { it }
+        Spacer(Modifier.height(11.dp))
         SectionLabel(
             "默认策略",
             modifier = Modifier.padding(horizontal = 4.dp),
+            trailing = {
+                SectionChip("$enabledCount 项开启")
+            },
         )
         Spacer(Modifier.height(6.dp))
         GroupedCard {
             CompactSettingRow(
-                iconRes = R.drawable.ic_direct,
-                iconTint = semantic.sage,
+                iconRes = R.drawable.ic_wifi,
+                iconTint = AppTone.OK.foreground(),
+                iconBackground = AppTone.OK.background(),
                 title = "局域网与本地域名直连",
                 trailing = {
                     MorandiSwitch(
@@ -187,7 +199,8 @@ fun RoutingScreen(
             CompactDivider()
             CompactSettingRow(
                 iconRes = R.drawable.ic_block,
-                iconTint = semantic.rose,
+                iconTint = AppTone.ROSE.foreground(),
+                iconBackground = AppTone.ROSE.background(),
                 title = "仅拦截 YouTube QUIC",
                 trailing = {
                     MorandiSwitch(
@@ -200,7 +213,8 @@ fun RoutingScreen(
             CompactDivider()
             CompactSettingRow(
                 iconRes = R.drawable.ic_ads,
-                iconTint = semantic.rose,
+                iconTint = AppTone.ROSE.foreground(),
+                iconBackground = AppTone.ROSE.background(),
                 title = "广告与跟踪",
                 trailing = {
                     MorandiSwitch(
@@ -213,7 +227,8 @@ fun RoutingScreen(
             CompactDivider()
             CompactSettingRow(
                 iconRes = R.drawable.ic_play,
-                iconTint = semantic.blue,
+                iconTint = AppTone.SKY.foreground(),
+                iconBackground = AppTone.SKY.background(),
                 title = "Google Play 代理",
                 trailing = {
                     MorandiSwitch(
@@ -226,7 +241,8 @@ fun RoutingScreen(
             CompactDivider()
             CompactSettingRow(
                 iconRes = R.drawable.ic_globe,
-                iconTint = semantic.sand,
+                iconTint = AppTone.SAND.foreground(),
+                iconBackground = AppTone.SAND.background(),
                 title = "中国域名直连",
                 trailing = {
                     MorandiSwitch(
@@ -238,8 +254,9 @@ fun RoutingScreen(
             )
             CompactDivider()
             CompactSettingRow(
-                iconRes = R.drawable.ic_ip,
-                iconTint = semantic.sand,
+                iconRes = R.drawable.ic_globe,
+                iconTint = AppTone.SAND.foreground(),
+                iconBackground = AppTone.SAND.background(),
                 title = "中国 IP 直连",
                 trailing = {
                     MorandiSwitch(
@@ -250,7 +267,7 @@ fun RoutingScreen(
                 },
             )
         }
-        Spacer(Modifier.height(13.dp))
+        Spacer(Modifier.height(11.dp))
         SectionLabel(
             "自定义规则",
             modifier = Modifier.padding(horizontal = 4.dp),
@@ -278,7 +295,7 @@ fun RoutingScreen(
                 color = semantic.sand,
             )
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
         if (snapshot.customRules.isEmpty()) {
             GroupedCard {
                 Text(
@@ -289,8 +306,9 @@ fun RoutingScreen(
                 )
             }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(AppDimens.ListSpacing)) {
-                snapshot.customRules.forEach { rule ->
+            GroupedCard {
+                snapshot.customRules.forEachIndexed { index, rule ->
+                    if (index > 0) CompactDivider()
                     CustomRuleCard(
                         rule = rule,
                         target = RouteTargetResolver.targetLabel(
@@ -318,104 +336,65 @@ private fun CustomRuleCard(
     onToggle: (Boolean) -> Unit,
 ) {
     val semantic = AppSemanticColors
-    val dark = LocalIsDarkTheme.current
     val lower = "${rule.id} ${rule.name}".lowercase()
     val style = ruleVisualStyle(lower, semantic)
-    Surface(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .alpha(if (rule.enabled && enabled) 1f else 0.55f),
-        shape = RoundedCornerShape(AppDimens.CardCorner),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            1.dp,
-            semantic.line.copy(alpha = if (dark) 0.68f else 0.58f),
-        ),
-        shadowElevation = 2.dp,
-        tonalElevation = 0.dp,
+            .height(47.dp)
+            .alpha(if (rule.enabled && enabled) 1f else 0.55f)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
+        MiniBadge(
+            tint = style.tint,
+            background = style.background,
+            iconRes = style.iconRes,
+            label = style.label,
+            size = 30.dp,
+            corner = 10.dp,
+        )
+        Text(
+            rule.name,
             modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(horizontal = 6.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MiniBadge(
-                tint = style.tint,
-                background = style.background,
-                iconRes = style.iconRes,
-                size = 32.dp,
-                corner = 11.dp,
-            )
-            Text(
-                rule.name,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 9.dp, end = 6.dp),
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = AppTextSizes.ItemTitle,
-                    lineHeight = AppTextSizes.ItemTitleLine,
-                ),
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            RuleNodeCapsule(
-                text = target,
-                tint = style.tint,
-                background = style.background,
-            )
-            Spacer(Modifier.size(6.dp))
-            MorandiSwitch(
-                checked = rule.enabled,
-                onCheckedChange = onToggle,
-                enabled = enabled,
-            )
-        }
+                .weight(1f)
+                .padding(start = 10.dp, end = 6.dp),
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontSize = 13.sp,
+                lineHeight = 17.sp,
+                letterSpacing = (-0.1).sp,
+            ),
+            color = semantic.ink,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        RuleNodeCapsule(text = target)
+        Spacer(Modifier.size(8.dp))
+        MorandiSwitch(
+            checked = rule.enabled,
+            onCheckedChange = onToggle,
+            enabled = enabled,
+        )
     }
 }
 
 @Composable
-private fun RuleNodeCapsule(
-    text: String,
-    tint: Color,
-    background: Color,
-) {
-    Surface(
-        modifier = Modifier.widthIn(max = 112.dp),
-        shape = RoundedCornerShape(50),
-        color = background,
-        border = BorderStroke(1.dp, tint.copy(alpha = 0.42f)),
-        tonalElevation = 0.dp,
-    ) {
-        Row(
-            modifier = Modifier
-                .height(25.dp)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(5.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(tint),
-            )
-            Spacer(Modifier.size(4.dp))
-            Text(
-                text,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.5.sp,
-                    lineHeight = 12.sp,
-                    letterSpacing = 0.sp,
-                ),
-                color = tint,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
+private fun RuleNodeCapsule(text: String) {
+    Text(
+        text = text,
+        modifier = Modifier.widthIn(max = 104.dp),
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontSize = 11.5.sp,
+            lineHeight = 14.sp,
+            letterSpacing = 0.sp,
+        ),
+        color = AppSemanticColors.muted,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 private fun ruleVisualStyle(
@@ -427,52 +406,52 @@ private fun ruleVisualStyle(
     return when {
         "youtube" in key -> RuleVisualStyle(
             semantic.roseSoft,
-            semantic.rose,
+            semantic.roseInk,
             R.drawable.ic_play,
         )
         "telegram" in key -> RuleVisualStyle(
-            semantic.blueSoft,
-            semantic.blue,
+            semantic.skySoft,
+            semantic.skyInk,
             R.drawable.ic_service_telegram,
         )
         "google" in key -> RuleVisualStyle(
             semantic.sandSoft,
-            semantic.sand,
+            semantic.sandInk,
             R.drawable.ic_service_google,
         )
         "github" in key -> RuleVisualStyle(
-            semantic.line.copy(alpha = 0.28f),
-            semantic.warmGray,
+            semantic.surface2,
+            semantic.muted,
             R.drawable.ic_service_github,
         )
         "onedrive" in key -> RuleVisualStyle(
-            semantic.blueSoft,
-            semantic.blue,
+            semantic.skySoft,
+            semantic.skyInk,
             R.drawable.ic_service_onedrive,
         )
         "microsoft" in key || "微软" in key -> RuleVisualStyle(
-            semantic.sageSoft,
-            semantic.sage,
+            semantic.okSoft,
+            semantic.ok,
             R.drawable.ic_service_microsoft,
         )
         "apple" in key || "苹果" in key -> RuleVisualStyle(
             semantic.roseSoft,
-            semantic.rose,
+            semantic.roseInk,
             R.drawable.ic_service_apple,
         )
         "steam" in key -> RuleVisualStyle(
-            semantic.blueSoft,
-            semantic.blue,
+            semantic.skySoft,
+            semantic.skyInk,
             R.drawable.ic_service_steam,
         )
         isAiCategory -> RuleVisualStyle(
-            semantic.blueSoft,
-            semantic.blue,
-            R.drawable.ic_rocket,
+            semantic.skySoft,
+            semantic.onAccentSoft,
+            label = "AI",
         )
         else -> RuleVisualStyle(
-            semantic.sageSoft,
-            semantic.sage,
+            semantic.skySoft,
+            semantic.skyInk,
             R.drawable.ic_rule_default,
         )
     }
@@ -965,53 +944,15 @@ private fun TargetCheck(selected: Boolean) {
 
 @Composable
 private fun RoutingModeCard(mode: RoutingMode, onMode: (RoutingMode) -> Unit) {
-    val modes = listOf(
-        Triple(RoutingMode.RULES, "规则分流", "智能"),
-        Triple(RoutingMode.GLOBAL, "全局代理", "全部代理"),
-        Triple(RoutingMode.DIRECT, "直接连接", "不使用代理"),
+    SegmentedTabs(
+        options = listOf(
+            SegmentOption(RoutingMode.RULES, "规则分流"),
+            SegmentOption(RoutingMode.GLOBAL, "全局代理"),
+            SegmentOption(RoutingMode.DIRECT, "直接连接"),
+        ),
+        selected = mode,
+        onSelect = onMode,
+        height = 38.dp,
+        corner = 13.dp,
     )
-    val semantic = AppSemanticColors
-    val deep = semantic.accentStrong
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(19.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
-        border = BorderStroke(1.dp, AppSemanticColors.line.copy(alpha = 0.85f)),
-        tonalElevation = 0.dp,
-    ) {
-        Row(
-            modifier = Modifier.padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            modes.forEach { (value, title, _) ->
-                val selected = mode == value
-                val container by animateColorAsState(
-                    if (selected) deep else Color.Transparent,
-                    animationSpec = tween(180),
-                    label = "routing mode container",
-                )
-                val textColor by animateColorAsState(
-                    if (selected) semantic.onAccentStrong else semantic.muted,
-                    animationSpec = tween(180),
-                    label = "routing mode text",
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(42.dp)
-                        .clip(RoundedCornerShape(AppDimens.CardCorner))
-                        .background(container)
-                        .clickable { onMode(value) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = textColor,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-        }
-    }
 }

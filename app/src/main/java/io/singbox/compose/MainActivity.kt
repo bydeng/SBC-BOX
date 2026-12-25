@@ -16,7 +16,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -27,33 +30,39 @@ import io.singbox.compose.core.ConnectionStateBus
 import io.singbox.compose.core.LatencyTestBus
 import io.singbox.compose.core.QuickToggleTileService
 import io.singbox.compose.core.ServiceController
+import io.singbox.compose.core.VpnStatus
 import io.singbox.compose.data.AppProxyMode
+import io.singbox.compose.data.AppProxyStartDecision
 import io.singbox.compose.data.AppRepository
 import io.singbox.compose.data.ConfigBuildResult
+import io.singbox.compose.data.ConfigBuilder
 import io.singbox.compose.data.RuntimeMode
 import io.singbox.compose.data.StartRequest
 import io.singbox.compose.data.SubscriptionDraft
 import io.singbox.compose.data.SubscriptionGroup
 import io.singbox.compose.data.SubscriptionImporter
-import io.singbox.compose.ui.AppViewModel
+import io.singbox.compose.data.ThemeMode
+import io.singbox.compose.data.ThemeStyle
+import io.singbox.compose.data.resolveAppProxyStart
 import io.singbox.compose.ui.AppUiActions
+import io.singbox.compose.ui.AppViewModel
 import io.singbox.compose.ui.MorandiTheme
 import io.singbox.compose.ui.SingBoxApp
-import io.singbox.compose.ui.flclash.AuroraTheme
-import io.singbox.compose.ui.flclash.FlClashMainScreen
-import io.singbox.compose.ui.flclash.FlClashTheme
-import io.singbox.compose.ui.flclash.UiStyleMode
-import io.singbox.compose.ui.flclash.UiStyleModeStore
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val viewModel by viewModels<AppViewModel>()
     private var pendingStart: StartRequest? = null
     private var configBuildInFlight = false
+    private var restartInFlight = false
+    private var restartPending = false
     private var openNodesRequested by mutableStateOf(false)
     private var subscriptionUpdateInFlight by mutableStateOf(false)
 
@@ -63,8 +72,9 @@ class MainActivity : ComponentActivity() {
         val request = pendingStart
         pendingStart = null
         if (result.resultCode == Activity.RESULT_OK && request != null) {
-            ServiceController.start(this, request.config, request.nodeName)
-            viewModel.clearConnectionRestart()
+            // Rebuild after the permission dialog so the Clash API port picked
+            // before the dialog is not reused after another process claims it.
+            requestConfiguredTunnelStart()
         } else {
             ConnectionStateBus.setError("需要允许 VPN 权限才能开始连接")
         }
@@ -82,19 +92,19 @@ class MainActivity : ComponentActivity() {
             intent?.getBooleanExtra(ServiceController.EXTRA_OPEN_NODES, false) == true
 
         setContent {
+            val loaded by viewModel.loaded.collectAsStateWithLifecycle()
             val snapshot by viewModel.snapshot.collectAsStateWithLifecycle()
             val connection by ConnectionStateBus.state.collectAsStateWithLifecycle()
-            val styleStore = remember { UiStyleModeStore(applicationContext) }
-            var uiStyleMode by remember { mutableStateOf(styleStore.load()) }
 
             val actions = AppUiActions(
                 onStartConnection = {
-                                if (snapshot.settings.appProxyMode == AppProxyMode.INCLUDE &&
-                                    snapshot.settings.appPackages.isEmpty()
-                                ) {
-                                    ConnectionStateBus.setError("白名单模式下请先勾选至少一个应用")
+                                val decision = snapshot.settings.resolveAppProxyStart()
+                                if (!decision.allowed) {
+                                    ConnectionStateBus.setError(
+                                        decision.errorMessage ?: "无法开始连接",
+                                    )
                                 } else {
-                                    ensureVpnForAppProxy()
+                                    applyAppProxyStartDecision(decision)
                                     requestConfiguredTunnelStart()
                                 }
                 },
@@ -147,6 +157,7 @@ class MainActivity : ComponentActivity() {
                             onConfirmAppListAccess = viewModel::confirmAppListAccess,
                             onBlockedWifi = {
                                 viewModel.setBlockedWifi(it)
+                                ServiceController.updateWifiGuard(this@MainActivity, it)
                             },
                             onDnsSettings = { direct, remote ->
                                 viewModel.setDnsSettings(direct, remote)
@@ -171,10 +182,7 @@ class MainActivity : ComponentActivity() {
                                 ServiceController.closeConnections(this@MainActivity)
                             },
                             onTheme = viewModel::updateTheme,
-                            onStyleMode = { mode ->
-                                styleStore.save(mode)
-                                uiStyleMode = mode
-                            },
+                            onThemeStyle = viewModel::updateThemeStyle,
                             onBypassLan = {
                                 viewModel.setBypassLan(it)
                             },
@@ -195,24 +203,15 @@ class MainActivity : ComponentActivity() {
                             },
                 onRestartConnection = ::restartVpnNow,
             )
-            when (uiStyleMode) {
-                UiStyleMode.AURORA -> AuroraTheme(snapshot.settings.themeMode) {
-                    FlClashMainScreen(
-                        snapshot = snapshot,
-                        connection = connection,
-                        actions = actions,
-                        uiStyleMode = uiStyleMode,
-                    )
+            if (!loaded) {
+                MorandiTheme(ThemeMode.SYSTEM, ThemeStyle.SEA_GLASS) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background,
+                    ) {}
                 }
-                UiStyleMode.FLCLASH -> FlClashTheme(snapshot.settings.themeMode) {
-                    FlClashMainScreen(
-                        snapshot = snapshot,
-                        connection = connection,
-                        actions = actions,
-                        uiStyleMode = uiStyleMode,
-                    )
-                }
-                UiStyleMode.CLASSIC -> MorandiTheme(snapshot.settings.themeMode) {
+            } else {
+                MorandiTheme(snapshot.settings.themeMode, snapshot.settings.themeStyle) {
                     SingBoxApp(
                         snapshot = snapshot,
                         connection = connection,
@@ -226,6 +225,7 @@ class MainActivity : ComponentActivity() {
         window.decorView.post { requestQuickTileIfNeeded() }
         handleExternalStart(intent)
         lifecycleScope.launch {
+            viewModel.awaitLoaded()
             LatencyTestBus.state
                 .map { it.results }
                 .distinctUntilChanged()
@@ -237,9 +237,13 @@ class MainActivity : ComponentActivity() {
                 }
         }
         lifecycleScope.launch {
+            viewModel.awaitLoaded()
             delay(COLD_START_RULE_REFRESH_DELAY_MS)
-            runCatching {
+            try {
                 viewModel.refreshDueBuiltInRules()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
             }
         }
     }
@@ -279,13 +283,23 @@ class MainActivity : ComponentActivity() {
 
     private fun requestTunnelStart(request: StartRequest) {
         if (viewModel.snapshot.value.settings.runtimeMode == RuntimeMode.PROXY) {
-            ServiceController.start(this, request.config, request.nodeName)
+            ServiceController.start(
+                this,
+                request.config,
+                request.nodeName,
+                request.profileTags,
+            )
             viewModel.clearConnectionRestart()
             return
         }
         val prepareIntent = VpnService.prepare(this)
         if (prepareIntent == null) {
-            ServiceController.start(this, request.config, request.nodeName)
+            ServiceController.start(
+                this,
+                request.config,
+                request.nodeName,
+                request.profileTags,
+            )
             viewModel.clearConnectionRestart()
         } else {
             pendingStart = request
@@ -294,42 +308,55 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun restartVpnNow() {
-        if (configBuildInFlight) return
-        val status = ConnectionStateBus.state.value.status
-        configBuildInFlight = true
+        restartPending = true
+        if (restartInFlight) return
+        restartInFlight = true
         lifecycleScope.launch {
             try {
-                buildConfigOrReportError()?.toStartRequest()?.let { request ->
-                    if (
-                        status == io.singbox.compose.core.VpnStatus.CONNECTED ||
-                        status == io.singbox.compose.core.VpnStatus.CONNECTING
+                while (restartPending) {
+                    restartPending = false
+                    val status = ConnectionStateBus.state.value.status
+                    if (status != VpnStatus.CONNECTED && status != VpnStatus.CONNECTING) break
+                    val built = buildConfigOrReportError() ?: break
+                    if (restartPending) continue
+                    val currentStatus = ConnectionStateBus.state.value.status
+                    if (currentStatus != VpnStatus.CONNECTED &&
+                        currentStatus != VpnStatus.CONNECTING
                     ) {
-                        ServiceController.restart(
-                            this@MainActivity,
-                            request.config,
-                            request.nodeName,
-                        )
+                        break
                     }
-                    viewModel.clearConnectionRestart()
+                    if (ConfigBuilder.configFingerprint(viewModel.snapshot.value) !=
+                        built.fingerprint
+                    ) {
+                        restartPending = true
+                        continue
+                    }
+                    val request = built.toStartRequest()
+                    ServiceController.restart(
+                        this@MainActivity,
+                        request.config,
+                        request.nodeName,
+                        request.profileTags,
+                    )
+                    viewModel.clearConnectionRestart(built.fingerprint)
                 }
             } finally {
-                configBuildInFlight = false
+                restartInFlight = false
             }
         }
     }
 
     private fun ensureVpnForAppProxy() {
-        val settings = viewModel.snapshot.value.settings
-        if (settings.appProxyMode != AppProxyMode.ALL &&
-            settings.appPackages.isNotEmpty() &&
-            settings.runtimeMode == RuntimeMode.PROXY
-        ) {
-            viewModel.setRuntimeMode(RuntimeMode.VPN)
-            Toast.makeText(
-                this,
-                "应用代理需要 VPN 模式，已自动切换",
-                Toast.LENGTH_SHORT,
-            ).show()
+        applyAppProxyStartDecision(viewModel.snapshot.value.settings.resolveAppProxyStart())
+    }
+
+    private fun applyAppProxyStartDecision(decision: AppProxyStartDecision) {
+        if (!decision.allowed) return
+        if (decision.settings.runtimeMode != viewModel.snapshot.value.settings.runtimeMode) {
+            viewModel.setRuntimeMode(decision.settings.runtimeMode)
+        }
+        decision.notice?.let { message ->
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -346,22 +373,24 @@ class MainActivity : ComponentActivity() {
         subscriptionUpdateInFlight = true
         Toast.makeText(this, "正在更新 ${subscription.name}", Toast.LENGTH_SHORT).show()
         lifecycleScope.launch {
-            runCatching {
-                fetchAndMergeSubscription(subscription)
-            }.onSuccess { nodeCount ->
+            try {
+                val nodeCount = fetchAndMergeSubscription(subscription)
                 Toast.makeText(
                     this@MainActivity,
                     "订阅已更新：$nodeCount 个节点",
                     Toast.LENGTH_SHORT,
                 ).show()
-            }.onFailure {
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
                 Toast.makeText(
                     this@MainActivity,
-                    "订阅更新失败：${it.message ?: "网络错误"}",
+                    "订阅更新失败：${error.message ?: "网络错误"}",
                     Toast.LENGTH_LONG,
                 ).show()
+            } finally {
+                subscriptionUpdateInFlight = false
             }
-            subscriptionUpdateInFlight = false
         }
     }
 
@@ -381,35 +410,39 @@ class MainActivity : ComponentActivity() {
             var failed = 0
             var totalNodes = 0
             var firstError = ""
-            subscriptions.forEachIndexed { index, subscription ->
-                Toast.makeText(
-                    this@MainActivity,
-                    "正在更新订阅 ${index + 1}/${subscriptions.size}：${subscription.name}",
-                    Toast.LENGTH_SHORT,
-                ).show()
-                runCatching {
-                    fetchAndMergeSubscription(subscription)
-                }.onSuccess { nodeCount ->
-                    succeeded++
-                    totalNodes += nodeCount
-                }.onFailure { error ->
-                    failed++
-                    if (firstError.isBlank()) {
-                        firstError = error.message ?: "网络错误"
+            try {
+                subscriptions.forEachIndexed { index, subscription ->
+                    Toast.makeText(
+                        this@MainActivity,
+                        "正在更新订阅 ${index + 1}/${subscriptions.size}：${subscription.name}",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    try {
+                        val nodeCount = fetchAndMergeSubscription(subscription)
+                        succeeded++
+                        totalNodes += nodeCount
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        failed++
+                        if (firstError.isBlank()) {
+                            firstError = error.message ?: "网络错误"
+                        }
                     }
                 }
+                val message = when {
+                    failed == 0 -> "已更新 $succeeded 个订阅，共 $totalNodes 个节点"
+                    succeeded == 0 -> "全部订阅更新失败：$firstError"
+                    else -> "已更新 $succeeded 个订阅，$failed 个失败"
+                }
+                Toast.makeText(
+                    this@MainActivity,
+                    message,
+                    if (failed == 0) Toast.LENGTH_SHORT else Toast.LENGTH_LONG,
+                ).show()
+            } finally {
+                subscriptionUpdateInFlight = false
             }
-            subscriptionUpdateInFlight = false
-            val message = when {
-                failed == 0 -> "已更新 $succeeded 个订阅，共 $totalNodes 个节点"
-                succeeded == 0 -> "全部订阅更新失败：$firstError"
-                else -> "已更新 $succeeded 个订阅，$failed 个失败"
-            }
-            Toast.makeText(
-                this@MainActivity,
-                message,
-                if (failed == 0) Toast.LENGTH_SHORT else Toast.LENGTH_LONG,
-            ).show()
         }
     }
 
@@ -452,23 +485,29 @@ class MainActivity : ComponentActivity() {
     private fun handleExternalStart(intent: Intent?) {
         val token = intent?.getStringExtra(ServiceController.EXTRA_INTERNAL_START_TOKEN) ?: return
         intent.removeExtra(ServiceController.EXTRA_INTERNAL_START_TOKEN)
-        if (!AppRepository(this).consumeInternalStartToken(token)) return
-        if (viewModel.snapshot.value.selectedProfile == null) {
-            ConnectionStateBus.setError("没有可用的节点")
-            return
+        lifecycleScope.launch {
+            viewModel.awaitLoaded()
+            val consumed = withContext(Dispatchers.IO) {
+                AppRepository(this@MainActivity).consumeInternalStartToken(token)
+            }
+            if (!consumed) return@launch
+            if (viewModel.snapshot.value.selectedProfile == null) {
+                ConnectionStateBus.setError("没有可用的节点")
+                return@launch
+            }
+            requestConfiguredTunnelStart()
         }
-        requestConfiguredTunnelStart()
     }
 
     private suspend fun buildConfigOrReportError(): ConfigBuildResult? = try {
         viewModel.buildConfig()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
     } catch (error: Exception) {
         val message = error.message ?: error.javaClass.simpleName
         Toast.makeText(this, "连接配置无效：$message", Toast.LENGTH_LONG).show()
         val status = ConnectionStateBus.state.value.status
-        if (status != io.singbox.compose.core.VpnStatus.CONNECTED &&
-            status != io.singbox.compose.core.VpnStatus.CONNECTING
-        ) {
+        if (status != VpnStatus.CONNECTED && status != VpnStatus.CONNECTING) {
             ConnectionStateBus.setError("连接配置无效：$message")
         }
         null
@@ -486,9 +525,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestQuickTileIfNeeded() {
-        if (viewModel.snapshot.value.settings.quickTileRequested) return
-        QuickToggleTileService.requestAdd(this) {
-            viewModel.markQuickTileRequested()
+        lifecycleScope.launch {
+            viewModel.awaitLoaded()
+            if (viewModel.snapshot.value.settings.quickTileRequested) return@launch
+            QuickToggleTileService.requestAdd(this@MainActivity) {
+                viewModel.markQuickTileRequested()
+            }
         }
     }
 

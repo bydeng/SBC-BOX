@@ -32,4 +32,16 @@ class RegionCatalogTest {
         assertEquals("印度尼西亚", RegionCatalog.displayName("ID"))
         assertEquals("瑞士", RegionCatalog.displayName("CH"))
     }
+
+    @Test
+    fun everyCatalogRegionHasAPngOrCanvasFlag() {
+        val pngFlagCodes = setOf(
+            "HK", "JP", "SG", "US", "KR", "TW", "GB", "DE",
+            "AU", "CA", "FR", "IN", "MY", "RU", "TR", "TH",
+        )
+        val missing = RegionCatalog.regions
+            .map { it.code }
+            .filterNot { it in pngFlagCodes || it in CanvasRegionFlagCodes }
+        assertEquals(emptyList<String>(), missing)
+    }
 }

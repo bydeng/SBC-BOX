@@ -1,0 +1,3343 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SBC-BOX Sea Glass Theme Mockup</title>
+  <style>
+    :root {
+      --board-bg: #dfeaf4;
+      --board-ink: #0f2438;
+      --board-muted: #49657d;
+      --board-line: #c2d6e6;
+      --board-surface: #ffffff;
+      --board-primary: #1b72c4;
+      --board-soft: #d9ecfb;
+      --board-coral: #e2673f;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { margin: 0; min-height: 100%; }
+
+    body {
+      font-family: "Noto Sans SC", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+      color: var(--board-ink);
+      -webkit-font-smoothing: antialiased;
+      background-color: var(--board-bg);
+    }
+
+    svg.ico {
+      width: 20px;
+      height: 20px;
+      display: block;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .num {
+      font-family: "Bahnschrift", "DIN Alternate", "Roboto Condensed", sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mono {
+      font-family: "Consolas", "Cascadia Mono", "Courier New", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ============ BOARD ============ */
+    .board {
+      width: 1800px;
+      min-height: 1040px;
+      padding: 40px 64px 26px;
+      margin: 0 auto;
+    }
+
+    .board-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 40px;
+      padding: 0 18px;
+    }
+
+    .board-kicker {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--board-muted);
+      margin-bottom: 8px;
+    }
+
+    .board-kicker i {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--board-primary);
+    }
+
+    .board-title {
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 44px;
+      line-height: 1.05;
+      letter-spacing: -1.4px;
+      font-weight: 800;
+      color: var(--board-ink);
+    }
+
+    .board-title .en {
+      font-family: "Bahnschrift", "DIN Alternate", sans-serif;
+      font-weight: 700;
+      letter-spacing: -0.8px;
+    }
+
+    .title-badge {
+      display: inline-flex;
+      align-items: center;
+      height: 26px;
+      padding: 0 10px;
+      border-radius: 8px;
+      background: var(--board-forest);
+      color: var(--board-lime);
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      transform: translateY(2px);
+    }
+
+    .board-subtitle {
+      margin: 10px 0 0;
+      max-width: 1020px;
+      color: var(--board-muted);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    .board-notes {
+      display: flex;
+      gap: 8px;
+      padding-bottom: 4px;
+      flex: none;
+    }
+
+    .note-pill {
+      padding: 7px 12px;
+      border: 1px solid var(--board-line);
+      border-radius: 999px;
+      background: var(--board-surface);
+      color: #2a465e;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .phones {
+      display: grid;
+      grid-template-columns: repeat(5, 312px);
+      gap: 28px;
+      justify-content: center;
+      margin-top: 22px;
+    }
+
+    .slot {
+      width: 312px;
+      height: 694px;
+      position: relative;
+    }
+
+    .slot .phone {
+      transform: scale(.8);
+      transform-origin: top left;
+    }
+
+    .caption {
+      position: absolute;
+      left: -14px;
+      right: -14px;
+      top: 694px;
+      text-align: center;
+      color: var(--board-muted);
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .palette {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 18px;
+      margin-top: 24px;
+      padding-top: 16px;
+      border-top: 1px solid var(--board-line);
+    }
+
+    .pal-group { display: flex; align-items: center; gap: 7px; }
+
+    .pal-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--board-muted);
+      margin-right: 3px;
+    }
+
+    .swatch {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px 4px 5px;
+      border-radius: 999px;
+      background: var(--board-surface);
+      border: 1px solid var(--board-line);
+      white-space: nowrap;
+    }
+
+    .swatch i {
+      display: block;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      box-shadow: inset 0 0 0 1px rgba(13, 31, 26, .14);
+    }
+
+    .swatch span {
+      font-family: "Bahnschrift", "DIN Alternate", sans-serif;
+      font-size: 10.5px;
+      color: #2a465e;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ============ PHONE TOKENS · SEA GLASS ============ */
+    .phone {
+      --paper: #eaf4fb;
+      --surface: #ffffff;
+      --surface2: #e2eef8;
+      --surface3: #d2e2ef;
+      --ink: #0f2438;
+      --ink2: #334c62;
+      --muted: #526c82;
+      --subtle: #7c96aa;
+      --line: #c4d8e8;
+      --line-soft: #dceaf4;
+      --forest: #144e86;
+      --forest2: #0f3b63;
+      --lime: #1b72c4;
+      --lime-ink: #ffffff;
+      --lime-soft: #d9ecfb;
+      --lime-line: #a9d3f2;
+      --on-lime-soft: #144e86;
+      --sky: #2f8fe0;
+      --sky-ink: #175b9b;
+      --sky-soft: #d9ecfb;
+      --sky-line: #a9d3f2;
+      --warm: #e2673f;
+      --coral: #e2673f;
+      --coral-soft: #fde4da;
+      --coral-ink: #9c3a1b;
+      --sand: #a87526;
+      --sand-ink: #644611;
+      --sand-soft: #f5e9d3;
+      --orange: #c25a2c;
+      --orange-ink: #9c3a1b;
+      --orange-soft: #fde4da;
+      --rose: #b8475a;
+      --rose-ink: #7f2a3a;
+      --rose-soft: #f9dfe4;
+      --rose-line: rgba(184, 71, 90, .24);
+      --ok: #176e59;
+      --ok-soft: #e0f3ee;
+      --hero-bg: #dceffc;
+      --hero-border: #b5d8f2;
+      --hero-text: #0f2438;
+      --hero-muted: #3e5c76;
+      --hero-line: #b5d8f2;
+      --hero-primary-ink: #144e86;
+      --toggle-on: #1b72c4;
+      --toggle-knob: #ffffff;
+      --nav-bg: #ffffff;
+      --nav-border: #dceaf4;
+      --nav-ink: #1b72c4;
+      --nav-active-bg: #d9ecfb;
+      --nav-active-ink: #144e86;
+      --nav-muted: #526c82;
+      --link: #175b9b;
+      --star: #d9662e;
+
+      width: 390px;
+      height: 844px;
+      position: relative;
+      overflow: hidden;
+      border-radius: 44px;
+      background: var(--paper);
+      color: var(--ink);
+      box-shadow: 0 0 0 8px #14304a, 0 16px 34px rgba(15, 36, 56, .18);
+    }
+
+    .phone.dark {
+      --paper: #0c1a29;
+      --surface: #122435;
+      --surface2: #193046;
+      --surface3: #223d55;
+      --ink: #eaf4fd;
+      --ink2: #c4d8e8;
+      --muted: #93adc2;
+      --subtle: #7692a8;
+      --line: #2a455e;
+      --line-soft: #1d3549;
+      --forest: #6ec1ff;
+      --forest2: #0b2a48;
+      --lime: #6ec1ff;
+      --lime-ink: #06243d;
+      --lime-soft: rgba(110, 193, 255, .15);
+      --lime-line: rgba(110, 193, 255, .38);
+      --on-lime-soft: #8fd0ff;
+      --sky: #6ec1ff;
+      --sky-ink: #8fd0ff;
+      --sky-soft: rgba(110, 193, 255, .15);
+      --sky-line: rgba(110, 193, 255, .34);
+      --warm: #ff9a78;
+      --coral: #ff9a78;
+      --coral-soft: rgba(255, 154, 120, .15);
+      --coral-ink: #ffb9a0;
+      --sand: #e0b878;
+      --sand-ink: #edd0a0;
+      --sand-soft: rgba(224, 184, 120, .15);
+      --orange: #ff9a78;
+      --orange-ink: #ffb9a0;
+      --orange-soft: rgba(255, 154, 120, .15);
+      --rose: #f08ca0;
+      --rose-ink: #f6b2be;
+      --rose-soft: rgba(240, 140, 160, .15);
+      --rose-line: rgba(240, 140, 160, .30);
+      --ok: #6fd6b8;
+      --ok-soft: rgba(111, 214, 184, .14);
+      --hero-bg: #153a5c;
+      --hero-border: #2a587f;
+      --hero-text: #eaf4fd;
+      --hero-muted: #a9c4da;
+      --hero-line: rgba(234, 244, 253, .16);
+      --hero-primary-ink: #8fd0ff;
+      --toggle-on: #6ec1ff;
+      --toggle-knob: #082338;
+      --nav-bg: #122435;
+      --nav-border: #1d3549;
+      --nav-ink: #6ec1ff;
+      --nav-active-bg: rgba(110, 193, 255, .15);
+      --nav-active-ink: #8fd0ff;
+      --nav-muted: #93adc2;
+      --link: #8fd0ff;
+      --star: #f0a25a;
+    }
+
+    .status-bar {
+      height: 34px;
+      padding: 9px 22px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+      position: relative;
+      z-index: 5;
+    }
+
+    .island {
+      position: absolute;
+      width: 86px;
+      height: 24px;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-radius: 18px;
+      background: #101311;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .05);
+    }
+
+    .status-icons {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .signal { display: flex; align-items: flex-end; gap: 2px; height: 11px; }
+    .signal i { display: block; width: 2.5px; border-radius: 2px; background: currentColor; }
+    .signal i:nth-child(1) { height: 4px; }
+    .signal i:nth-child(2) { height: 6px; }
+    .signal i:nth-child(3) { height: 8px; }
+    .signal i:nth-child(4) { height: 11px; }
+
+    .battery {
+      width: 19px;
+      height: 10px;
+      border: 1.5px solid currentColor;
+      border-radius: 3px;
+      padding: 1px;
+    }
+
+    .battery:after {
+      content: "";
+      display: block;
+      width: 74%;
+      height: 100%;
+      background: currentColor;
+      border-radius: 1px;
+    }
+
+    .screen { position: absolute; inset: 34px 0 0; overflow: hidden; }
+
+    .screen:before { display: none; }
+
+    .scroll {
+      position: relative;
+      height: 100%;
+      padding: 8px 16px 100px;
+      overflow: hidden;
+    }
+
+    .screen-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 54px;
+      margin-bottom: 8px;
+    }
+
+    .screen-title {
+      font-size: 27px;
+      line-height: 1.08;
+      font-weight: 800;
+      letter-spacing: -.6px;
+      color: var(--ink);
+    }
+
+    .screen-sub {
+      margin-top: 4px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--muted);
+      line-height: 1.3;
+    }
+
+    .head-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--line-soft);
+      background: var(--surface);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      flex: none;
+      box-shadow: 0 1px 2px rgba(13, 31, 26, .05);
+    }
+
+    .icon-btn svg.ico { width: 17px; height: 17px; }
+
+    .icon-btn.primary {
+      background: var(--lime);
+      border-color: transparent;
+      color: var(--lime-ink);
+    }
+
+    .pill-btn {
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--line-soft);
+      background: var(--surface2);
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .pill-btn svg.ico { width: 14px; height: 14px; }
+
+    .pill-btn.danger {
+      color: var(--rose-ink);
+      border-color: var(--rose-line);
+      background: var(--rose-soft);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line-soft);
+      border-radius: 22px;
+      box-shadow: 0 1px 2px rgba(13, 31, 26, .05);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 11px 4px 5px;
+    }
+
+    .section-head h3 {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .section-action {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--link);
+    }
+
+    /* soft tone tiles */
+    .tile {
+      display: grid;
+      place-items: center;
+      flex: none;
+      background: var(--surface2);
+      color: var(--ink2);
+    }
+
+    .tile svg.ico { width: 15px; height: 15px; }
+
+    .t-ok { background: var(--ok-soft); color: var(--ok); }
+    .t-sky { background: var(--sky-soft); color: var(--sky-ink); }
+    .t-sand { background: var(--sand-soft); color: var(--sand-ink); }
+    .t-rose { background: var(--rose-soft); color: var(--rose-ink); }
+    .t-orange { background: var(--orange-soft); color: var(--orange-ink); }
+    .t-lime, .t-ice { background: var(--lime-soft); color: var(--on-lime-soft); }
+    .t-gray { background: var(--surface2); color: var(--muted); }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 7px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .tag.sky { background: var(--sky-soft); color: var(--sky-ink); }
+    .tag.lime { background: var(--lime-soft); color: var(--on-lime-soft); }
+
+    .star { color: var(--subtle); }
+    .star.on { color: var(--star); }
+    .star svg.ico { width: 18px; height: 18px; }
+    .star.on svg.ico { fill: currentColor; }
+
+    /* dock — dark bar with lime active capsule */
+    .dock {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 20px;
+      height: 62px;
+      padding: 6px;
+      border-radius: 24px;
+      background: var(--nav-bg);
+      border: 1px solid rgba(255, 255, 255, .06);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      z-index: 4;
+      box-shadow: 0 8px 18px rgba(13, 31, 26, .16);
+    }
+
+    .nav-item {
+      border-radius: 19px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: var(--nav-muted);
+      font-size: 9.5px;
+      font-weight: 600;
+    }
+
+    .nav-item svg.ico { width: 19px; height: 19px; stroke-width: 1.9; }
+
+    .nav-item.active {
+      background: var(--nav-ink);
+      color: var(--nav-active-ink);
+      font-weight: 700;
+    }
+
+    .gesture {
+      position: absolute;
+      bottom: 7px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 108px;
+      height: 4px;
+      border-radius: 4px;
+      background: var(--subtle);
+      opacity: .75;
+      z-index: 6;
+    }
+
+    /* ============ HOME ============ */
+    .brand-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 46px;
+      margin-bottom: 10px;
+    }
+
+    .brand-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: var(--forest);
+      color: var(--lime);
+      display: grid;
+      place-items: center;
+      flex: none;
+    }
+
+    .brand-mark svg.ico { width: 21px; height: 21px; }
+
+    .brand-copy { flex: 1; min-width: 0; }
+    .brand-name {
+      font-size: 19px;
+      line-height: 1.15;
+      font-weight: 800;
+      letter-spacing: .3px;
+      color: var(--ink);
+    }
+
+    .brand-sub {
+      margin-top: 3px;
+      font-family: "Consolas", "Cascadia Mono", monospace;
+      font-size: 9.5px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .hero {
+      position: relative;
+      height: 280px;
+      padding: 14px 14px 12px;
+      border-radius: 30px;
+      background: linear-gradient(160deg, var(--forest) 0%, var(--forest2) 100%);
+      border: 1px solid rgba(255, 255, 255, .07);
+      color: var(--hero-text);
+      overflow: hidden;
+    }
+
+    .hero-art {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .hero-inner {
+      position: relative;
+      z-index: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .hero-top {
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .status-pill {
+      height: 26px;
+      padding: 0 10px;
+      border-radius: 999px;
+      background: rgba(142, 214, 255, .14);
+      border: 1px solid rgba(142, 214, 255, .28);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--lime);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .status-pill i {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--lime);
+    }
+
+    .hero-code {
+      font-family: "Consolas", "Cascadia Mono", monospace;
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: .2px;
+      color: var(--hero-muted);
+    }
+
+    .hero-main {
+      display: flex;
+      align-items: center;
+      margin-top: 8px;
+      height: 122px;
+    }
+
+    .hero-copy { flex: 1; min-width: 0; padding-right: 4px; }
+
+    .hero-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--hero-muted);
+    }
+
+    .hero-time {
+      margin-top: 5px;
+      font-family: "Bahnschrift", "DIN Alternate", sans-serif;
+      font-size: 46px;
+      line-height: 1;
+      font-weight: 700;
+      letter-spacing: -1px;
+      color: var(--hero-text);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .hero-node {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 9px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--hero-text);
+    }
+
+    .hero-flag {
+      height: 18px;
+      padding: 0 4px;
+      border-radius: 5px;
+      border: 1px solid var(--hero-line);
+      display: inline-grid;
+      place-items: center;
+      font-family: "Consolas", "Cascadia Mono", monospace;
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--hero-text);
+    }
+
+    .hero-lat {
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(142, 214, 255, .14);
+      border: 1px solid rgba(142, 214, 255, .26);
+      font-family: "Consolas", "Cascadia Mono", monospace;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--lime);
+    }
+
+    .hero-dial-col {
+      width: 108px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      flex: none;
+    }
+
+    .hero-dial {
+      width: 108px;
+      height: 108px;
+      position: relative;
+      display: grid;
+      place-items: center;
+    }
+
+    .dial-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 1px dashed rgba(142, 214, 255, .38);
+    }
+
+    .dial-ripple {
+      position: absolute;
+      inset: 11px;
+      border-radius: 50%;
+      border: 1px solid rgba(142, 214, 255, .46);
+    }
+
+    .power {
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      background: var(--lime);
+      color: var(--lime-ink);
+      display: grid;
+      place-items: center;
+      border: none;
+      padding: 0;
+      position: relative;
+      z-index: 1;
+    }
+
+    .power svg.ico { width: 34px; height: 34px; stroke-width: 2.1; }
+
+    .hero-cta {
+      margin-top: 2px;
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--hero-muted);
+    }
+
+    .hero-traffic {
+      margin-top: auto;
+      height: 64px;
+      border-radius: 18px;
+      background: rgba(5, 24, 19, .42);
+      border: 1px solid var(--hero-line);
+      display: flex;
+    }
+
+    .traffic-metric {
+      flex: 1;
+      padding: 8px 11px 7px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+    }
+
+    .metric-top {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .metric-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .metric-label svg.ico { width: 11px; height: 11px; stroke-width: 2.1; }
+
+    .metric-label.up { color: var(--sky); }
+    .metric-label.down { color: var(--warm); }
+
+    .metric-value {
+      font-family: "Bahnschrift", "DIN Alternate", sans-serif;
+      font-size: 19px;
+      line-height: 1;
+      font-weight: 700;
+      color: var(--hero-text);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .metric-value small {
+      font-family: "Noto Sans SC", "Microsoft YaHei UI", sans-serif;
+      font-size: 9.5px;
+      font-weight: 500;
+      color: var(--hero-muted);
+      margin-left: 2px;
+    }
+
+    .metric-spark {
+      width: 100%;
+      height: 18px;
+      display: block;
+      margin-top: 1px;
+    }
+
+    .traffic-divider { width: 1px; background: var(--hero-line); margin: 8px 0; }
+
+    .line-card {
+      margin-top: 9px;
+      padding: 9px 11px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-radius: 22px;
+    }
+
+    .line-card .code-tile {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      font-size: 11.5px;
+    }
+
+    .code-tile {
+      width: 42px;
+      height: 42px;
+      border-radius: 13px;
+      display: grid;
+      place-items: center;
+      font-family: "Consolas", "Cascadia Mono", monospace;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: .3px;
+      flex: none;
+      background: var(--surface2);
+      color: var(--ink2);
+    }
+
+    .code-tile.sm {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      font-size: 11px;
+    }
+
+    .tile-sand-code { background: var(--sand-soft); color: var(--sand-ink); }
+
+    .line-copy { flex: 1; min-width: 0; }
+    .line-title { font-size: 14px; font-weight: 700; line-height: 1.25; }
+    .line-meta { margin-top: 3px; font-size: 10.5px; font-weight: 500; color: var(--muted); }
+
+    .chev { color: var(--subtle); flex: none; display: grid; place-items: center; }
+    .chev svg.ico { width: 16px; height: 16px; }
+
+    /* home modules — exit IP / unlock test */
+    .home-modules {
+      display: flex;
+      gap: 9px;
+      margin-top: 9px;
+      height: 118px;
+    }
+
+    .module-card {
+      flex: 1;
+      min-width: 0;
+      padding: 11px 12px 10px;
+      display: flex;
+      flex-direction: column;
+      border-radius: 22px;
+    }
+
+    .module-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .module-head svg.ico { width: 15px; height: 15px; color: var(--subtle); }
+
+    .ip-body { margin-top: auto; }
+
+    .ip-country {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.2;
+    }
+
+    .flag-badge {
+      height: 18px;
+      padding: 0 4px;
+      border-radius: 5px;
+      display: inline-grid;
+      place-items: center;
+      font-family: "Consolas", "Cascadia Mono", monospace;
+      font-size: 9px;
+      font-weight: 700;
+      background: var(--sand-soft);
+      color: var(--sand-ink);
+    }
+
+    .ip-value {
+      margin-top: 5px;
+      font-family: "Consolas", "Cascadia Mono", monospace;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: .1px;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .ip-sub {
+      margin-top: 6px;
+      font-family: "Consolas", "Cascadia Mono", monospace;
+      font-size: 9.5px;
+      font-weight: 500;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .unlock-body { margin-top: auto; }
+
+    .unlock-score { display: flex; align-items: flex-end; }
+
+    .unlock-num {
+      font-family: "Bahnschrift", "DIN Alternate", sans-serif;
+      font-size: 30px;
+      line-height: 27px;
+      font-weight: 700;
+      letter-spacing: -.5px;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .unlock-unit {
+      margin-left: 4px;
+      margin-bottom: 2px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .unlock-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 7px;
+    }
+
+    .unlock-row { display: flex; gap: 4px; }
+
+    .unlock-row i {
+      flex: 1;
+      height: 7px;
+      border-radius: 99px;
+      background: var(--surface3);
+    }
+
+    .unlock-row i.u-ok { background: var(--ok); }
+    .unlock-row i.u-sand { background: var(--sand); }
+    .unlock-row i.u-rose { background: var(--rose); }
+    .unlock-row i.u-none { background: var(--surface3); }
+    .unlock-row i.u-empty { background: transparent; }
+
+    /* kernel status */
+    .kernel-card {
+      margin-top: 9px;
+      padding: 11px 12px 12px;
+      border-radius: 22px;
+    }
+
+    .kernel-top { display: flex; align-items: center; gap: 8px; }
+
+    .kernel-ico {
+      width: 30px;
+      height: 30px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      flex: none;
+    }
+
+    .kernel-ico svg.ico { width: 15px; height: 15px; }
+
+    .kernel-title {
+      flex: 1;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .kernel-state {
+      height: 23px;
+      padding: 0 8px;
+      border-radius: 999px;
+      background: var(--ok-soft);
+      color: var(--ok);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .kernel-state i {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--ok);
+    }
+
+    .kernel-restart {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1px solid var(--line-soft);
+      background: var(--surface);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      flex: none;
+      box-shadow: 0 1px 2px rgba(11, 27, 43, .05);
+    }
+
+    .kernel-restart svg.ico { width: 14px; height: 14px; }
+
+    .kernel-specs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 9px;
+    }
+
+    .spec {
+      border-radius: 12px;
+      background: var(--surface2);
+      padding: 6px 9px 7px;
+      min-width: 0;
+    }
+
+    .spec-label {
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--muted);
+      line-height: 1.25;
+    }
+
+    .spec-value {
+      margin-top: 2px;
+      font-size: 14px;
+      line-height: 16px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .spec-value.mono {
+      font-family: "Consolas", "Cascadia Mono", monospace;
+      font-size: 12px;
+      letter-spacing: -.1px;
+    }
+
+    /* ============ NODES ============ */
+    .search {
+      height: 42px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--line-soft);
+      box-shadow: 0 1px 2px rgba(13, 31, 26, .05);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 12px;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 500;
+    }
+
+    .search svg.ico { width: 16px; height: 16px; color: var(--subtle); }
+
+    .chip-row { display: flex; gap: 6px; margin-top: 10px; }
+
+    .chip {
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--line-soft);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .chip .count { font-weight: 600; opacity: .76; }
+
+    .chip.active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--paper);
+    }
+
+    .chip.add {
+      width: 32px;
+      padding: 0;
+      justify-content: center;
+      color: var(--muted);
+    }
+
+    .chip.add svg.ico { width: 14px; height: 14px; }
+
+    .list-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 10px 4px 5px;
+    }
+
+    .list-meta strong { font-size: 11.5px; font-weight: 700; color: var(--ink2); }
+    .list-meta span { font-size: 10.5px; font-weight: 500; color: var(--muted); }
+
+    .node-card { overflow: hidden; }
+
+    .node-row {
+      height: 56px;
+      padding: 0 11px 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .node-row + .node-row { border-top: 1px solid var(--line-soft); }
+
+    .node-row.selected {
+      background: var(--lime-soft);
+      box-shadow: inset 0 0 0 1px var(--lime-line);
+    }
+
+    .node-row.selected .code-tile {
+      background: var(--surface);
+      color: var(--forest);
+    }
+
+    .node-copy { flex: 1; min-width: 0; }
+    .node-name { font-size: 13.5px; font-weight: 700; line-height: 1.25; letter-spacing: -.1px; }
+    .node-meta { margin-top: 2px; font-size: 10.5px; font-weight: 500; color: var(--muted); }
+    .node-row.selected .node-meta { color: var(--muted); }
+
+    .lat {
+      font-family: "Consolas", "Cascadia Mono", monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      flex: none;
+      white-space: nowrap;
+    }
+
+    .lat.good { color: var(--ok); }
+    .lat.mid { color: var(--sand-ink); }
+
+    /* ============ CONNECTIONS (dark) ============ */
+    .conn-summary { padding: 11px 12px 10px; border-radius: 24px; }
+
+    .conn-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .seg-tabs {
+      display: flex;
+      background: var(--surface2);
+      border-radius: 12px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .seg-tab {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 9px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .seg-tab.active {
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    .seg-tab .num { font-weight: 700; }
+
+    .conn-node {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .conn-flag {
+      height: 17px;
+      padding: 0 4px;
+      border-radius: 5px;
+      background: var(--lime-soft);
+      color: var(--on-lime-soft);
+      display: inline-grid;
+      place-items: center;
+      font-family: "Consolas", "Cascadia Mono", monospace;
+      font-size: 9px;
+      font-weight: 700;
+    }
+
+    .conn-divider {
+      height: 1px;
+      background: var(--line-soft);
+      margin: 10px 0 9px;
+    }
+
+    .conn-metrics {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+
+    .summary-metric {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .summary-metric i {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex: none;
+    }
+
+    .summary-metric.up i { background: var(--sky); }
+    .summary-metric.down i { background: var(--warm); }
+
+    .summary-metric b {
+      font-family: "Consolas", "Cascadia Mono", monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .mini-bars {
+      margin-left: auto;
+      height: 22px;
+      display: flex;
+      align-items: flex-end;
+      gap: 2.5px;
+    }
+
+    .mini-bars i {
+      display: block;
+      width: 4px;
+      border-radius: 3px;
+    }
+
+    .mini-bars i:nth-child(odd) { background: var(--sky); }
+    .mini-bars i:nth-child(even) { background: var(--warm); opacity: .92; }
+
+    .conn-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 9px 3px 5px;
+    }
+
+    .conn-toolbar strong { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+
+    .mini-chip {
+      height: 26px;
+      padding: 0 9px;
+      border-radius: 9px;
+      background: var(--sky-soft);
+      border: 1px solid var(--sky-line);
+      color: var(--sky-ink);
+      display: inline-flex;
+      align-items: center;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+
+    .conn-card { overflow: hidden; }
+
+    .conn-row {
+      height: 56px;
+      padding: 0 11px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .conn-row + .conn-row { border-top: 1px solid var(--line-soft); }
+
+    .conn-ico {
+      width: 30px;
+      height: 30px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      flex: none;
+    }
+
+    .conn-ico svg.ico { width: 15px; height: 15px; }
+
+    .conn-main { flex: 1; min-width: 0; }
+
+    .conn-domain {
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .conn-meta {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 3px;
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .conn-tag {
+      font-size: 9px;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 5px;
+      line-height: 1.15;
+      background: var(--lime-soft);
+      color: var(--on-lime-soft);
+      border: 1px solid var(--lime-line);
+    }
+
+    .conn-tag.direct {
+      background: var(--surface2);
+      color: var(--muted);
+      border-color: var(--line);
+    }
+
+    .conn-stats {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      flex: none;
+    }
+
+    .conn-stats .up { font-family: "Consolas", monospace; font-size: 9.5px; color: var(--muted); font-weight: 600; }
+    .conn-stats .down { font-family: "Consolas", monospace; font-size: 11px; color: var(--ok); font-weight: 700; }
+
+    /* ============ ROUTING ============ */
+    .seg {
+      display: flex;
+      background: var(--surface);
+      border: 1px solid var(--line-soft);
+      box-shadow: 0 1px 2px rgba(13, 31, 26, .05);
+      border-radius: 18px;
+      padding: 4px;
+      gap: 3px;
+    }
+
+    .seg-item {
+      flex: 1;
+      height: 38px;
+      border-radius: 13px;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .seg-item.active {
+      background: var(--ink);
+      color: var(--paper);
+      font-weight: 700;
+    }
+
+    .group-card { overflow: hidden; }
+
+    .row {
+      height: 47px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .row + .row { border-top: 1px solid var(--line-soft); }
+
+    .row-ico {
+      width: 30px;
+      height: 30px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      flex: none;
+    }
+
+    .row-ico svg.ico { width: 15px; height: 15px; }
+    .row-ico.txt {
+      font-family: "Consolas", "Cascadia Mono", monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .2px;
+    }
+
+    .row-title {
+      flex: 1;
+      min-width: 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -.1px;
+    }
+
+    .row-value {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .switch {
+      width: 40px;
+      height: 24px;
+      border-radius: 999px;
+      background: var(--surface3);
+      border: 1px solid var(--line);
+      position: relative;
+      flex: none;
+    }
+
+    .switch:after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--surface);
+    }
+
+    .switch.on {
+      background: var(--toggle-on);
+      border-color: transparent;
+    }
+
+    .switch.on:after {
+      left: auto;
+      right: 2px;
+      background: var(--toggle-knob);
+    }
+
+    /* ============ SETTINGS ============ */
+    .app-card {
+      padding: 11px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-radius: 22px;
+      min-height: 64px;
+    }
+
+    .brand-tile {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      background: var(--forest);
+      color: var(--lime);
+      display: grid;
+      place-items: center;
+      flex: none;
+    }
+
+    .brand-tile svg.ico { width: 23px; height: 23px; }
+
+    .app-copy { flex: 1; min-width: 0; }
+    .app-name {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: .4px;
+      line-height: 1.15;
+    }
+
+    .app-ver {
+      margin-top: 4px;
+      font-family: "Consolas", "Cascadia Mono", monospace;
+      font-size: 9.5px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .update-chip {
+      height: 26px;
+      padding: 0 9px;
+      border-radius: 9px;
+      background: var(--lime-soft);
+      border: 1px solid var(--lime-line);
+      color: var(--on-lime-soft);
+      display: inline-flex;
+      align-items: center;
+      font-size: 10.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .set-row { height: 45px; }
+    .set-row .row-title { font-size: 13px; }
+    .set-row .row-value { font-size: 11.5px; }
+
+    .theme-select {
+      display: flex;
+      background: var(--surface);
+      border: 1px solid var(--line-soft);
+      box-shadow: 0 1px 2px rgba(13, 31, 26, .05);
+      border-radius: 18px;
+      padding: 4px;
+      gap: 3px;
+    }
+
+    .theme-select.style { border-radius: 16px; }
+
+    .theme-option {
+      flex: 1;
+      height: 40px;
+      border-radius: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .theme-select.style .theme-option { height: 36px; border-radius: 12px; font-size: 11px; }
+
+    .theme-option svg.ico { width: 15px; height: 15px; }
+
+    .theme-option.active {
+      background: var(--ink);
+      color: var(--paper);
+      font-weight: 700;
+    }
+
+    /* ============ SEA GLASS OVERRIDES ============ */
+    .hero {
+      height: 218px;
+      padding: 13px 14px 14px;
+      border-radius: 28px;
+      background: var(--hero-bg);
+      border: 1px solid var(--hero-border);
+      color: var(--hero-text);
+      box-shadow: none;
+    }
+
+    .hero-top { height: 26px; }
+
+    .status-pill {
+      background: var(--surface);
+      border-color: var(--hero-border);
+      color: var(--hero-text);
+    }
+
+    .status-pill i { background: var(--ok); }
+
+    .hero-code {
+      font-family: "Noto Sans SC", "Microsoft YaHei UI", sans-serif;
+      font-weight: 600;
+      color: var(--hero-muted);
+    }
+
+    .hero-main {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      height: auto;
+      flex: 1;
+      margin-top: 0;
+      padding: 2px 0 4px;
+    }
+
+    .hero-copy { flex: none; padding-right: 0; }
+
+    .hero-label { color: var(--hero-muted); }
+
+    .hero-time {
+      margin-top: 3px;
+      font-size: 44px;
+      color: var(--hero-text);
+    }
+
+    .hero-node {
+      justify-content: center;
+      margin-top: 7px;
+      color: var(--hero-text);
+    }
+
+    .hero-flag {
+      height: 19px;
+      padding: 0 5px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--hero-border);
+      color: var(--hero-text);
+    }
+
+    .hero-lat {
+      padding: 2px 7px;
+      background: var(--surface);
+      border: 1px solid var(--hero-border);
+      color: var(--hero-primary-ink);
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .hero-btn {
+      height: 46px;
+      border-radius: 14px;
+      background: var(--lime);
+      color: var(--lime-ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: .2px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .hero-btn svg.ico { width: 17px; height: 17px; stroke-width: 2.1; }
+
+    .traffic-row {
+      display: flex;
+      gap: 9px;
+      margin-top: 9px;
+      height: 62px;
+    }
+
+    .traffic-card {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 10px 7px;
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .traffic-card .metric-top {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .traffic-card .metric-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .traffic-card .metric-label svg.ico { width: 11px; height: 11px; stroke-width: 2.1; }
+    .traffic-card .metric-label.up { color: var(--sky-ink); }
+    .traffic-card .metric-label.down { color: var(--coral-ink); }
+
+    .traffic-card .metric-value {
+      font-family: "Bahnschrift", "DIN Alternate", sans-serif;
+      font-size: 17px;
+      line-height: 1;
+      font-weight: 700;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .traffic-card .metric-value small {
+      font-family: "Noto Sans SC", "Microsoft YaHei UI", sans-serif;
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-left: 2px;
+    }
+
+    .traffic-card .metric-spark {
+      width: 100%;
+      height: 16px;
+      display: block;
+      margin-top: 2px;
+    }
+
+    /* dock — light M3-style floating bar */
+    .dock {
+      background: var(--nav-bg);
+      border: 1px solid var(--nav-border);
+      box-shadow: 0 6px 18px rgba(15, 36, 56, .08);
+    }
+
+    .nav-item { color: var(--nav-muted); }
+
+    .nav-item.active {
+      background: var(--nav-active-bg);
+      color: var(--nav-active-ink);
+    }
+
+    /* monogram brand mark */
+    .brand-mark, .brand-tile {
+      background: var(--lime);
+      color: var(--lime-ink);
+    }
+
+    .brand-s {
+      font-family: "Bahnschrift", "DIN Alternate", sans-serif;
+      font-size: 21px;
+      line-height: 1;
+      font-weight: 800;
+      letter-spacing: -.5px;
+    }
+
+    .brand-tile .brand-s { font-size: 24px; }
+
+    /* flat surfaces with crisp borders */
+    .card, .icon-btn, .search, .seg, .theme-select, .pill-btn { box-shadow: none; }
+    .card { border-radius: 20px; }
+
+    .pill-btn {
+      background: var(--surface);
+      border-color: var(--line-soft);
+    }
+
+    .pill-btn.danger {
+      color: var(--rose-ink);
+      border-color: var(--rose-line);
+      background: var(--rose-soft);
+    }
+
+    /* primary blue selected states */
+    .chip.active, .seg-item.active, .seg-tab.active, .theme-option.active {
+      background: var(--lime);
+      color: var(--lime-ink);
+    }
+
+    .switch { background: var(--surface3); border-color: var(--line); }
+    .switch:after { background: var(--surface); }
+    .switch.on { background: var(--toggle-on); border-color: transparent; }
+    .switch.on:after { background: var(--toggle-knob); }
+
+    .node-row.selected {
+      background: var(--lime-soft);
+      box-shadow: inset 0 0 0 1px var(--lime-line);
+    }
+
+    .node-row.selected .code-tile {
+      background: var(--surface);
+      color: var(--forest);
+    }
+
+    /* custom two-tone icon accents */
+    .phone { --icon-accent: #7cc4f2; }
+    .phone.dark { --icon-accent: #8fd0ff; }
+    .t-ok { --icon-accent: #58c4a8; }
+    .t-sky { --icon-accent: #7cc4f2; }
+    .t-sand { --icon-accent: #e0b25e; }
+    .t-rose { --icon-accent: #e58b9b; }
+    .t-orange { --icon-accent: #f09a6c; }
+    .t-lime, .t-ice { --icon-accent: #7cc4f2; }
+    .t-gray { --icon-accent: #b9cfe0; }
+    .phone.dark .t-ok { --icon-accent: #8be3cb; }
+    .phone.dark .t-sky, .phone.dark .t-lime, .phone.dark .t-ice { --icon-accent: #9ad8ff; }
+    .phone.dark .t-sand { --icon-accent: #f0cf96; }
+    .phone.dark .t-rose { --icon-accent: #f7a9b8; }
+    .phone.dark .t-orange { --icon-accent: #ffb694; }
+    .phone.dark .t-gray { --icon-accent: #a9c2d6; }
+
+    .chip.active, .seg-item.active, .seg-tab.active, .theme-option.active {
+      --icon-accent: currentColor;
+    }
+
+    /* flag emoji icons */
+    .flag-ico {
+      line-height: 0;
+      display: inline-grid;
+      place-items: center;
+    }
+
+    .flag-ico svg { display: block; width: 24px; height: 18px; }
+
+    .code-tile.flag-ico { background: var(--surface2); color: var(--ink2); }
+    .code-tile.tile-sand-code.flag-ico { background: var(--sand-soft); }
+    .node-row.selected .code-tile.flag-ico { background: var(--surface); }
+    .code-tile.flag-ico svg { width: 23px; height: 17px; }
+
+    .hero-flag.flag-ico, .flag-badge.flag-ico, .conn-flag.flag-ico {
+      padding: 0;
+      height: auto;
+      border: none;
+      background: transparent;
+      border-radius: 0;
+    }
+
+    .hero-flag.flag-ico svg { width: 22px; height: 16px; }
+    .flag-badge.flag-ico svg { width: 22px; height: 16px; }
+    .conn-flag.flag-ico svg { width: 21px; height: 16px; }
+
+    /* calmer typography: sans for small copy, Bahnschrift for numbers */
+    .brand-sub, .app-ver, .ip-sub, .hero-code {
+      font-family: "Noto Sans SC", "Microsoft YaHei UI", sans-serif;
+      letter-spacing: 0;
+    }
+
+    .code-tile, .flag-badge, .hero-flag, .conn-flag, .lat, .ip-value,
+    .spec-value.mono, .row-ico.txt, .summary-metric b, .conn-stats .up,
+    .conn-stats .down {
+      font-family: "Bahnschrift", "DIN Alternate", sans-serif;
+      font-weight: 700;
+      letter-spacing: 0;
+    }
+
+    .ip-value { font-size: 14px; }
+
+    .conn-stats .up, .conn-stats .down { font-weight: 600; }
+
+    /* ============ SEA GLASS · RICHER PASS ============ */
+    .phone {
+      --wash: #dceefc;
+      --card-shadow: 0 3px 12px rgba(21, 78, 134, .07);
+      background: linear-gradient(180deg, var(--wash) 0%, var(--paper) 210px);
+    }
+
+    .phone.dark {
+      --wash: #12314e;
+      --card-shadow: 0 3px 12px rgba(0, 0, 0, .24);
+    }
+
+    .card {
+      border-color: #d2e4f2;
+      box-shadow: var(--card-shadow);
+    }
+
+    .phone.dark .card { border-color: var(--line-soft); }
+
+    /* hero: sea-glass sky gradient, white node pill, gradient CTA, layered waves */
+    .hero {
+      background: linear-gradient(162deg, #e9f6ff 0%, #d8eefc 52%, #c9e6fa 100%);
+      border-color: #b9dbf4;
+      box-shadow: 0 8px 22px rgba(27, 114, 196, .12);
+    }
+
+    .phone.dark .hero {
+      background: linear-gradient(162deg, #1a4369 0%, #153a5c 60%, #12314e 100%);
+      border-color: #2a587f;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, .25);
+    }
+
+    .phone.dark .hero-art path { opacity: .16; }
+    .phone.dark .hero-art circle { opacity: .3; }
+
+    .hero .status-pill {
+      background: var(--ok-soft);
+      border-color: transparent;
+      color: var(--ok);
+    }
+
+    .hero .status-pill i {
+      background: var(--ok);
+      box-shadow: 0 0 0 3px rgba(23, 110, 89, .13);
+    }
+
+    .hero-code {
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .74);
+      font-size: 10px;
+    }
+
+    .phone.dark .hero-code { background: rgba(255, 255, 255, .10); }
+
+    .hero-node {
+      height: 34px;
+      margin-top: 7px;
+      padding: 4px 10px 4px 9px;
+      gap: 7px;
+      background: var(--surface);
+      border: 1px solid #c6e0f4;
+      border-radius: 999px;
+      box-shadow: 0 2px 7px rgba(27, 114, 196, .10);
+    }
+
+    .hero-node .hero-lat {
+      background: var(--lime-soft);
+      border: none;
+    }
+
+    .hero-btn {
+      background: linear-gradient(180deg, #2176c6 0%, #1b72c4 100%);
+      box-shadow: 0 6px 14px rgba(27, 114, 196, .28), inset 0 1px 0 rgba(255, 255, 255, .18);
+    }
+
+    .phone.dark .hero-btn {
+      background: linear-gradient(180deg, #86ceff 0%, #6ec1ff 100%);
+      box-shadow: 0 6px 14px rgba(0, 0, 0, .25);
+    }
+
+    /* tinted traffic cards */
+    .traffic-card.up {
+      background: linear-gradient(160deg, #f4faff 0%, #dcedfb 100%);
+      border-color: #c3dff4;
+    }
+
+    .traffic-card.down {
+      background: linear-gradient(160deg, #fff8f4 0%, #fde6da 100%);
+      border-color: #f4d0be;
+    }
+
+    .phone.dark .traffic-card.up { background: var(--surface2); border-color: var(--line-soft); }
+    .phone.dark .traffic-card.down { background: rgba(255, 154, 120, .10); border-color: rgba(255, 154, 120, .28); }
+
+    /* current line */
+    .line-card {
+      background: linear-gradient(120deg, #eaf5fe 0%, #ffffff 78%);
+      border-color: #cfe3f4;
+    }
+
+    .line-card .line-title { font-size: 14.5px; }
+
+    .line-card .chev {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--surface);
+      border: 1px solid #cfe3f4;
+      color: var(--link);
+    }
+
+    .line-card .chev svg.ico { width: 14px; height: 14px; }
+
+    /* home modules: tinted cards with mini icon headers */
+    .module-card.ip {
+      background: linear-gradient(165deg, #ffffff 0%, #edf6fe 100%);
+      border-color: #cfe3f4;
+    }
+
+    .module-card.unlock {
+      background: linear-gradient(165deg, #ffffff 0%, #fff4ed 100%);
+      border-color: #f4d9ca;
+    }
+
+    .module-head { font-weight: 700; color: var(--ink2); }
+
+    .module-label { display: inline-flex; align-items: center; gap: 6px; }
+
+    .mini-ico {
+      width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      flex: none;
+    }
+
+    .mini-ico svg.ico { width: 13px; height: 13px; stroke-width: 1.9; }
+    .mini-ico.sky { background: var(--sky-soft); color: var(--sky-ink); --icon-accent: #7cc4f2; }
+    .mini-ico.coral { background: var(--coral-soft); color: var(--coral-ink); --icon-accent: #f09a6c; }
+
+    .module-head > svg.ico { color: var(--subtle); }
+
+    .ip-country { gap: 5px; }
+
+    .ip-tag {
+      margin-left: auto;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--ok-soft);
+      color: var(--ok);
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .ip-value { font-size: 15px; }
+
+    /* kernel: tinted sea-glass panel with white spec tiles */
+    .kernel-card {
+      background: linear-gradient(160deg, #e9f5fe 0%, #d9ecfb 100%);
+      border-color: #bddcf3;
+    }
+
+    .phone.dark .kernel-card {
+      background: linear-gradient(160deg, #173553 0%, #122435 100%);
+      border-color: #2a455e;
+    }
+
+    .kernel-state {
+      background: var(--surface);
+      border: 1px solid #cfe3f4;
+    }
+
+    .phone.dark .kernel-state { border-color: var(--line); }
+
+    .kernel-restart {
+      border-color: #c6dff4;
+      box-shadow: 0 1px 3px rgba(21, 78, 134, .10);
+    }
+
+    .spec {
+      background: var(--surface);
+      border: 1px solid #d9e9f6;
+      box-shadow: 0 1px 2px rgba(21, 78, 134, .05);
+    }
+
+    .phone.dark .spec { border-color: var(--line-soft); }
+
+    /* dock: filled primary active pill */
+    .dock {
+      border-color: #cfe2f1;
+      box-shadow: 0 8px 22px rgba(21, 78, 134, .12);
+    }
+
+    .nav-item.active {
+      background: linear-gradient(180deg, #2176c6 0%, #1b72c4 100%);
+      color: #ffffff;
+      box-shadow: 0 3px 8px rgba(27, 114, 196, .28);
+      --icon-accent: currentColor;
+    }
+
+    .phone.dark .nav-item.active {
+      background: linear-gradient(180deg, #86ceff 0%, #6ec1ff 100%);
+      color: #06243d;
+      box-shadow: none;
+    }
+
+    .icon-btn { border-color: #cfe3f1; background: rgba(255, 255, 255, .94); }
+    .search { border-color: #cfe3f1; }
+
+    .icon-btn.primary {
+      background: linear-gradient(180deg, #2176c6 0%, #1b72c4 100%);
+      border-color: transparent;
+      color: #ffffff;
+      box-shadow: 0 3px 8px rgba(27, 114, 196, .25);
+    }
+
+    /* section labels with blue accent */
+    .section-head { margin: 13px 4px 6px; }
+
+    .section-head h3 {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--ink2);
+    }
+
+    .section-head h3:before {
+      content: "";
+      width: 4px;
+      height: 12px;
+      border-radius: 3px;
+      background: var(--lime);
+      flex: none;
+    }
+
+    .section-chip {
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 999px;
+      background: var(--sky-soft);
+      border: 1px solid var(--sky-line);
+      color: var(--on-lime-soft);
+      display: inline-flex;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .section-chip.ok { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
+
+    /* segmented controls: tonal container + gradient primary pill */
+    .seg, .theme-select { background: var(--surface2); border-color: transparent; }
+
+    .seg-item.active, .chip.active, .theme-option.active, .seg-tab.active {
+      background: linear-gradient(180deg, #2176c6 0%, #1b72c4 100%);
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(27, 114, 196, .22);
+      --icon-accent: currentColor;
+    }
+
+    .phone.dark .seg-item.active, .phone.dark .chip.active,
+    .phone.dark .theme-option.active, .phone.dark .seg-tab.active {
+      background: linear-gradient(180deg, #86ceff 0%, #6ec1ff 100%);
+      color: #06243d;
+      box-shadow: none;
+    }
+
+    .chip.active .count { opacity: 1; }
+
+    /* nodes: selected accent bar + latency pills */
+    .node-row.selected {
+      background: linear-gradient(90deg, #d9ecfb 0%, #e9f5fe 100%);
+      box-shadow: inset 3px 0 0 var(--lime), inset 0 0 0 1px var(--lime-line);
+    }
+
+    .lat { padding: 3px 7px; border-radius: 999px; font-size: 10.5px; }
+    .lat.good { background: var(--ok-soft); color: var(--ok); }
+    .lat.mid { background: var(--sand-soft); color: var(--sand-ink); }
+
+    /* switch depth */
+    .switch.on { box-shadow: inset 0 1px 2px rgba(8, 40, 72, .18); }
+    .switch.on:after { box-shadow: 0 1px 2px rgba(8, 40, 72, .24); }
+
+    /* settings */
+    .app-card {
+      background: linear-gradient(120deg, #edf7ff 0%, #ffffff 70%);
+      border-color: #cfe3f4;
+    }
+
+    .brand-mark, .brand-tile {
+      background: linear-gradient(160deg, #2f8cdc 0%, #1b72c4 100%);
+      box-shadow: 0 3px 8px rgba(27, 114, 196, .22);
+    }
+
+    .phone.dark .brand-mark, .phone.dark .brand-tile {
+      background: linear-gradient(160deg, #86ceff 0%, #6ec1ff 100%);
+      box-shadow: none;
+    }
+
+    .update-chip { background: linear-gradient(180deg, #eaf5ff 0%, #d9ecfb 100%); }
+
+    /* connections dark summary */
+    .conn-summary {
+      background: linear-gradient(160deg, #183956 0%, #132a40 100%);
+      border-color: #284b68;
+    }
+
+    /* flags: standalone, no tile background */
+    .code-tile.flag-ico,
+    .code-tile.tile-sand-code.flag-ico,
+    .node-row.selected .code-tile.flag-ico {
+      background: transparent;
+    }
+
+    .code-tile.flag-ico {
+      width: 34px;
+      height: 26px;
+      border-radius: 0;
+    }
+
+    .code-tile.sm.flag-ico { width: 32px; height: 24px; }
+    .code-tile.flag-ico svg { width: 28px; height: 20px; }
+
+    /* keep a little breathing room above the dock */
+    .home-modules { height: 114px; }
+    .spec { padding: 5px 9px 6px; }
+    .set-row { height: 43px; }
+    .section-head { margin: 11px 4px 6px; }
+
+    /* unlock test detail screen */
+    .head-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+    .unlock-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 24px;
+      background: linear-gradient(160deg, #eef7ff 0%, #d9edfc 100%);
+      border: 1px solid #bfdff5;
+      box-shadow: var(--card-shadow);
+    }
+
+    .phone.dark .unlock-summary {
+      background: linear-gradient(160deg, #173553 0%, #122435 100%);
+      border-color: #2a455e;
+    }
+
+    .us-copy { min-width: 0; }
+
+    .us-route {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink2);
+      white-space: nowrap;
+    }
+
+    .us-route .qflag { width: 20px; height: 20px; }
+
+    .us-score {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      margin-top: 5px;
+    }
+
+    .us-num {
+      font-family: "Bahnschrift", "DIN Alternate", sans-serif;
+      font-size: 38px;
+      line-height: 1;
+      font-weight: 800;
+      letter-spacing: -.5px;
+      color: var(--ink);
+    }
+
+    .us-total { font-size: 12px; font-weight: 700; color: var(--ink2); white-space: nowrap; }
+    .us-note { margin-top: 4px; font-size: 10.5px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+
+    .us-ring {
+      position: relative;
+      width: 84px;
+      height: 84px;
+      flex: none;
+      display: grid;
+      place-items: center;
+    }
+
+    .us-ring svg { width: 84px; height: 84px; display: block; }
+
+    .us-ring-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .us-ring-label b {
+      font-family: "Bahnschrift", "DIN Alternate", sans-serif;
+      font-size: 19px;
+      line-height: 1;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .us-ring-label span { margin-top: 2px; font-size: 9px; font-weight: 600; color: var(--muted); }
+
+    .unlock-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .svc-card {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      height: 54px;
+      padding: 0 8px 0 9px;
+      border-radius: 16px;
+      background: linear-gradient(165deg, #ffffff 0%, #f4faff 100%);
+      border: 1px solid var(--line-soft);
+      box-shadow: 0 2px 8px rgba(21, 78, 134, .05);
+    }
+
+    .phone.dark .svc-card { background: var(--surface); }
+
+    .svc-card.off { background: linear-gradient(165deg, #ffffff 0%, #f7f9fb 100%); }
+
+    .svc-ico { width: 32px; height: 32px; display: grid; place-items: center; flex: none; }
+    .svc-ico img { width: 32px; height: 32px; object-fit: contain; display: block; }
+    .svc-card.off .svc-ico img { filter: grayscale(1); opacity: .36; }
+
+    .svc-copy { flex: 1; min-width: 0; }
+
+    .svc-name {
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .svc-meta {
+      margin-top: 2px;
+      font-size: 9px;
+      font-weight: 500;
+      line-height: 1.25;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .svc-state {
+      flex: none;
+      height: 19px;
+      padding: 0 5px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      font-size: 8.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .svc-state.on { background: var(--ok-soft); color: var(--ok); }
+    .svc-state.off { background: var(--rose-soft); color: var(--rose-ink); }
+
+    .unlock-foot {
+      margin-top: 12px;
+      text-align: center;
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    /* board: six phones */
+    .board { width: 2060px; }
+    .phones { grid-template-columns: repeat(6, 296px); gap: 24px; }
+    .slot { width: 296px; height: 642px; }
+    .slot .phone { transform: scale(.759); }
+    .caption { top: 646px; font-size: 10.5px; }
+
+    /* Qure Color (Area) region icons */
+    .qflag { display: block; flex: none; object-fit: contain; }
+    .qflag.md, .qflag.lg { width: 34px; height: 34px; object-fit: contain; }
+    .qflag.sm { width: 24px; height: 24px; object-fit: contain; }
+    .hero-node .qflag { width: 24px; height: 24px; object-fit: contain; }
+    .flag-item img { width: 52px; height: 52px; display: block; }
+
+    /* ============ ICON SHEET (body.icons) ============ */
+    .icons-board { display: none; }
+
+    body.icons {
+      width: 1800px;
+      min-height: 700px;
+      background: var(--board-bg);
+      overflow: hidden;
+    }
+
+    body.icons .board { display: none; }
+
+    body.icons .icons-board {
+      display: block;
+      width: 1800px;
+      padding: 38px 64px 34px;
+    }
+
+    .icons-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 30px;
+      padding: 0 8px;
+    }
+
+    .icons-title {
+      margin: 0;
+      font-size: 38px;
+      line-height: 1.05;
+      letter-spacing: -1px;
+      font-weight: 800;
+      color: var(--board-ink);
+    }
+
+    .icons-sub {
+      margin: 9px 0 0;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: var(--board-muted);
+    }
+
+    .icons-legend {
+      display: flex;
+      gap: 8px;
+      flex: none;
+      padding-bottom: 3px;
+    }
+
+    .icons-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 14px;
+      margin-top: 24px;
+    }
+
+    .ic-card {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      height: 82px;
+      padding: 0 12px;
+      border-radius: 20px;
+      background: var(--board-surface);
+      border: 1px solid #d3e2ee;
+    }
+
+    .ic-tile {
+      width: 48px;
+      height: 48px;
+      border-radius: 15px;
+      display: grid;
+      place-items: center;
+      flex: none;
+    }
+
+    .ic-tile svg.ico { width: 25px; height: 25px; stroke-width: 1.8; }
+    .ic-tile.flag svg { width: 32px; height: 23px; display: block; }
+
+    .ic-tile.sky { background: #d9ecfb; color: #144e86; --icon-accent: #7cc4f2; }
+    .ic-tile.ok { background: #e0f3ee; color: #176e59; --icon-accent: #58c4a8; }
+    .ic-tile.sand { background: #f5e9d3; color: #644611; --icon-accent: #e0b25e; }
+    .ic-tile.rose { background: #f9dfe4; color: #7f2a3a; --icon-accent: #e58b9b; }
+    .ic-tile.coral { background: #fde4da; color: #9c3a1b; --icon-accent: #f09a6c; }
+    .ic-tile.gray { background: #e2eef8; color: #526c82; --icon-accent: #9db9ce; }
+
+    .ic-name {
+      font-size: 13.5px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--board-ink);
+      white-space: nowrap;
+    }
+
+    .ic-use {
+      margin-top: 3px;
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--board-muted);
+      white-space: nowrap;
+    }
+
+    /* bare flag strip (no tile backgrounds) */
+    .flags-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 22px 8px 8px;
+    }
+
+    .flags-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--board-ink);
+    }
+
+    .flags-title i {
+      width: 4px;
+      height: 12px;
+      border-radius: 3px;
+      background: var(--board-primary);
+    }
+
+    .flags-note {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--board-muted);
+    }
+
+    .flags-row {
+      display: grid;
+      grid-template-columns: repeat(16, 1fr);
+      gap: 8px;
+      padding: 2px 0 4px;
+    }
+
+    .flag-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .flag-item svg { width: 46px; height: 33px; display: block; }
+    .flag-item b { font-size: 12px; font-weight: 700; color: var(--board-ink); line-height: 1.15; }
+    .flag-item span { font-size: 9.5px; font-weight: 600; color: var(--board-muted); letter-spacing: .4px; }
+
+    /* ============ SINGLE RENDER MODE ============ */
+    body.single .palette { display: none; }
+
+    body.single {
+      width: 390px;
+      height: 844px;
+      overflow: hidden;
+      background: #0c1a29;
+      background-image: none;
+    }
+
+    body.single .board {
+      width: 390px;
+      min-height: 844px;
+      padding: 0;
+      background: transparent;
+    }
+
+    body.single .board-header,
+    body.single .caption { display: none; }
+
+    body.single .phones { display: block; margin: 0; }
+
+    body.single .slot {
+      display: none;
+      width: 390px;
+      height: 844px;
+    }
+
+    body.single .slot.selected { display: block; }
+
+    body.single .slot.selected .phone {
+      transform: none;
+      border-radius: 0;
+      box-shadow: none;
+    }
+  </style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.8 10.6 12 4l8.2 6.6V19a1.6 1.6 0 0 1-1.6 1.6H5.4A1.6 1.6 0 0 1 3.8 19z"/><path d="M8.2 14c1.2-1 2.5-1 3.8 0s2.6 1 3.8 0"/><path d="M8.2 17.2c1.2-.9 2.5-.9 3.8 0s2.6.9 3.8 0" stroke="var(--icon-accent, currentColor)"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="6.6" rx="2.4"/><rect x="4" y="13.4" width="16" height="6.6" rx="2.4"/><circle cx="8" cy="7.3" r="1" fill="var(--icon-accent, currentColor)" stroke="none"/><circle cx="8" cy="16.7" r="1" fill="var(--icon-accent, currentColor)" stroke="none"/><path d="M11.4 7.3h5.2M11.4 16.7h5.2"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M9.6 8.4H7.2a3.7 3.7 0 0 0 0 7.4h2.4"/><path d="M14.4 8.4h2.4a3.7 3.7 0 0 1 0 7.4h-2.4"/><path d="M8.6 12h6.8"/><circle cx="12" cy="12" r="1.2" fill="var(--icon-accent, currentColor)" stroke="none"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="5.6" cy="6.6" r="2"/><circle cx="18.4" cy="17.4" r="2"/><path d="M7.6 6.6h4a3.4 3.4 0 0 1 3.4 3.4v4a3.4 3.4 0 0 0 3.4 3.4"/><circle cx="18.4" cy="17.4" r=".9" fill="var(--icon-accent, currentColor)" stroke="none"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h7.4M17.6 7H20M4 17h1.6M11.8 17H20"/><circle cx="14.5" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/><circle cx="14.5" cy="7" r=".9" fill="var(--icon-accent, currentColor)" stroke="none"/><circle cx="9" cy="17" r=".9" fill="var(--icon-accent, currentColor)" stroke="none"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3.2v8.6"/><path d="M7.4 6.3a8.2 8.2 0 1 0 9.2 0"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9.5 6.5 5.5 5.5-5.5 5.5"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M19.5 12H5M11 5.8 4.8 12l6.2 6.2"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.2"/><path d="m15.4 15.4 4.2 4.2"/><circle cx="10.8" cy="10.8" r="1.5" fill="var(--icon-accent, currentColor)" stroke="none"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.8 12S6.4 5.8 12 5.8 21.2 12 21.2 12 17.6 18.2 12 18.2 2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.9"/><circle cx="12" cy="12" r="1" fill="var(--icon-accent, currentColor)" stroke="none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.2v13.6M5.2 12h13.6"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.4 2.7 5.4 6 .9-4.3 4.2 1 6-5.4-2.9-5.4 2.9 1-6-4.3-4.2 6-.9z"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M4.4 9.4a11.3 11.3 0 0 1 15.2 0"/><path d="M7.4 12.6a6.8 6.8 0 0 1 9.2 0"/><path d="M10.4 15.7a2.5 2.5 0 0 1 3.2 0"/><circle cx="12" cy="19" r="1" fill="var(--icon-accent, currentColor)" stroke="none"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M3.6 12h16.8M12 3.4a13 13 0 0 1 0 17.2M12 3.4a13 13 0 0 0 0 17.2"/><circle cx="15.8" cy="8.4" r="1.3" fill="var(--icon-accent, currentColor)" stroke="none"/></symbol>
+    <symbol id="i-apps" viewBox="0 0 24 24"><rect x="4" y="4" width="6.4" height="6.4" rx="2"/><rect x="13.6" y="4" width="6.4" height="6.4" rx="2" fill="var(--icon-accent, currentColor)"/><rect x="4" y="13.6" width="6.4" height="6.4" rx="2"/><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="2"/></symbol>
+    <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5.6" rx="6.8" ry="2.9"/><path d="M5.2 5.6v6.2c0 1.6 3 2.9 6.8 2.9s6.8-1.3 6.8-2.9V5.6"/><path d="M5.2 11.8v6.2c0 1.6 3 2.9 6.8 2.9s6.8-1.3 6.8-2.9v-6.2"/><circle cx="8.6" cy="12.3" r=".9" fill="var(--icon-accent, currentColor)" stroke="none"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.2 19.6 6v5.1c0 5-3.3 8.2-7.6 9.7-4.3-1.5-7.6-4.7-7.6-9.7V6z"/><path d="m9.2 11.9 2.1 2.1 3.9-4.1"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.8 15.2A8.4 8.4 0 0 1 8.8 4.2a8.4 8.4 0 1 0 11 11z"/><circle cx="17" cy="6.6" r="1.2" fill="var(--icon-accent, currentColor)" stroke="none"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="var(--icon-accent, currentColor)"/><path d="M12 2.6v2.2M12 19.2v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.6 12h2.2M19.2 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5.4M6.2 11.2 12 5.4l5.8 5.8"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v13.6M6.2 12.8 12 18.6l5.8-5.8"/></symbol>
+    <symbol id="i-unlink" viewBox="0 0 24 24"><path d="M9.4 14.6 7.8 16.2a4 4 0 0 1-5.7-5.7l1.6-1.6"/><path d="m14.6 9.4 1.6-1.6a4 4 0 0 1 5.7 5.7l-1.6 1.6"/><path d="m8.2 8.2 7.6 7.6"/></symbol>
+    <symbol id="i-block" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="m5.9 5.9 12.2 12.2"/><circle cx="12" cy="12" r="1.3" fill="var(--icon-accent, currentColor)" stroke="none"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.6 5.9v12.2a.9.9 0 0 0 1.4.8l9.5-6.1a.9.9 0 0 0 0-1.6L10 5.1a.9.9 0 0 0-1.4.8z" fill="var(--icon-accent, currentColor)"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M20.6 3.6 10.4 13.8"/><path d="m20.6 3.6-6.5 16.8-3.9-6.6-6.6-3.9z" fill="var(--icon-accent, currentColor)"/></symbol>
+    <symbol id="i-sync" viewBox="0 0 24 24"><path d="M19.6 7.4V12h-4.6"/><path d="M4.4 16.6V12h4.6"/><path d="M17.9 9.2A6.8 6.8 0 0 0 6.7 7L4.4 11"/><path d="M6.1 14.8A6.8 6.8 0 0 0 17.3 17l2.3-4"/></symbol>
+    <symbol id="i-restart" viewBox="0 0 24 24"><path d="M19.8 11.2A8 8 0 1 0 17.6 17"/><path d="M19.8 4.6v6.6h-6.6"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3.2c3.4 4 6 7.1 6 10.5a6 6 0 0 1-12 0c0-3.4 2.6-6.5 6-10.5z"/><path d="M9.6 14.3c.2 1.1 1 1.9 2.1 2.1" stroke="var(--icon-accent, currentColor)"/></symbol>
+  </defs>
+</svg>
+
+<main class="board">
+  <header class="board-header">
+    <div>
+      <div class="board-kicker"><i></i>SBC-BOX · 主题概念 06 · 浅蓝配色</div>
+      <h1 class="board-title">海盐 <span class="en">Sea Glass</span></h1>
+      <p class="board-subtitle">原创浅蓝主题：海盐蓝渐变纸面、着色卡片、浅色居中连接卡与双色流量卡；保留出口 IP、解锁测试与内核模块，地区图标与解锁详情引用 Qure 图标集。</p>
+    </div>
+    <div class="board-notes">
+      <span class="note-pill">海盐蓝 + 珊瑚橙</span>
+      <span class="note-pill">浅色居中连接卡</span>
+      <span class="note-pill">Qure 图标集</span>
+    </div>
+  </header>
+
+  <section class="phones">
+    <!-- 01 HOME -->
+    <div class="slot" data-screen="home">
+      <div class="phone">
+        <div class="status-bar"><span>9:41</span><span class="island"></span><span class="status-icons"><span class="signal"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"></span></span></div>
+        <div class="screen"><div class="scroll">
+          <div class="brand-head">
+            <div class="brand-mark"><span class="brand-s">S</span></div>
+            <div class="brand-copy">
+              <div class="brand-name">SBC-BOX</div>
+              <div class="brand-sub">sing-box 1.14.10 · arm64-v8a</div>
+            </div>
+            <div class="icon-btn"><svg class="ico"><use href="#i-sync"/></svg></div>
+          </div>
+
+          <section class="hero">
+            <svg class="hero-art" viewBox="0 0 358 218" preserveAspectRatio="none" aria-hidden="true">
+              <circle cx="304" cy="132" r="20" fill="#ffb48c" opacity=".85"/>
+              <path d="M0 152 C52 138 108 164 180 152 C252 140 300 144 358 130 V218 H0 Z" fill="#c3e4f9" opacity=".72"/>
+              <path d="M0 170 C64 156 128 182 202 170 C268 160 316 164 358 152 V218 H0 Z" fill="#b0dcf6" opacity=".85"/>
+              <path d="M0 190 C68 178 134 200 208 188 C274 178 322 180 358 170 V218 H0 Z" fill="#9bd1f1" opacity=".8"/>
+            </svg>
+            <div class="hero-inner">
+              <div class="hero-top">
+                <span class="status-pill"><i></i>已连接</span>
+                <span class="hero-code">TUN 01 / 172.19.0.2</span>
+              </div>
+              <div class="hero-main">
+                <div class="hero-label">已连接时长</div>
+                <div class="hero-time">02:14:36</div>
+                <div class="hero-node">
+                  <img class="qflag" src="flags/Japan.png" alt="日本">
+                  <span>东京 01</span>
+                  <span class="hero-lat">42 ms</span>
+                </div>
+              </div>
+              <div class="hero-btn"><svg class="ico"><use href="#i-power"/></svg>断开连接</div>
+            </div>
+          </section>
+
+          <div class="traffic-row">
+            <div class="traffic-card card up">
+              <div class="metric-top">
+                <span class="metric-label up"><svg class="ico"><use href="#i-arrow-up"/></svg>上传</span>
+                <span class="metric-value">128 <small>KB/s</small></span>
+              </div>
+              <svg class="metric-spark" viewBox="0 0 140 18" preserveAspectRatio="none" aria-hidden="true">
+                <polyline points="0,13 9,10 18,12 27,7 36,11 45,9 54,6 63,12 72,8 81,5 90,10 99,7 108,11 117,8 126,6 140,9" fill="none" stroke="#2f8fe0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <div class="traffic-card card down">
+              <div class="metric-top">
+                <span class="metric-label down"><svg class="ico"><use href="#i-arrow-down"/></svg>下载</span>
+                <span class="metric-value">2.4 <small>MB/s</small></span>
+              </div>
+              <svg class="metric-spark" viewBox="0 0 140 18" preserveAspectRatio="none" aria-hidden="true">
+                <polyline points="0,12 9,13 18,9 27,10 36,7 45,11 54,8 63,6 72,9 81,5 90,7 99,10 108,6 117,8 126,5 140,7" fill="none" stroke="#e2673f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="line-card card">
+            <img class="qflag lg" src="flags/Japan.png" alt="日本">
+            <div class="line-copy">
+              <div class="line-title">当前线路 · 东京 01</div>
+              <div class="line-meta">VLESS · 42 ms · 规则分流</div>
+            </div>
+            <span class="chev"><svg class="ico"><use href="#i-chevron"/></svg></span>
+          </div>
+
+          <div class="home-modules">
+            <div class="module-card card ip">
+              <div class="module-head"><span class="module-label"><span class="mini-ico sky"><svg class="ico"><use href="#i-globe"/></svg></span>出口 IP</span><svg class="ico"><use href="#i-eye"/></svg></div>
+              <div class="ip-body">
+                <div class="ip-country"><img class="qflag sm" src="flags/Japan.png" alt="日本"><span>日本</span><span class="ip-tag">原生</span></div>
+                <div class="ip-value">103.215.24.•</div>
+                <div class="ip-sub">AS4713 · NTT Communications</div>
+              </div>
+            </div>
+            <div class="module-card card unlock">
+              <div class="module-head"><span class="module-label"><span class="mini-ico coral"><svg class="ico"><use href="#i-play"/></svg></span>解锁测试</span><svg class="ico"><use href="#i-chevron"/></svg></div>
+              <div class="unlock-body">
+                <div class="unlock-score"><span class="unlock-num">10</span><span class="unlock-unit">/ 13 项支持</span></div>
+                <div class="unlock-bars" aria-hidden="true">
+                  <div class="unlock-row"><i class="u-ok"></i><i class="u-ok"></i><i class="u-ok"></i><i class="u-ok"></i><i class="u-ok"></i><i class="u-ok"></i><i class="u-sand"></i></div>
+                  <div class="unlock-row"><i class="u-ok"></i><i class="u-ok"></i><i class="u-ok"></i><i class="u-ok"></i><i class="u-rose"></i><i class="u-none"></i><i class="u-empty"></i></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kernel-card card">
+            <div class="kernel-top">
+              <div class="kernel-ico t-ice"><svg class="ico"><use href="#i-sync"/></svg></div>
+              <div class="kernel-title">sing-box 内核</div>
+              <span class="kernel-state"><i></i>运行中</span>
+              <span class="kernel-restart"><svg class="ico"><use href="#i-restart"/></svg></span>
+            </div>
+            <div class="kernel-specs">
+              <div class="spec"><div class="spec-label">内核版本</div><div class="spec-value">v1.14.10</div></div>
+              <div class="spec"><div class="spec-label">混合代理端口</div><div class="spec-value mono">2080</div></div>
+              <div class="spec"><div class="spec-label">虚拟网卡地址</div><div class="spec-value mono">172.19.0.2</div></div>
+              <div class="spec"><div class="spec-label">规则数量</div><div class="spec-value">2,431</div></div>
+            </div>
+          </div>
+        </div></div>
+        <nav class="dock">
+          <div class="nav-item active"><svg class="ico"><use href="#i-home"/></svg><span>首页</span></div>
+          <div class="nav-item"><svg class="ico"><use href="#i-server"/></svg><span>节点</span></div>
+          <div class="nav-item"><svg class="ico"><use href="#i-link"/></svg><span>连接</span></div>
+          <div class="nav-item"><svg class="ico"><use href="#i-route"/></svg><span>分流</span></div>
+          <div class="nav-item"><svg class="ico"><use href="#i-sliders"/></svg><span>设置</span></div>
+        </nav>
+        <div class="gesture"></div>
+      </div>
+      <div class="caption">01 · 首页 · 浅色 — 居中连接卡、双色流量卡与功能模块</div>
+    </div>
+
+    <!-- 02 NODES -->
+    <div class="slot" data-screen="nodes">
+      <div class="phone">
+        <div class="status-bar"><span>9:41</span><span class="island"></span><span class="status-icons"><span class="signal"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"></span></span></div>
+        <div class="screen"><div class="scroll">
+          <div class="screen-head">
+            <div>
+              <div class="screen-title">节点</div>
+              <div class="screen-sub">订阅分组与线路列表</div>
+            </div>
+            <div class="head-actions">
+              <div class="icon-btn"><svg class="ico"><use href="#i-search"/></svg></div>
+              <div class="icon-btn primary"><svg class="ico"><use href="#i-plus"/></svg></div>
+            </div>
+          </div>
+
+          <div class="search"><svg class="ico"><use href="#i-search"/></svg><span>搜索名称、地区或协议</span></div>
+
+          <div class="chip-row">
+            <span class="chip active">机场 A <span class="count">18</span></span>
+            <span class="chip">备用 <span class="count">6</span></span>
+            <span class="chip add"><svg class="ico"><use href="#i-plus"/></svg></span>
+          </div>
+
+          <div class="list-meta"><strong>18 个节点</strong><span>12 分钟前更新</span></div>
+
+          <div class="node-card card">
+            <div class="node-row selected">
+              <img class="qflag md" src="flags/Japan.png" alt="日本">
+              <div class="node-copy"><div class="node-name">东京 01</div><div class="node-meta">VLESS · 日本</div></div>
+              <span class="lat good">42 ms</span>
+              <span class="star on"><svg class="ico"><use href="#i-star"/></svg></span>
+            </div>
+            <div class="node-row">
+              <img class="qflag md" src="flags/Japan.png" alt="日本">
+              <div class="node-copy"><div class="node-name">东京 02</div><div class="node-meta">VMess · 日本</div></div>
+              <span class="lat good">56 ms</span>
+              <span class="star on"><svg class="ico"><use href="#i-star"/></svg></span>
+            </div>
+            <div class="node-row">
+              <img class="qflag md" src="flags/Japan.png" alt="日本">
+              <div class="node-copy"><div class="node-name">大阪 01</div><div class="node-meta">VLESS · 日本</div></div>
+              <span class="lat good">61 ms</span>
+              <span class="star on"><svg class="ico"><use href="#i-star"/></svg></span>
+            </div>
+            <div class="node-row">
+              <img class="qflag md" src="flags/Singapore.png" alt="新加坡">
+              <div class="node-copy"><div class="node-name">新加坡 01</div><div class="node-meta">Trojan · 新加坡</div></div>
+              <span class="lat good">68 ms</span>
+              <span class="star on"><svg class="ico"><use href="#i-star"/></svg></span>
+            </div>
+            <div class="node-row">
+              <img class="qflag md" src="flags/Singapore.png" alt="新加坡">
+              <div class="node-copy"><div class="node-name">新加坡 02</div><div class="node-meta">Trojan · 新加坡</div></div>
+              <span class="lat good">74 ms</span>
+              <span class="star on"><svg class="ico"><use href="#i-star"/></svg></span>
+            </div>
+            <div class="node-row">
+              <img class="qflag md" src="flags/Korea.png" alt="韩国">
+              <div class="node-copy"><div class="node-name">首尔 01</div><div class="node-meta">VLESS · 韩国</div></div>
+              <span class="lat good">89 ms</span>
+              <span class="star"><svg class="ico"><use href="#i-star"/></svg></span>
+            </div>
+            <div class="node-row">
+              <img class="qflag md" src="flags/Hong_Kong.png" alt="香港">
+              <div class="node-copy"><div class="node-name">香港 03</div><div class="node-meta">Hysteria2 · 香港</div></div>
+              <span class="lat good">38 ms</span>
+              <span class="star"><svg class="ico"><use href="#i-star"/></svg></span>
+            </div>
+            <div class="node-row">
+              <img class="qflag md" src="flags/Taiwan.png" alt="台湾">
+              <div class="node-copy"><div class="node-name">台北 01</div><div class="node-meta">VLESS · 台湾</div></div>
+              <span class="lat good">36 ms</span>
+              <span class="star"><svg class="ico"><use href="#i-star"/></svg></span>
+            </div>
+            <div class="node-row">
+              <img class="qflag md" src="flags/United_States.png" alt="美国">
+              <div class="node-copy"><div class="node-name">洛杉矶 01</div><div class="node-meta">VLESS · 美国</div></div>
+              <span class="lat mid">138 ms</span>
+              <span class="star"><svg class="ico"><use href="#i-star"/></svg></span>
+            </div>
+          </div>
+        </div></div>
+        <nav class="dock">
+          <div class="nav-item"><svg class="ico"><use href="#i-home"/></svg><span>首页</span></div>
+          <div class="nav-item active"><svg class="ico"><use href="#i-server"/></svg><span>节点</span></div>
+          <div class="nav-item"><svg class="ico"><use href="#i-link"/></svg><span>连接</span></div>
+          <div class="nav-item"><svg class="ico"><use href="#i-route"/></svg><span>分流</span></div>
+          <div class="nav-item"><svg class="ico"><use href="#i-sliders"/></svg><span>设置</span></div>
+        </nav>
+        <div class="gesture"></div>
+      </div>
+      <div class="caption">02 · 节点 · 浅色 — 海盐蓝选中态与清晰列表</div>
+    </div>
+
+    <!-- 03 CONNECTIONS (dark) -->
+    <div class="slot" data-screen="connections">
+      <div class="phone dark">
+        <div class="status-bar"><span>9:41</span><span class="island"></span><span class="status-icons"><span class="signal"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"></span></span></div>
+        <div class="screen"><div class="scroll">
+          <div class="screen-head">
+            <div>
+              <div class="screen-title">连接</div>
+              <div class="screen-sub">实时流量与活动连接</div>
+            </div>
+            <div class="head-actions">
+              <span class="pill-btn danger"><svg class="ico"><use href="#i-unlink"/></svg>全部断开</span>
+            </div>
+          </div>
+
+          <div class="conn-summary card">
+            <div class="conn-top">
+              <div class="seg-tabs">
+                <div class="seg-tab active">已连接 <span class="num">36</span></div>
+                <div class="seg-tab">已断开 <span class="num">50</span></div>
+              </div>
+              <span class="conn-node"><img class="qflag sm" src="flags/Japan.png" alt="日本">东京 01</span>
+            </div>
+            <div class="conn-divider"></div>
+            <div class="conn-metrics">
+              <span class="summary-metric up"><i></i>上传 <b>232 KB</b></span>
+              <span class="summary-metric down"><i></i>下载 <b>1.4 MB</b></span>
+              <span class="mini-bars" aria-hidden="true">
+                <i style="height:7px"></i><i style="height:13px"></i><i style="height:9px"></i><i style="height:18px"></i><i style="height:11px"></i><i style="height:22px"></i><i style="height:14px"></i><i style="height:19px"></i><i style="height:10px"></i><i style="height:16px"></i>
+              </span>
+            </div>
+          </div>
+
+          <div class="conn-toolbar">
+            <strong>36 条活动连接</strong>
+            <span class="mini-chip">隐藏直连</span>
+          </div>
+
+          <div class="conn-card card">
+            <div class="conn-row">
+              <div class="conn-ico t-sky"><svg class="ico"><use href="#i-globe"/></svg></div>
+              <div class="conn-main"><div class="conn-domain">www.youtube.com</div><div class="conn-meta"><span class="conn-tag">东京 01</span><span>TLS · 代理</span></div></div>
+              <div class="conn-stats"><span class="up">↑ 12 KB</span><span class="down">↓ 1.2 MB</span></div>
+            </div>
+            <div class="conn-row">
+              <div class="conn-ico t-lime"><svg class="ico"><use href="#i-globe"/></svg></div>
+              <div class="conn-main"><div class="conn-domain">rr1---sn.googlevideo.com</div><div class="conn-meta"><span class="conn-tag">东京 01</span><span>TLS · 代理</span></div></div>
+              <div class="conn-stats"><span class="up">↑ 8 KB</span><span class="down">↓ 860 KB</span></div>
+            </div>
+            <div class="conn-row">
+              <div class="conn-ico t-rose"><svg class="ico"><use href="#i-globe"/></svg></div>
+              <div class="conn-main"><div class="conn-domain">api.telegram.org</div><div class="conn-meta"><span class="conn-tag">东京 01</span><span>TLS · 代理</span></div></div>
+              <div class="conn-stats"><span class="up">↑ 3 KB</span><span class="down">↓ 22 KB</span></div>
+            </div>
+            <div class="conn-row">
+              <div class="conn-ico t-sand"><svg class="ico"><use href="#i-globe"/></svg></div>
+              <div class="conn-main"><div class="conn-domain">github.com</div><div class="conn-meta"><span class="conn-tag">东京 01</span><span>TLS · 代理</span></div></div>
+              <div class="conn-stats"><span class="up">↑ 2 KB</span><span class="down">↓ 140 KB</span></div>
+            </div>
+            <div class="conn-row">
+              <div class="conn-ico t-ok"><svg class="ico"><use href="#i-globe"/></svg></div>
+              <div class="conn-main"><div class="conn-domain">www.google.com</div><div class="conn-meta"><span class="conn-tag">东京 01</span><span>TLS · 代理</span></div></div>
+              <div class="conn-stats"><span class="up">↑ 1.4 KB</span><span class="down">↓ 96 KB</span></div>
+            </div>
+            <div class="conn-row">
+              <div class="conn-ico t-gray"><svg class="ico"><use href="#i-globe"/></svg></div>
+              <div class="conn-main"><div class="conn-domain">www.baidu.com</div><div class="conn-meta"><span class="conn-tag direct">直连</span><span>TLS · 国内</span></div></div>
+              <div class="conn-stats"><span class="up">↑ 1 KB</span><span class="down">↓ 64 KB</span></div>
+            </div>
+            <div class="conn-row">
+              <div class="conn-ico t-orange"><svg class="ico"><use href="#i-globe"/></svg></div>
+              <div class="conn-main"><div class="conn-domain">update.googleapis.com</div><div class="conn-meta"><span class="conn-tag">东京 01</span><span>TLS · 代理</span></div></div>
+              <div class="conn-stats"><span class="up">↑ 0.8 KB</span><span class="down">↓ 18 KB</span></div>
+            </div>
+          </div>
+        </div></div>
+        <nav class="dock">
+          <div class="nav-item"><svg class="ico"><use href="#i-home"/></svg><span>首页</span></div>
+          <div class="nav-item"><svg class="ico"><use href="#i-server"/></svg><span>节点</span></div>
+          <div class="nav-item active"><svg class="ico"><use href="#i-link"/></svg><span>连接</span></div>
+          <div class="nav-item"><svg class="ico"><use href="#i-route"/></svg><span>分流</span></div>
+          <div class="nav-item"><svg class="ico"><use href="#i-sliders"/></svg><span>设置</span></div>
+        </nav>
+        <div class="gesture"></div>
+      </div>
+      <div class="caption">03 · 连接 · 深色 — 晴空蓝与珊瑚橙双色流量</div>
+    </div>
+
+    <!-- 04 ROUTING -->
+    <div class="slot" data-screen="routing">
+      <div class="phone">
+        <div class="status-bar"><span>9:41</span><span class="island"></span><span class="status-icons"><span class="signal"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"></span></span></div>
+        <div class="screen"><div class="scroll">
+          <div class="screen-head">
+            <div>
+              <div class="screen-title">分流</div>
+              <div class="screen-sub">规则分流与策略开关</div>
+            </div>
+            <div class="head-actions">
+              <span class="pill-btn"><svg class="ico"><use href="#i-sync"/></svg>更新规则</span>
+            </div>
+          </div>
+
+          <div class="seg">
+            <div class="seg-item active">规则分流</div>
+            <div class="seg-item">全局代理</div>
+            <div class="seg-item">直接连接</div>
+          </div>
+
+          <div class="section-head"><h3>默认策略</h3><span class="section-chip">6 项开启</span></div>
+          <div class="group-card card">
+            <div class="row">
+              <div class="row-ico t-ok"><svg class="ico"><use href="#i-wifi"/></svg></div>
+              <div class="row-title">局域网与本地域名直连</div>
+              <div class="switch on"></div>
+            </div>
+            <div class="row">
+              <div class="row-ico t-rose"><svg class="ico"><use href="#i-shield"/></svg></div>
+              <div class="row-title">仅拦截 YouTube QUIC</div>
+              <div class="switch on"></div>
+            </div>
+            <div class="row">
+              <div class="row-ico t-rose"><svg class="ico"><use href="#i-block"/></svg></div>
+              <div class="row-title">广告与跟踪</div>
+              <div class="switch on"></div>
+            </div>
+            <div class="row">
+              <div class="row-ico t-sky"><svg class="ico"><use href="#i-play"/></svg></div>
+              <div class="row-title">Google Play 代理</div>
+              <div class="switch on"></div>
+            </div>
+            <div class="row">
+              <div class="row-ico t-sand"><svg class="ico"><use href="#i-globe"/></svg></div>
+              <div class="row-title">中国域名直连</div>
+              <div class="switch on"></div>
+            </div>
+            <div class="row">
+              <div class="row-ico t-sand"><svg class="ico"><use href="#i-globe"/></svg></div>
+              <div class="row-title">中国 IP 直连</div>
+              <div class="switch on"></div>
+            </div>
+          </div>
+
+          <div class="section-head">
+            <h3>自定义规则</h3>
+            <span class="section-action">＋ 新建</span>
+          </div>
+          <div class="group-card card">
+            <div class="row">
+              <div class="row-ico t-lime txt">AI</div>
+              <div class="row-title">AI 服务</div>
+              <span class="row-value">东京 01</span>
+              <div class="switch on"></div>
+            </div>
+            <div class="row">
+              <div class="row-ico t-rose"><svg class="ico"><use href="#i-play"/></svg></div>
+              <div class="row-title">YouTube</div>
+              <span class="row-value">东京 01</span>
+              <div class="switch on"></div>
+            </div>
+            <div class="row">
+              <div class="row-ico t-sky"><svg class="ico"><use href="#i-send"/></svg></div>
+              <div class="row-title">Telegram</div>
+              <span class="row-value">新加坡 02</span>
+              <div class="switch on"></div>
+            </div>
+          </div>
+        </div></div>
+        <nav class="dock">
+          <div class="nav-item"><svg class="ico"><use href="#i-home"/></svg><span>首页</span></div>
+          <div class="nav-item"><svg class="ico"><use href="#i-server"/></svg><span>节点</span></div>
+          <div class="nav-item"><svg class="ico"><use href="#i-link"/></svg><span>连接</span></div>
+          <div class="nav-item active"><svg class="ico"><use href="#i-route"/></svg><span>分流</span></div>
+          <div class="nav-item"><svg class="ico"><use href="#i-sliders"/></svg><span>设置</span></div>
+        </nav>
+        <div class="gesture"></div>
+      </div>
+      <div class="caption">04 · 分流 · 浅色 — 晴空蓝分段与 M3 开关</div>
+    </div>
+
+    <!-- 05 SETTINGS -->
+    <div class="slot" data-screen="settings">
+      <div class="phone">
+        <div class="status-bar"><span>9:41</span><span class="island"></span><span class="status-icons"><span class="signal"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"></span></span></div>
+        <div class="screen"><div class="scroll">
+          <div class="screen-head">
+            <div>
+              <div class="screen-title">设置</div>
+              <div class="screen-sub">连接方式、隐私与外观</div>
+            </div>
+            <div class="head-actions">
+              <span class="pill-btn mono" style="height:28px;padding:0 10px;background:var(--surface);border-color:var(--line-soft);font-size:10.5px;color:var(--muted)">v0.1.88</span>
+            </div>
+          </div>
+
+          <div class="app-card card">
+            <div class="brand-tile"><span class="brand-s">S</span></div>
+            <div class="app-copy">
+              <div class="app-name">SBC-BOX</div>
+              <div class="app-ver">v0.1.88 · sing-box 1.14.10</div>
+            </div>
+            <span class="update-chip">检查更新</span>
+            <span class="chev"><svg class="ico"><use href="#i-chevron"/></svg></span>
+          </div>
+
+          <div class="section-head"><h3>连接方式</h3></div>
+          <div class="group-card card">
+            <div class="row set-row">
+              <div class="row-ico t-ok"><svg class="ico"><use href="#i-route"/></svg></div>
+              <div class="row-title">运行模式</div>
+              <span class="row-value">VPN</span>
+              <span class="chev"><svg class="ico"><use href="#i-chevron"/></svg></span>
+            </div>
+            <div class="row set-row">
+              <div class="row-ico t-sky"><svg class="ico"><use href="#i-globe"/></svg></div>
+              <div class="row-title">代理端口</div>
+              <span class="row-value mono">2080</span>
+              <span class="chev"><svg class="ico"><use href="#i-chevron"/></svg></span>
+            </div>
+            <div class="row set-row">
+              <div class="row-ico t-sand"><svg class="ico"><use href="#i-sliders"/></svg></div>
+              <div class="row-title">TUN 模式</div>
+              <span class="row-value">gVisor</span>
+              <span class="chev"><svg class="ico"><use href="#i-chevron"/></svg></span>
+            </div>
+            <div class="row set-row">
+              <div class="row-ico t-ok"><svg class="ico"><use href="#i-globe"/></svg></div>
+              <div class="row-title">IPv6</div>
+              <span class="row-value">关闭</span>
+              <div class="switch"></div>
+            </div>
+          </div>
+
+          <div class="section-head"><h3>网络与隐私</h3></div>
+          <div class="group-card card">
+            <div class="row set-row">
+              <div class="row-ico t-sky"><svg class="ico"><use href="#i-apps"/></svg></div>
+              <div class="row-title">应用代理</div>
+              <span class="row-value">全部应用</span>
+              <span class="chev"><svg class="ico"><use href="#i-chevron"/></svg></span>
+            </div>
+            <div class="row set-row">
+              <div class="row-ico t-rose"><svg class="ico"><use href="#i-wifi"/></svg></div>
+              <div class="row-title">Wi-Fi 自动断开</div>
+              <span class="row-value">未设置</span>
+              <span class="chev"><svg class="ico"><use href="#i-chevron"/></svg></span>
+            </div>
+            <div class="row set-row">
+              <div class="row-ico t-sand"><svg class="ico"><use href="#i-globe"/></svg></div>
+              <div class="row-title">DNS</div>
+              <span class="row-value">阿里 · Google</span>
+              <span class="chev"><svg class="ico"><use href="#i-chevron"/></svg></span>
+            </div>
+            <div class="row set-row">
+              <div class="row-ico t-orange"><svg class="ico"><use href="#i-db"/></svg></div>
+              <div class="row-title">清理缓存</div>
+              <span class="row-value">DNS 与 FakeIP</span>
+              <span class="chev"><svg class="ico"><use href="#i-chevron"/></svg></span>
+            </div>
+          </div>
+
+          <div class="section-head"><h3>外观</h3></div>
+          <div class="theme-select style">
+            <div class="theme-option"><svg class="ico"><use href="#i-home"/></svg>经典 Morandi</div>
+            <div class="theme-option active"><svg class="ico"><use href="#i-drop"/></svg>海盐</div>
+          </div>
+          <div style="height:8px"></div>
+          <div class="theme-select">
+            <div class="theme-option"><svg class="ico"><use href="#i-shield"/></svg>跟随系统</div>
+            <div class="theme-option active"><svg class="ico"><use href="#i-sun"/></svg>浅色</div>
+            <div class="theme-option"><svg class="ico"><use href="#i-moon"/></svg>深色</div>
+          </div>
+        </div></div>
+        <nav class="dock">
+          <div class="nav-item"><svg class="ico"><use href="#i-home"/></svg><span>首页</span></div>
+          <div class="nav-item"><svg class="ico"><use href="#i-server"/></svg><span>节点</span></div>
+          <div class="nav-item"><svg class="ico"><use href="#i-link"/></svg><span>连接</span></div>
+          <div class="nav-item"><svg class="ico"><use href="#i-route"/></svg><span>分流</span></div>
+          <div class="nav-item active"><svg class="ico"><use href="#i-sliders"/></svg><span>设置</span></div>
+        </nav>
+        <div class="gesture"></div>
+      </div>
+      <div class="caption">05 · 设置 · 浅色 — 海盐风格选择与柔和图标底座</div>
+    </div>
+
+    <!-- 06 UNLOCK TEST (detail) -->
+    <div class="slot" data-screen="unlock">
+      <div class="phone">
+        <div class="status-bar"><span>9:41</span><span class="island"></span><span class="status-icons"><span class="signal"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"></span></span></div>
+        <div class="screen"><div class="scroll">
+          <div class="screen-head">
+            <div class="head-left">
+              <div class="icon-btn"><svg class="ico"><use href="#i-back"/></svg></div>
+              <div>
+                <div class="screen-title">解锁测试</div>
+                <div class="screen-sub">流媒体解锁检测</div>
+              </div>
+            </div>
+            <div class="head-actions">
+              <span class="pill-btn"><svg class="ico"><use href="#i-sync"/></svg>重新测试</span>
+            </div>
+          </div>
+
+          <div class="unlock-summary">
+            <div class="us-copy">
+              <div class="us-route"><img class="qflag" src="flags/Japan.png" alt="日本"><span>当前线路 · 东京 01</span></div>
+              <div class="us-score"><span class="us-num">10</span><span class="us-total">/ 13 项支持</span></div>
+              <div class="us-note">10 项已解锁 · 3 项不可用</div>
+            </div>
+            <div class="us-ring">
+              <svg viewBox="0 0 84 84" aria-hidden="true">
+                <circle cx="42" cy="42" r="34" fill="none" stroke="#cfe5f6" stroke-width="8"/>
+                <circle cx="42" cy="42" r="34" fill="none" stroke="#1b72c4" stroke-width="8" stroke-linecap="round" stroke-dasharray="164.3 213.6" transform="rotate(-90 42 42)"/>
+              </svg>
+              <div class="us-ring-label"><b>77%</b><span>解锁率</span></div>
+            </div>
+          </div>
+
+          <div class="chip-row">
+            <span class="chip active">全部 <span class="count">13</span></span>
+            <span class="chip">已解锁 <span class="count">10</span></span>
+            <span class="chip">未解锁 <span class="count">3</span></span>
+          </div>
+
+          <div class="section-head"><h3>服务明细</h3><span class="section-chip ok">10 项已解锁</span></div>
+
+          <div class="unlock-list">
+            <div class="svc-card"><div class="svc-ico"><img src="services/Netflix.png" alt="Netflix"></div><div class="svc-copy"><div class="svc-name">Netflix</div><div class="svc-meta">视频 · 4K HDR</div></div><span class="svc-state on">已解锁</span></div>
+            <div class="svc-card"><div class="svc-ico"><img src="services/YouTube.png" alt="YouTube"></div><div class="svc-copy"><div class="svc-name">YouTube</div><div class="svc-meta">视频 · Premium</div></div><span class="svc-state on">已解锁</span></div>
+            <div class="svc-card"><div class="svc-ico"><img src="services/Disney+.png" alt="Disney+"></div><div class="svc-copy"><div class="svc-name">Disney+</div><div class="svc-meta">视频 · 4K</div></div><span class="svc-state on">已解锁</span></div>
+            <div class="svc-card"><div class="svc-ico"><img src="services/Prime_Video.png" alt="Prime Video"></div><div class="svc-copy"><div class="svc-name">Prime Video</div><div class="svc-meta">视频 · 4K</div></div><span class="svc-state on">已解锁</span></div>
+            <div class="svc-card"><div class="svc-ico"><img src="services/HBO_Max.png" alt="HBO Max"></div><div class="svc-copy"><div class="svc-name">HBO Max</div><div class="svc-meta">视频 · 4K</div></div><span class="svc-state on">已解锁</span></div>
+            <div class="svc-card"><div class="svc-ico"><img src="services/Apple_TV_Plus.png" alt="Apple TV+"></div><div class="svc-copy"><div class="svc-name">Apple TV+</div><div class="svc-meta">视频 · 4K</div></div><span class="svc-state on">已解锁</span></div>
+            <div class="svc-card"><div class="svc-ico"><img src="services/Spotify.png" alt="Spotify"></div><div class="svc-copy"><div class="svc-name">Spotify</div><div class="svc-meta">音乐 · 曲库</div></div><span class="svc-state on">已解锁</span></div>
+            <div class="svc-card"><div class="svc-ico"><img src="services/TikTok.png" alt="TikTok"></div><div class="svc-copy"><div class="svc-name">TikTok</div><div class="svc-meta">短视频 · 地区</div></div><span class="svc-state on">已解锁</span></div>
+            <div class="svc-card"><div class="svc-ico"><img src="services/Hulu.png" alt="Hulu"></div><div class="svc-copy"><div class="svc-name">Hulu</div><div class="svc-meta">视频 · 美国</div></div><span class="svc-state on">已解锁</span></div>
+            <div class="svc-card"><div class="svc-ico"><img src="services/Viu.png" alt="Viu"></div><div class="svc-copy"><div class="svc-name">Viu</div><div class="svc-meta">视频 · 亚洲</div></div><span class="svc-state on">已解锁</span></div>
+            <div class="svc-card off"><div class="svc-ico"><img src="services/DAZN.png" alt="DAZN"></div><div class="svc-copy"><div class="svc-name">DAZN</div><div class="svc-meta">体育 · 日本</div></div><span class="svc-state off">未解锁</span></div>
+            <div class="svc-card off"><div class="svc-ico"><img src="services/bilibili.png" alt="bilibili"></div><div class="svc-copy"><div class="svc-name">bilibili</div><div class="svc-meta">视频 · 港澳台</div></div><span class="svc-state off">未解锁</span></div>
+            <div class="svc-card off"><div class="svc-ico"><img src="services/iQIYI.png" alt="iQIYI"></div><div class="svc-copy"><div class="svc-name">iQIYI</div><div class="svc-meta">视频 · 国际版</div></div><span class="svc-state off">未解锁</span></div>
+          </div>
+
+          <div class="unlock-foot">结果基于当前出口 IP · 上次测试 2 分钟前</div>
+        </div></div>
+        <div class="gesture"></div>
+      </div>
+      <div class="caption">06 · 解锁测试 · 浅色 — Qure 服务图标与解锁状态</div>
+    </div>
+  </section>
+
+  <footer class="palette">
+    <div class="pal-group">
+      <span class="pal-label">浅色</span>
+      <span class="swatch"><i style="background:#eaf4fb"></i><span>#EAF4FB</span></span>
+      <span class="swatch"><i style="background:#ffffff"></i><span>#FFFFFF</span></span>
+      <span class="swatch"><i style="background:#1b72c4"></i><span>#1B72C4</span></span>
+      <span class="swatch"><i style="background:#d9ecfb"></i><span>#D9ECFB</span></span>
+      <span class="swatch"><i style="background:#e2673f"></i><span>#E2673F</span></span>
+      <span class="swatch"><i style="background:#0f2438"></i><span>#0F2438</span></span>
+    </div>
+    <div class="pal-group">
+      <span class="pal-label">深色</span>
+      <span class="swatch"><i style="background:#0c1a29"></i><span>#0C1A29</span></span>
+      <span class="swatch"><i style="background:#122435"></i><span>#122435</span></span>
+      <span class="swatch"><i style="background:#6ec1ff"></i><span>#6EC1FF</span></span>
+      <span class="swatch"><i style="background:#ff9a78"></i><span>#FF9A78</span></span>
+      <span class="swatch"><i style="background:#1d3549"></i><span>#1D3549</span></span>
+      <span class="swatch"><i style="background:#eaf4fd"></i><span>#EAF4FD</span></span>
+    </div>
+  </footer>
+</main>
+
+<section class="icons-board" aria-label="海盐主题图标系统">
+  <header class="icons-head">
+    <div>
+      <div class="board-kicker"><i></i>SBC-BOX · 海盐 Sea Glass · 图标系统</div>
+      <h2 class="icons-title">海盐图标</h2>
+      <p class="icons-sub">按「海盐」重新绘制：24 网格、1.8px 圆润端点线条，海盐蓝 / 晴空蓝 / 珊瑚橙双色点缀；另附 16 枚 Qure Color (Area) 圆角国旗图标。</p>
+    </div>
+    <div class="icons-legend">
+      <span class="note-pill">圆润线性 · 1.8px</span>
+      <span class="note-pill">双色点缀</span>
+      <span class="note-pill">Qure Color (Area)</span>
+    </div>
+  </header>
+
+  <div class="icons-grid">
+    <div class="ic-card"><div class="ic-tile sky"><svg class="ico"><use href="#i-home"/></svg></div><div><div class="ic-name">首页</div><div class="ic-use">导航 · 带海浪的屋顶</div></div></div>
+    <div class="ic-card"><div class="ic-tile sky"><svg class="ico"><use href="#i-server"/></svg></div><div><div class="ic-name">节点</div><div class="ic-use">导航 · 双灯位机架</div></div></div>
+    <div class="ic-card"><div class="ic-tile ok"><svg class="ico"><use href="#i-link"/></svg></div><div><div class="ic-name">连接</div><div class="ic-use">导航 · 链环中心点</div></div></div>
+    <div class="ic-card"><div class="ic-tile sand"><svg class="ico"><use href="#i-route"/></svg></div><div><div class="ic-name">分流</div><div class="ic-use">导航 · 弯道与落点</div></div></div>
+    <div class="ic-card"><div class="ic-tile gray"><svg class="ico"><use href="#i-sliders"/></svg></div><div><div class="ic-name">设置</div><div class="ic-use">导航 · 双滑块</div></div></div>
+    <div class="ic-card"><div class="ic-tile rose"><svg class="ico"><use href="#i-power"/></svg></div><div><div class="ic-name">电源</div><div class="ic-use">首页 · 断开连接</div></div></div>
+    <div class="ic-card"><div class="ic-tile sky"><svg class="ico"><use href="#i-sync"/></svg></div><div><div class="ic-name">同步</div><div class="ic-use">首页 · 刷新订阅</div></div></div>
+    <div class="ic-card"><div class="ic-tile sky"><svg class="ico"><use href="#i-restart"/></svg></div><div><div class="ic-name">重启</div><div class="ic-use">首页 · 重启内核</div></div></div>
+    <div class="ic-card"><div class="ic-tile sky"><svg class="ico"><use href="#i-arrow-up"/></svg></div><div><div class="ic-name">上传</div><div class="ic-use">流量 · 晴空蓝曲线</div></div></div>
+    <div class="ic-card"><div class="ic-tile coral"><svg class="ico"><use href="#i-arrow-down"/></svg></div><div><div class="ic-name">下载</div><div class="ic-use">流量 · 珊瑚橙曲线</div></div></div>
+    <div class="ic-card"><div class="ic-tile sky"><svg class="ico"><use href="#i-search"/></svg></div><div><div class="ic-name">搜索</div><div class="ic-use">节点 · 海玻璃镜片</div></div></div>
+    <div class="ic-card"><div class="ic-tile sky"><svg class="ico"><use href="#i-plus"/></svg></div><div><div class="ic-name">新增</div><div class="ic-use">节点 · 添加订阅</div></div></div>
+    <div class="ic-card"><div class="ic-tile sand"><svg class="ico"><use href="#i-star"/></svg></div><div><div class="ic-name">收藏</div><div class="ic-use">节点 · 常用线路</div></div></div>
+    <div class="ic-card"><div class="ic-tile ok"><svg class="ico"><use href="#i-wifi"/></svg></div><div><div class="ic-name">Wi-Fi</div><div class="ic-use">分流 · 局域网直连</div></div></div>
+    <div class="ic-card"><div class="ic-tile sky"><svg class="ico"><use href="#i-globe"/></svg></div><div><div class="ic-name">地球</div><div class="ic-use">出口 · 地区与代理</div></div></div>
+    <div class="ic-card"><div class="ic-tile ok"><svg class="ico"><use href="#i-shield"/></svg></div><div><div class="ic-name">防护</div><div class="ic-use">分流 · QUIC 拦截</div></div></div>
+    <div class="ic-card"><div class="ic-tile rose"><svg class="ico"><use href="#i-block"/></svg></div><div><div class="ic-name">拦截</div><div class="ic-use">分流 · 广告与跟踪</div></div></div>
+    <div class="ic-card"><div class="ic-tile sky"><svg class="ico"><use href="#i-play"/></svg></div><div><div class="ic-name">播放</div><div class="ic-use">分流 · Google Play</div></div></div>
+    <div class="ic-card"><div class="ic-tile sky"><svg class="ico"><use href="#i-send"/></svg></div><div><div class="ic-name">发送</div><div class="ic-use">分流 · Telegram</div></div></div>
+    <div class="ic-card"><div class="ic-tile gray"><svg class="ico"><use href="#i-eye"/></svg></div><div><div class="ic-name">显隐</div><div class="ic-use">出口 IP · 查看</div></div></div>
+    <div class="ic-card"><div class="ic-tile sky"><svg class="ico"><use href="#i-apps"/></svg></div><div><div class="ic-name">应用</div><div class="ic-use">设置 · 应用代理</div></div></div>
+    <div class="ic-card"><div class="ic-tile coral"><svg class="ico"><use href="#i-db"/></svg></div><div><div class="ic-name">缓存</div><div class="ic-use">设置 · 清理 DNS</div></div></div>
+    <div class="ic-card"><div class="ic-tile sand"><svg class="ico"><use href="#i-sun"/></svg></div><div><div class="ic-name">浅色</div><div class="ic-use">外观 · 浅色模式</div></div></div>
+    <div class="ic-card"><div class="ic-tile sky"><svg class="ico"><use href="#i-moon"/></svg></div><div><div class="ic-name">深色</div><div class="ic-use">外观 · 深色模式</div></div></div>
+    <div class="ic-card"><div class="ic-tile sky"><svg class="ico"><use href="#i-drop"/></svg></div><div><div class="ic-name">水滴</div><div class="ic-use">外观 · 海盐主题标记</div></div></div>
+    <div class="ic-card"><div class="ic-tile rose"><svg class="ico"><use href="#i-unlink"/></svg></div><div><div class="ic-name">断开</div><div class="ic-use">连接 · 全部断开</div></div></div>
+    <div class="ic-card"><div class="ic-tile gray"><svg class="ico"><use href="#i-chevron"/></svg></div><div><div class="ic-name">进入</div><div class="ic-use">通用 · 列表箭头</div></div></div>
+  </div>
+
+  <!-- Region icons: Qure Color (Area) rounded flags (country-name variants) — Koolson/Qure IconSet/Color, index https://clashios.app/blog/icon-set ; local copies in ./flags/ -->
+  <div class="flags-head">
+    <div class="flags-title"><i></i>常用国旗 · Qure Color (Area)</div>
+    <span class="flags-note">引用 Koolson/Qure 图标集（IconSet/Color · 国家全名圆角国旗）· 16 枚 · 直接作为地区图标使用</span>
+  </div>
+  <div class="flags-row">
+    <div class="flag-item"><img src="flags/Japan.png" alt="日本"><b>日本</b><span>JP</span></div>
+    <div class="flag-item"><img src="flags/Hong_Kong.png" alt="香港"><b>香港</b><span>HK</span></div>
+    <div class="flag-item"><img src="flags/Taiwan.png" alt="台湾"><b>台湾</b><span>TW</span></div>
+    <div class="flag-item"><img src="flags/Singapore.png" alt="新加坡"><b>新加坡</b><span>SG</span></div>
+    <div class="flag-item"><img src="flags/Korea.png" alt="韩国"><b>韩国</b><span>KR</span></div>
+    <div class="flag-item"><img src="flags/United_States.png" alt="美国"><b>美国</b><span>US</span></div>
+    <div class="flag-item"><img src="flags/United_Kingdom.png" alt="英国"><b>英国</b><span>UK</span></div>
+    <div class="flag-item"><img src="flags/Germany.png" alt="德国"><b>德国</b><span>DE</span></div>
+    <div class="flag-item"><img src="flags/France.png" alt="法国"><b>法国</b><span>FR</span></div>
+    <div class="flag-item"><img src="flags/Canada.png" alt="加拿大"><b>加拿大</b><span>CA</span></div>
+    <div class="flag-item"><img src="flags/Australia.png" alt="澳大利亚"><b>澳大利亚</b><span>AU</span></div>
+    <div class="flag-item"><img src="flags/India.png" alt="印度"><b>印度</b><span>IN</span></div>
+    <div class="flag-item"><img src="flags/Russia.png" alt="俄罗斯"><b>俄罗斯</b><span>RU</span></div>
+    <div class="flag-item"><img src="flags/Turkey.png" alt="土耳其"><b>土耳其</b><span>TR</span></div>
+    <div class="flag-item"><img src="flags/Malaysia.png" alt="马来西亚"><b>马来西亚</b><span>MY</span></div>
+    <div class="flag-item"><img src="flags/Thailand.png" alt="泰国"><b>泰国</b><span>TH</span></div>
+  </div>
+</section>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const single = params.get("single");
+  if (params.get("icons")) {
+    document.body.classList.add("icons");
+  }
+  if (single) {
+    document.body.classList.add("single");
+    document.querySelectorAll(".slot").forEach((slot) => {
+      slot.classList.toggle("selected", slot.dataset.screen === single);
+    });
+  }
+</script>
+</body>
+</html>

@@ -27,18 +27,38 @@ import io.singbox.compose.data.identityKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = AppRepository(application)
     private val stateLock = Any()
-    private val mutableSnapshot = MutableStateFlow(repository.load())
+    private val mutableSnapshot = MutableStateFlow(UiSnapshot())
     val snapshot = mutableSnapshot.asStateFlow()
+    private val mutableLoaded = MutableStateFlow(false)
+    val loaded = mutableLoaded.asStateFlow()
     private val persistence = SerialActor<AppPersistenceCommand>(
         scope = viewModelScope,
         onError = { error -> Log.e(TAG, "Persist state failed", error) },
         handler = { command -> repository.applyPersistence(command) },
     )
+
+    init {
+        viewModelScope.launch {
+            val loadedSnapshot = withContext(Dispatchers.IO) {
+                repository.load()
+            }
+            synchronized(stateLock) {
+                mutableSnapshot.value = loadedSnapshot
+            }
+            mutableLoaded.value = true
+        }
+    }
+
+    suspend fun awaitLoaded() {
+        loaded.first { it }
+    }
 
     fun importProfiles(profiles: List<ProxyProfile>, subscription: SubscriptionDraft?) {
         if (profiles.isEmpty()) return
@@ -159,6 +179,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         updateSettings { it.copy(themeMode = themeMode) }
     }
 
+    fun updateThemeStyle(themeStyle: io.singbox.compose.data.ThemeStyle) {
+        updateSettings { it.copy(themeStyle = themeStyle) }
+    }
+
     fun markQuickTileRequested() {
         updateSettings { it.copy(quickTileRequested = true) }
     }
@@ -222,10 +246,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun clearConnectionRestart() {
+    fun clearConnectionRestart(matchingFingerprint: String? = null) {
         mutate(
             transform = { current ->
-                if (!current.restartRequired) current else current.copy(restartRequired = false)
+                if (!current.restartRequired) {
+                    current
+                } else if (matchingFingerprint != null &&
+                    ConfigBuilder.configFingerprint(current) != matchingFingerprint
+                ) {
+                    current
+                } else {
+                    current.copy(restartRequired = false)
+                }
             },
         )
     }
@@ -319,15 +351,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun buildConfig(): ConfigBuildResult? = withContext(Dispatchers.IO) {
         val snapshot = mutableSnapshot.value
         val profile = snapshot.selectedProfile ?: return@withContext null
+        val built = ConfigBuilder.buildDetailed(
+            profile,
+            snapshot.routing,
+            snapshot.settings,
+            snapshot.profiles,
+            snapshot.customRules,
+        )
         ConfigBuildResult(
-            config = ConfigBuilder.build(
-                profile,
-                snapshot.routing,
-                snapshot.settings,
-                snapshot.profiles,
-                snapshot.customRules,
-            ),
+            config = built.config,
             nodeName = profile.name,
+            profileTags = built.outboundTagsByProfileId,
+            fingerprint = ConfigBuilder.configFingerprint(snapshot),
         )
     }
 

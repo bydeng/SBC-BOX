@@ -18,6 +18,11 @@ data class VpnConnectionState(
     val startedAt: Long = 0,
 )
 
+fun connectionRouteKey(
+    profileId: String?,
+    connection: VpnConnectionState,
+): String = "${profileId.orEmpty()}|${connection.status.name}|${connection.startedAt}"
+
 object ConnectionStateBus {
     private val mutableState = MutableStateFlow(VpnConnectionState())
     val state = mutableState.asStateFlow()

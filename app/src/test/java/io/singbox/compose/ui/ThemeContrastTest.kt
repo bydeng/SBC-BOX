@@ -112,6 +112,170 @@ class ThemeContrastTest {
         assertTrue(contrast(Color.White, LightSemanticColors.muted) >= 3.0)
     }
 
+    @Test
+    fun seaGlassLightTextAndTonesMeetReadableContrast() {
+        val colors = SeaGlassLightSemanticColors
+        val backgrounds = listOf(
+            "background" to Color(0xFFEAF4FB),
+            "surface" to Color(0xFFFFFFFF),
+            "surface2" to Color(0xFFE2EEF8),
+        )
+        val foregrounds = listOf(
+            "ink" to colors.ink,
+            "ink2" to colors.ink2,
+            "muted" to colors.muted,
+            "subtle" to colors.subtle,
+        )
+        foregrounds.forEach { (name, foreground) ->
+            backgrounds.forEach { (backgroundName, background) ->
+                assertContrast(name, foreground, backgroundName, background)
+            }
+        }
+        assertContrast("onAccent on accentStart", colors.onAccent, "accentStart", colors.accentStart)
+        assertContrast("onAccent on accentEnd", colors.onAccent, "accentEnd", colors.accentEnd)
+        assertContrast("onAccentSoft on skySoft", colors.onAccentSoft, "skySoft", colors.skySoft)
+        assertContrast("ok on okSoft", colors.ok, "okSoft", colors.okSoft)
+        assertContrast("skyInk on skySoft", colors.skyInk, "skySoft", colors.skySoft)
+        assertContrast("coralInk on coralSoft", colors.coralInk, "coralSoft", colors.coralSoft)
+        assertContrast("roseInk on roseSoft", colors.roseInk, "roseSoft", colors.roseSoft)
+        assertContrast("sandInk on sandSoft", colors.sandInk, "sandSoft", colors.sandSoft)
+        assertContrast("orangeInk on orangeSoft", colors.orangeInk, "orangeSoft", colors.orangeSoft)
+        assertContrast("heroMuted on heroStart", colors.heroMuted, "heroStart", colors.heroStart)
+        assertContrast("heroMuted on heroEnd", colors.heroMuted, "heroEnd", colors.heroEnd)
+        assertContrast("heroText on heroStart", colors.heroText, "heroStart", colors.heroStart)
+        assertContrast("heroActionInk on heroActionStart", colors.heroActionInk, "heroActionStart", colors.heroActionStart)
+        assertContrast("heroActionInk on heroActionEnd", colors.heroActionInk, "heroActionEnd", colors.heroActionEnd)
+        assertTrue(
+            "iconMuted on surface below 3.0",
+            contrast(colors.iconMuted, Color(0xFFFFFFFF)) >= 3.0,
+        )
+    }
+
+    @Test
+    fun seaGlassDarkTextAndTonesMeetReadableContrast() {
+        val colors = SeaGlassDarkSemanticColors
+        val surface = Color(0xFF122435)
+        val backgrounds = listOf(
+            "background" to Color(0xFF0C1A29),
+            "surface" to surface,
+            "surface2" to Color(0xFF193046),
+        )
+        val foregrounds = listOf(
+            "ink" to colors.ink,
+            "ink2" to colors.ink2,
+            "muted" to colors.muted,
+            "subtle" to colors.subtle,
+        )
+        foregrounds.forEach { (name, foreground) ->
+            backgrounds.forEach { (backgroundName, background) ->
+                assertContrast(name, foreground, backgroundName, background)
+            }
+        }
+        assertContrast("onAccent on accentStart", colors.onAccent, "accentStart", colors.accentStart)
+        assertContrast("onAccent on accentEnd", colors.onAccent, "accentEnd", colors.accentEnd)
+        assertContrast(
+            "onAccentSoft on skySoft",
+            colors.onAccentSoft,
+            "skySoft over surface",
+            blend(colors.skySoft, surface),
+        )
+        assertContrast("ok on okSoft", colors.ok, "okSoft over surface", blend(colors.okSoft, surface))
+        assertContrast(
+            "coralInk on coralSoft",
+            colors.coralInk,
+            "coralSoft over surface",
+            blend(colors.coralSoft, surface),
+        )
+        assertContrast(
+            "roseInk on roseSoft",
+            colors.roseInk,
+            "roseSoft over surface",
+            blend(colors.roseSoft, surface),
+        )
+        assertContrast(
+            "sandInk on sandSoft",
+            colors.sandInk,
+            "sandSoft over surface",
+            blend(colors.sandSoft, surface),
+        )
+        assertContrast("heroMuted on heroStart", colors.heroMuted, "heroStart", colors.heroStart)
+        assertContrast("heroMuted on heroEnd", colors.heroMuted, "heroEnd", colors.heroEnd)
+        assertContrast("heroText on heroStart", colors.heroText, "heroStart", colors.heroStart)
+        assertContrast("heroActionInk on heroActionStart", colors.heroActionInk, "heroActionStart", colors.heroActionStart)
+        assertContrast("heroActionInk on heroActionEnd", colors.heroActionInk, "heroActionEnd", colors.heroActionEnd)
+        assertTrue(
+            "iconMuted on surface below 3.0",
+            contrast(colors.iconMuted, surface) >= 3.0,
+        )
+    }
+
+    @Test
+    fun statusPillsChipsAndRestartBannerMeetReadableContrast() {
+        val palettes = listOf(
+            Triple(LightSemanticColors, false, Color(0xFFF8F5F0)),
+            Triple(DarkSemanticColors, true, Color(0xFF1A2430)),
+            Triple(SeaGlassLightSemanticColors, false, Color(0xFFFFFFFF)),
+            Triple(SeaGlassDarkSemanticColors, true, Color(0xFF122435)),
+        )
+        palettes.forEach { (colors, dark, surface) ->
+            listOf(colors.heroStart, colors.heroEnd).forEach { hero ->
+                val connectedBackground = if (dark) colors.surface2 else colors.okSoft
+                assertContrastAtLeast(
+                    "connected status pill",
+                    colors.ok,
+                    blend(connectedBackground, hero),
+                )
+                assertContrastAtLeast(
+                    "connecting status pill",
+                    colors.skyInk,
+                    blend(colors.skySoft, hero),
+                )
+                assertContrastAtLeast(
+                    "error status pill",
+                    colors.roseInk,
+                    blend(colors.roseSoft, hero),
+                )
+                assertContrastAtLeast(
+                    "disconnected status pill",
+                    colors.muted,
+                    blend(colors.surface2, hero),
+                )
+            }
+            assertContrastAtLeast("active filter chip start", colors.onAccent, colors.accentStart)
+            assertContrastAtLeast("active filter chip end", colors.onAccent, colors.accentEnd)
+            assertContrastAtLeast("inactive filter chip", colors.muted, surface)
+        }
+
+        val banners = listOf(
+            Triple(Color(0xFFDCE7DF), Color(0xFF29352E), "Morandi light banner"),
+            Triple(Color(0xFF29465B), Color(0xFFDCEBF6), "Morandi dark banner"),
+            Triple(Color(0xFFD9ECFB), Color(0xFF144E86), "Sea Glass light banner"),
+            Triple(Color(0xFF1D4262), Color(0xFFD6EEFF), "Sea Glass dark banner"),
+        )
+        banners.forEach { (background, foreground, label) ->
+            assertContrastAtLeast(label, foreground, background)
+        }
+    }
+
+    private fun blend(overlay: Color, base: Color): Color {
+        val alpha = overlay.alpha
+        return Color(
+            red = overlay.red * alpha + base.red * (1f - alpha),
+            green = overlay.green * alpha + base.green * (1f - alpha),
+            blue = overlay.blue * alpha + base.blue * (1f - alpha),
+            alpha = 1f,
+        )
+    }
+
+    private fun assertContrastAtLeast(
+        label: String,
+        foreground: Color,
+        background: Color,
+    ) {
+        val ratio = contrast(foreground, background)
+        assertTrue("$label: ${"%.2f".format(ratio)} < 4.5", ratio >= 4.5)
+    }
+
     private fun assertContrast(
         foregroundName: String,
         foreground: Color,

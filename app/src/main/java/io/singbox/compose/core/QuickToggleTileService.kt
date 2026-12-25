@@ -17,6 +17,7 @@ import io.singbox.compose.R
 import io.singbox.compose.data.AppRepository
 import io.singbox.compose.data.ConfigBuilder
 import io.singbox.compose.data.RuntimeMode
+import io.singbox.compose.data.resolveAppProxyStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -91,25 +92,18 @@ class QuickToggleTileService : TileService() {
                 scope.launch {
                     try {
                         val outcome = withContext(Dispatchers.IO) {
-                            runCatching {
-                                val snapshot = AppRepository(this@QuickToggleTileService).load()
-                                val profile = snapshot.selectedProfile
-                                    ?: return@runCatching null
-                                PreparedStart(
-                                    config = ConfigBuilder.build(
-                                        profile,
-                                        snapshot.routing,
-                                        snapshot.settings,
-                                        snapshot.profiles,
-                                        snapshot.customRules,
-                                    ),
-                                    nodeName = profile.name,
-                                    runtimeMode = snapshot.settings.runtimeMode,
+                            try {
+                                Result.success(
+                                    prepareStart(),
                                 )
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                Result.failure(error)
                             }
                         }
                         val failure = outcome.exceptionOrNull()
-                        val prepared = outcome.getOrNull()
+                        val result = outcome.getOrNull()
                         when {
                             failure != null -> {
                                 val message = failure.message ?: "连接配置无效"
@@ -120,8 +114,26 @@ class QuickToggleTileService : TileService() {
                                     Toast.LENGTH_LONG,
                                 ).show()
                             }
-                            prepared == null -> openApp()
-                            else -> startPreparedProfile(prepared)
+                            result?.error != null -> {
+                                val message = result.error
+                                ConnectionStateBus.setError(message)
+                                Toast.makeText(
+                                    this@QuickToggleTileService,
+                                    "无法连接：$message",
+                                    Toast.LENGTH_LONG,
+                                ).show()
+                            }
+                            result?.prepared == null -> openApp()
+                            else -> {
+                                result.notice?.let { message ->
+                                    Toast.makeText(
+                                        this@QuickToggleTileService,
+                                        message,
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                                startPreparedProfile(result.prepared)
+                            }
                         }
                     } finally {
                         starting.set(false)
@@ -131,12 +143,46 @@ class QuickToggleTileService : TileService() {
         }
     }
 
+    private fun prepareStart(): PreparedOutcome {
+        val repository = AppRepository(this)
+        val snapshot = repository.load()
+        val profile = snapshot.selectedProfile ?: return PreparedOutcome()
+        val decision = snapshot.settings.resolveAppProxyStart()
+        if (!decision.allowed) {
+            return PreparedOutcome(error = decision.errorMessage ?: "无法开始连接")
+        }
+        if (decision.settings.runtimeMode != snapshot.settings.runtimeMode) {
+            repository.saveRuntimeMode(decision.settings.runtimeMode)
+        }
+        val built = ConfigBuilder.buildDetailed(
+            profile,
+            snapshot.routing,
+            decision.settings,
+            snapshot.profiles,
+            snapshot.customRules,
+        )
+        return PreparedOutcome(
+            prepared = PreparedStart(
+                config = built.config,
+                nodeName = profile.name,
+                runtimeMode = decision.settings.runtimeMode,
+                profileTags = built.outboundTagsByProfileId,
+            ),
+            notice = decision.notice,
+        )
+    }
+
     @SuppressLint("StartActivityAndCollapseDeprecated")
     private fun startPreparedProfile(prepared: PreparedStart) {
         if (prepared.runtimeMode == RuntimeMode.PROXY ||
             VpnService.prepare(this) == null
         ) {
-            ServiceController.start(this, prepared.config, prepared.nodeName)
+            ServiceController.start(
+                this,
+                prepared.config,
+                prepared.nodeName,
+                prepared.profileTags,
+            )
         } else {
             val intent = Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -218,5 +264,12 @@ class QuickToggleTileService : TileService() {
         val config: String,
         val nodeName: String,
         val runtimeMode: RuntimeMode,
+        val profileTags: Map<String, String>,
+    )
+
+    private data class PreparedOutcome(
+        val prepared: PreparedStart? = null,
+        val error: String? = null,
+        val notice: String? = null,
     )
 }

@@ -14,6 +14,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -80,6 +82,7 @@ import io.singbox.compose.data.ConfigBuilder
 import io.singbox.compose.data.DnsDefaults
 import io.singbox.compose.data.ProxyAppDefaults
 import io.singbox.compose.data.RuntimeMode
+import io.singbox.compose.data.ThemeStyle
 import io.singbox.compose.data.ThemeMode
 import io.singbox.compose.data.TunImplementation
 import io.singbox.compose.data.UiSnapshot
@@ -92,7 +95,6 @@ import io.singbox.compose.update.UpdateAccelerator
 import io.singbox.compose.update.UpdateAcceleratorStore
 import io.singbox.compose.update.UpdateEndpointResult
 import io.singbox.compose.update.appendCustomUpdateAccelerator
-import io.singbox.compose.ui.flclash.UiStyleMode
 import io.singbox.compose.update.updateEndpointFetchOrder
 import io.singbox.compose.update.updateEndpointCandidates
 import java.io.File
@@ -105,7 +107,7 @@ import kotlinx.coroutines.withContext
 fun SettingsScreen(
     snapshot: UiSnapshot,
     onTheme: (ThemeMode) -> Unit,
-    onStyleMode: (UiStyleMode) -> Unit,
+    onThemeStyle: (ThemeStyle) -> Unit,
     onAppProxy: (AppProxyMode, Set<String>) -> Unit,
     onConfirmAppListAccess: () -> Unit,
     onBlockedWifi: (Set<String>) -> Unit,
@@ -162,111 +164,135 @@ fun SettingsScreen(
         }
     }
 
+    val semantic = AppSemanticColors
+    val dark = LocalIsDarkTheme.current
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
             .padding(horizontal = AppDimens.ScreenHorizontal)
             .padding(bottom = 28.dp),
     ) {
-        Spacer(Modifier.height(9.dp))
+        Spacer(Modifier.height(8.dp))
         ScreenHeader(
             title = "设置",
-            iconRes = R.drawable.ic_page_settings,
-            subtitle = "应用与系统",
+            subtitle = "连接方式、隐私与外观",
+            actions = {
+                Row(
+                    modifier = Modifier
+                        .height(28.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, semantic.lineSoft, RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "v$appVersion",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.5.sp,
+                            lineHeight = 13.sp,
+                            letterSpacing = 0.sp,
+                        ),
+                        color = semantic.muted,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            },
         )
-        Spacer(Modifier.height(10.dp))
-        Surface(
+        Spacer(Modifier.height(8.dp))
+        val appCardShape = RoundedCornerShape(22.dp)
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(AppDimens.LargeCardCorner))
-                .clickable { showAbout = true },
-            shape = RoundedCornerShape(AppDimens.LargeCardCorner),
-            color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 2.dp,
-            tonalElevation = 0.dp,
-            border = if (LocalIsDarkTheme.current) {
-                androidx.compose.foundation.BorderStroke(
-                    1.dp,
-                    AppSemanticColors.line.copy(alpha = 0.55f),
+                .height(64.dp)
+                .clip(appCardShape)
+                .background(
+                    if (dark) {
+                        Brush.linearGradient(listOf(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surface))
+                    } else {
+                        Brush.linearGradient(listOf(semantic.skySoft.copy(alpha = 0.6f), MaterialTheme.colorScheme.surface))
+                    },
                 )
-            } else {
-                null
-            },
+                .border(1.dp, semantic.cardBorderStrong, appCardShape)
+                .clickable { showAbout = true }
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            BrandMark(size = 42.dp, corner = 14.dp, fontSize = 24.sp)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 10.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(AppSemanticColors.sageSoft),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painterResource(R.drawable.ic_settings_brand),
-                        contentDescription = null,
-                        modifier = Modifier.size(31.dp),
-                    )
-                }
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 11.dp),
-                ) {
-                    Text(
-                        "SBC-BOX",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        "v$appVersion · sing-box ${coreVersion()}",
-                        modifier = Modifier.padding(top = 2.dp),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                        color = AppSemanticColors.muted,
+                Text(
+                    "SBC-BOX",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 17.sp,
+                        lineHeight = 20.sp,
+                        letterSpacing = 0.4.sp,
+                    ),
+                    color = semantic.ink,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    "v$appVersion · sing-box ${coreVersion()}",
+                    modifier = Modifier.padding(top = 3.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 9.5.sp,
+                        lineHeight = 12.sp,
                         letterSpacing = 0.sp,
-                    )
-                }
-                Surface(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(AppDimens.BadgeCorner))
-                        .clickable { showUpdate = true },
-                    shape = RoundedCornerShape(AppDimens.BadgeCorner),
-                    color = AppSemanticColors.sageSoft,
-                    tonalElevation = 0.dp,
-                ) {
-                    Text(
-                        "检查更新",
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                Icon(
-                    painterResource(R.drawable.ic_arrow_forward),
-                    contentDescription = null,
-                    modifier = Modifier.padding(start = 4.dp).size(14.dp),
-                    tint = AppSemanticColors.subtle,
+                    ),
+                    color = semantic.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
+            Row(
+                modifier = Modifier
+                    .height(26.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(semantic.skySoft)
+                    .border(1.dp, semantic.accentLine, RoundedCornerShape(9.dp))
+                    .clickable { showUpdate = true }
+                    .padding(horizontal = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "检查更新",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.5.sp,
+                        lineHeight = 13.sp,
+                        letterSpacing = 0.sp,
+                    ),
+                    color = semantic.onAccentSoft,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+            }
+            Icon(
+                painterResource(R.drawable.ic_arrow_forward),
+                contentDescription = null,
+                modifier = Modifier.padding(start = 5.dp).size(16.dp),
+                tint = semantic.iconMuted,
+            )
         }
         Spacer(Modifier.height(13.dp))
-        SectionLabel("连接", modifier = Modifier.padding(horizontal = 4.dp))
+        SectionLabel("连接方式", modifier = Modifier.padding(horizontal = 4.dp))
         Spacer(Modifier.height(6.dp))
         GroupedCard {
             CompactSettingRow(
                 iconRes = R.drawable.ic_app_proxy,
-                iconTint = AppSemanticColors.sage,
+                iconTint = AppTone.OK.foreground(),
+                iconBackground = AppTone.OK.background(),
                 title = "运行模式",
                 value = if (snapshot.settings.runtimeMode == RuntimeMode.VPN) "VPN" else "仅代理",
                 onClick = { showRuntime = true },
             )
             CompactDivider()
             CompactSettingRow(
-                iconRes = R.drawable.ic_direct,
-                iconTint = AppSemanticColors.blue,
+                iconRes = R.drawable.ic_network,
+                iconTint = AppTone.SKY.foreground(),
+                iconBackground = AppTone.SKY.background(),
                 title = "代理端口",
                 value = snapshot.settings.proxyPort.toString(),
                 onClick = { showProxyPort = true },
@@ -274,7 +300,8 @@ fun SettingsScreen(
             CompactDivider()
             CompactSettingRow(
                 iconRes = R.drawable.ic_nav_nodes,
-                iconTint = AppSemanticColors.sand,
+                iconTint = AppTone.SAND.foreground(),
+                iconBackground = AppTone.SAND.background(),
                 title = "TUN 模式",
                 value = when (snapshot.settings.tunImplementation) {
                     TunImplementation.GVISOR -> "gVisor"
@@ -286,7 +313,8 @@ fun SettingsScreen(
             CompactDivider()
             CompactSettingRow(
                 iconRes = R.drawable.ic_globe,
-                iconTint = AppSemanticColors.sage,
+                iconTint = AppTone.OK.foreground(),
+                iconBackground = AppTone.OK.background(),
                 title = "IPv6",
                 value = if (snapshot.settings.ipv6Enabled) "开启" else "关闭",
                 trailing = {
@@ -298,8 +326,9 @@ fun SettingsScreen(
             )
             CompactDivider()
             CompactSettingRow(
-                iconRes = R.drawable.ic_network,
-                iconTint = AppSemanticColors.blue,
+                iconRes = R.drawable.ic_wifi,
+                iconTint = AppTone.SKY.foreground(),
+                iconBackground = AppTone.SKY.background(),
                 title = "允许局域网访问",
                 trailing = {
                     MorandiSwitch(
@@ -317,7 +346,8 @@ fun SettingsScreen(
         GroupedCard {
             CompactSettingRow(
                 iconRes = R.drawable.ic_nav_settings,
-                iconTint = AppSemanticColors.blue,
+                iconTint = AppTone.SKY.foreground(),
+                iconBackground = AppTone.SKY.background(),
                 title = "应用代理",
                 value = appProxySummary(snapshot),
                 onClick = {
@@ -334,8 +364,9 @@ fun SettingsScreen(
             )
             CompactDivider()
             CompactSettingRow(
-                iconRes = R.drawable.ic_block,
-                iconTint = AppSemanticColors.rose,
+                iconRes = R.drawable.ic_wifi,
+                iconTint = AppTone.ROSE.foreground(),
+                iconBackground = AppTone.ROSE.background(),
                 title = "Wi-Fi 自动断开",
                 value = if (snapshot.settings.blockedWifiSsids.isEmpty()) {
                     "未设置"
@@ -346,8 +377,9 @@ fun SettingsScreen(
             )
             CompactDivider()
             CompactSettingRow(
-                iconRes = R.drawable.ic_ip,
-                iconTint = AppSemanticColors.sand,
+                iconRes = R.drawable.ic_globe,
+                iconTint = AppTone.SAND.foreground(),
+                iconBackground = AppTone.SAND.background(),
                 title = "DNS",
                 value = dnsCompactSummary(snapshot),
                 onClick = { showDns = true },
@@ -355,7 +387,8 @@ fun SettingsScreen(
             CompactDivider()
             CompactSettingRow(
                 iconRes = R.drawable.ic_cache,
-                iconTint = AppSemanticColors.rose,
+                iconTint = AppTone.ORANGE.foreground(),
+                iconBackground = AppTone.ORANGE.background(),
                 title = "清理缓存",
                 value = "DNS · FakeIP",
                 onClick = { showClearCache = true },
@@ -364,11 +397,9 @@ fun SettingsScreen(
         Spacer(Modifier.height(13.dp))
         SectionLabel("外观", modifier = Modifier.padding(horizontal = 4.dp))
         Spacer(Modifier.height(6.dp))
+        StyleSelector(snapshot.settings.themeStyle, onThemeStyle)
+        Spacer(Modifier.height(8.dp))
         ThemeSelector(snapshot.settings.themeMode, onTheme)
-        Spacer(Modifier.height(10.dp))
-        SectionLabel("界面风格", modifier = Modifier.padding(horizontal = 4.dp))
-        Spacer(Modifier.height(6.dp))
-        ClassicUiStyleSelector(onStyleMode)
     }
 
     if (showApps) {
@@ -524,129 +555,35 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun ThemeSelector(selected: ThemeMode, onSelected: (ThemeMode) -> Unit) {
-    val themes = listOf(
-        Triple(ThemeMode.SYSTEM, "跟随系统", R.drawable.ic_theme_auto),
-        Triple(ThemeMode.LIGHT, "浅色", R.drawable.ic_theme_light),
-        Triple(ThemeMode.DARK, "深色", R.drawable.ic_theme_dark),
-    )
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            AppSemanticColors.line.copy(alpha = 0.85f),
+private fun StyleSelector(
+    selected: ThemeStyle,
+    onSelected: (ThemeStyle) -> Unit,
+) {
+    SegmentedTabs(
+        options = listOf(
+            SegmentOption(ThemeStyle.MORANDI, "经典 Morandi", R.drawable.ic_nav_home),
+            SegmentOption(ThemeStyle.SEA_GLASS, "海盐", R.drawable.ic_drop),
         ),
-        tonalElevation = 0.dp,
-    ) {
-        Row(
-            modifier = Modifier.padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            themes.forEach { (mode, label, iconRes) ->
-                val active = selected == mode
-                val dark = LocalIsDarkTheme.current
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(36.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            if (active) {
-                                if (dark) {
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f)
-                                } else {
-                                    MaterialTheme.colorScheme.surface
-                                }
-                            } else {
-                                Color.Transparent
-                            },
-                        )
-                        .clickable { onSelected(mode) },
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        painterResource(iconRes),
-                        contentDescription = null,
-                        tint = if (active) {
-                            if (dark) MaterialTheme.colorScheme.primary else AppSemanticColors.sage
-                        } else {
-                            AppSemanticColors.muted
-                        },
-                        modifier = Modifier.size(15.dp),
-                    )
-                    Text(
-                        label,
-                        modifier = Modifier.padding(start = 5.dp),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                        color = if (active) {
-                            if (dark) MaterialTheme.colorScheme.onPrimaryContainer else AppSemanticColors.sage
-                        } else {
-                            AppSemanticColors.muted
-                        },
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                    )
-                }
-            }
-        }
-    }
+        selected = selected,
+        onSelect = onSelected,
+        height = 36.dp,
+        corner = 12.dp,
+    )
 }
 
 @Composable
-private fun ClassicUiStyleSelector(onStyleMode: (UiStyleMode) -> Unit) {
-    val dark = LocalIsDarkTheme.current
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            AppSemanticColors.line.copy(alpha = 0.85f),
+private fun ThemeSelector(selected: ThemeMode, onSelected: (ThemeMode) -> Unit) {
+    SegmentedTabs(
+        options = listOf(
+            SegmentOption(ThemeMode.SYSTEM, "跟随系统", R.drawable.ic_theme_auto),
+            SegmentOption(ThemeMode.LIGHT, "浅色", R.drawable.ic_theme_light),
+            SegmentOption(ThemeMode.DARK, "深色", R.drawable.ic_theme_dark),
         ),
-        tonalElevation = 0.dp,
-    ) {
-        Row(
-            modifier = Modifier.padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            UiStyleMode.entries.forEach { mode ->
-                val active = mode == UiStyleMode.CLASSIC
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(36.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            if (active) {
-                                if (dark) {
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f)
-                                } else {
-                                    MaterialTheme.colorScheme.surface
-                                }
-                            } else {
-                                Color.Transparent
-                            },
-                        )
-                        .clickable(enabled = !active, onClick = { onStyleMode(mode) }),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        mode.label,
-                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.sp),
-                        color = if (active) {
-                            if (dark) MaterialTheme.colorScheme.primary else AppSemanticColors.sage
-                        } else {
-                            AppSemanticColors.muted
-                        },
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                    )
-                }
-            }
-        }
-    }
+        selected = selected,
+        onSelect = onSelected,
+        height = 40.dp,
+        corner = 13.dp,
+    )
 }
 
 @Composable
@@ -2368,7 +2305,8 @@ private fun dnsCompactSummary(snapshot: UiSnapshot): String {
     return "$direct · $remote"
 }
 
-private fun coreVersion(): String = runCatching { Libbox.version() }
+internal fun coreVersion(): String = runCatching { Libbox.version() }
     .getOrNull()
     ?.takeUnless { it.isBlank() || it.equals("unknown", ignoreCase = true) }
-    ?: BuildConfig.CORE_VERSION
+    .orEmpty()
+    .ifBlank { BuildConfig.CORE_VERSION }

@@ -1,10 +1,10 @@
 package io.singbox.compose.data
 
-import android.annotation.SuppressLint
 import android.content.Context
 import java.io.File
 import java.util.UUID
 import org.json.JSONArray
+import org.json.JSONObject
 
 class AppRepository(private val context: Context) {
     private val preferences =
@@ -66,6 +66,10 @@ class AppRepository(private val context: Context) {
             themeMode = enumValue(
                 preferences.getString(KEY_THEME, ThemeMode.SYSTEM.name),
                 ThemeMode.SYSTEM,
+            ),
+            themeStyle = enumValue(
+                preferences.getString(KEY_THEME_STYLE, ThemeStyle.SEA_GLASS.name),
+                ThemeStyle.SEA_GLASS,
             ),
             quickTileRequested = preferences.getBoolean(KEY_QUICK_TILE_REQUESTED, false),
             allowLan = preferences.getBoolean(KEY_ALLOW_LAN, false),
@@ -170,6 +174,7 @@ class AppRepository(private val context: Context) {
     fun saveSettings(settings: AppSettings) {
         preferences.edit()
             .putString(KEY_THEME, settings.themeMode.name)
+            .putString(KEY_THEME_STYLE, settings.themeStyle.name)
             .putBoolean(KEY_QUICK_TILE_REQUESTED, settings.quickTileRequested)
             .putBoolean(KEY_ALLOW_LAN, settings.allowLan)
             .putInt(KEY_PROXY_PORT, settings.proxyPort)
@@ -198,6 +203,10 @@ class AppRepository(private val context: Context) {
             .apply()
     }
 
+    fun saveRuntimeMode(mode: RuntimeMode) {
+        preferences.edit().putString(KEY_RUNTIME_MODE, mode.name).apply()
+    }
+
     fun saveCustomRules(rules: List<CustomRouteRule>) {
         val array = JSONArray()
         rules.forEach { array.put(it.toJson()) }
@@ -206,36 +215,51 @@ class AppRepository(private val context: Context) {
 
     fun loadBlockedWifiSsids(): Set<String> = readStringSet(KEY_BLOCKED_WIFI)
 
-    @SuppressLint("ApplySharedPref")
     fun issueInternalStartToken(): String {
         val token = UUID.randomUUID().toString()
-        preferences.edit().putString(KEY_INTERNAL_START_TOKEN, token).commit()
+        preferences.edit().putString(KEY_INTERNAL_START_TOKEN, token).apply()
         return token
     }
 
-    @SuppressLint("ApplySharedPref")
     fun consumeInternalStartToken(token: String): Boolean {
         val valid = token.isNotBlank() &&
             preferences.getString(KEY_INTERNAL_START_TOKEN, null) == token
         if (valid) {
-            preferences.edit().remove(KEY_INTERNAL_START_TOKEN).commit()
+            preferences.edit().remove(KEY_INTERNAL_START_TOKEN).apply()
         }
         return valid
     }
 
-    fun saveActiveService(config: String, nodeName: String) {
+    fun saveActiveService(
+        config: String,
+        nodeName: String,
+        profileTags: Map<String, String> = emptyMap(),
+    ) {
         preferences.edit()
             .putString(KEY_ACTIVE_SERVICE_CONFIG, config)
             .putString(KEY_ACTIVE_SERVICE_NODE, nodeName)
+            .putString(KEY_ACTIVE_SERVICE_PROFILE_TAGS, JSONObject(profileTags).toString())
             .apply()
     }
 
-    fun loadActiveService(): Pair<String, String>? {
+    fun loadActiveService(): ActiveServiceRecord? {
         val config = preferences.getString(KEY_ACTIVE_SERVICE_CONFIG, null)
             ?.takeIf { it.isNotBlank() }
             ?: return null
         val nodeName = preferences.getString(KEY_ACTIVE_SERVICE_NODE, "").orEmpty()
-        return config to nodeName
+        val profileTags = runCatching {
+            val json = JSONObject(
+                preferences.getString(KEY_ACTIVE_SERVICE_PROFILE_TAGS, "{}") ?: "{}",
+            )
+            buildMap {
+                json.keys().forEach { id ->
+                    json.optString(id).takeIf(String::isNotBlank)?.let { tag ->
+                        put(id, tag)
+                    }
+                }
+            }
+        }.getOrDefault(emptyMap())
+        return ActiveServiceRecord(config, nodeName, profileTags)
     }
 
     fun clearActiveService() {
@@ -290,6 +314,7 @@ class AppRepository(private val context: Context) {
         const val KEY_SUBSCRIPTION_NAME = "subscription_name"
         const val KEY_SUBSCRIPTIONS = "subscriptions"
         const val KEY_THEME = "theme"
+        const val KEY_THEME_STYLE = "theme_style"
         const val KEY_QUICK_TILE_REQUESTED = "quick_tile_requested"
         const val KEY_ALLOW_LAN = "allow_lan"
         const val KEY_PROXY_PORT = "proxy_port"
@@ -318,5 +343,12 @@ class AppRepository(private val context: Context) {
         const val KEY_INTERNAL_START_TOKEN = "internal_start_token"
         const val KEY_ACTIVE_SERVICE_CONFIG = "active_service_config"
         const val KEY_ACTIVE_SERVICE_NODE = "active_service_node"
+        const val KEY_ACTIVE_SERVICE_PROFILE_TAGS = "active_service_profile_tags"
     }
 }
+
+data class ActiveServiceRecord(
+    val config: String,
+    val nodeName: String,
+    val profileTags: Map<String, String> = emptyMap(),
+)

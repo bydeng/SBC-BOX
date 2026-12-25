@@ -11,6 +11,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -103,12 +104,15 @@ private class DefaultNetworkClient(
         withContext(Dispatchers.IO) {
             val connection = open(request)
             try {
-                readBounded(connection, request.maxResponseBytes)
+                withConnectionCancellation(connection) {
+                    readBounded(connection, request.maxResponseBytes)
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: NetworkException) {
                 throw error
             } catch (error: IOException) {
+                currentCoroutineContext().ensureActive()
                 throw mapIoFailure(error, "读取响应失败")
             } finally {
                 connection.disconnect()
@@ -134,23 +138,26 @@ private class DefaultNetworkClient(
         require(maxBytes >= 0) { "maxBytes 不能为负数" }
         val connection = open(request)
         try {
-            val output = java.io.ByteArrayOutputStream(minOf(maxBytes, 16 * 1024))
-            connection.inputStream.use { input ->
-                val buffer = ByteArray(8 * 1024)
-                while (output.size() < maxBytes) {
-                    currentCoroutineContext().ensureActive()
-                    val wanted = minOf(buffer.size, maxBytes - output.size())
-                    val count = input.read(buffer, 0, wanted)
-                    if (count < 0) break
-                    output.write(buffer, 0, count)
+            withConnectionCancellation(connection) {
+                val output = java.io.ByteArrayOutputStream(minOf(maxBytes, 16 * 1024))
+                connection.inputStream.use { input ->
+                    val buffer = ByteArray(8 * 1024)
+                    while (output.size() < maxBytes) {
+                        currentCoroutineContext().ensureActive()
+                        val wanted = minOf(buffer.size, maxBytes - output.size())
+                        val count = input.read(buffer, 0, wanted)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                    }
                 }
+                output.toByteArray()
             }
-            output.toByteArray()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: NetworkException) {
             throw error
         } catch (error: IOException) {
+            currentCoroutineContext().ensureActive()
             throw mapIoFailure(error, "读取响应失败")
         } finally {
             connection.disconnect()
@@ -172,53 +179,56 @@ private class DefaultNetworkClient(
         val connection = open(request)
         var completed = false
         try {
-            val contentLength = connection.contentLengthLong
-            if (contentLength > request.maxResponseBytes) {
-                throw NetworkResponseTooLargeException(
-                    limitBytes = request.maxResponseBytes,
-                    message = "下载内容超过大小限制",
-                )
-            }
-            var copied = 0L
-            var lastProgress = -1
-            onProgress(null)
-            connection.inputStream.use { input ->
-                FileOutputStream(temporaryFile).use { output ->
-                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        copied += count
-                        if (copied > request.maxResponseBytes) {
-                            throw NetworkResponseTooLargeException(
-                                limitBytes = request.maxResponseBytes,
-                                message = "下载内容超过大小限制",
-                            )
-                        }
-                        output.write(buffer, 0, count)
-                        if (contentLength > 0) {
-                            val progress = ((copied * 100L) / contentLength)
-                                .toInt()
-                                .coerceIn(0, 100)
-                            if (progress != lastProgress) {
-                                lastProgress = progress
-                                onProgress(progress)
+            withConnectionCancellation(connection) {
+                val contentLength = connection.contentLengthLong
+                if (contentLength > request.maxResponseBytes) {
+                    throw NetworkResponseTooLargeException(
+                        limitBytes = request.maxResponseBytes,
+                        message = "下载内容超过大小限制",
+                    )
+                }
+                var copied = 0L
+                var lastProgress = -1
+                onProgress(null)
+                connection.inputStream.use { input ->
+                    FileOutputStream(temporaryFile).use { output ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            copied += count
+                            if (copied > request.maxResponseBytes) {
+                                throw NetworkResponseTooLargeException(
+                                    limitBytes = request.maxResponseBytes,
+                                    message = "下载内容超过大小限制",
+                                )
+                            }
+                            output.write(buffer, 0, count)
+                            if (contentLength > 0) {
+                                val progress = ((copied * 100L) / contentLength)
+                                    .toInt()
+                                    .coerceIn(0, 100)
+                                if (progress != lastProgress) {
+                                    lastProgress = progress
+                                    onProgress(progress)
+                                }
                             }
                         }
+                        output.flush()
+                        output.fd.sync()
                     }
-                    output.flush()
-                    output.fd.sync()
                 }
+                replaceAtomically(temporaryFile, targetFile)
+                completed = true
+                targetFile
             }
-            replaceAtomically(temporaryFile, targetFile)
-            completed = true
-            targetFile
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: NetworkException) {
             throw error
         } catch (error: IOException) {
+            currentCoroutineContext().ensureActive()
             throw mapIoFailure(error, "下载失败")
         } finally {
             connection.disconnect()
@@ -246,12 +256,15 @@ private class DefaultNetworkClient(
                 throw mapIoFailure(error, "无法创建网络连接")
             }
             val code = try {
-                connection.responseCode
+                withConnectionCancellation(connection) {
+                    connection.responseCode
+                }
             } catch (cancelled: CancellationException) {
                 connection.disconnect()
                 throw cancelled
             } catch (error: IOException) {
                 connection.disconnect()
+                currentCoroutineContext().ensureActive()
                 throw mapIoFailure(error, "网络请求失败")
             }
             if (code in REDIRECT_CODES) {
@@ -278,6 +291,22 @@ private class DefaultNetworkClient(
             }
         }
         throw TooManyNetworkRedirectsException("网络请求跳转次数过多")
+    }
+
+    private suspend fun <T> withConnectionCancellation(
+        connection: HttpURLConnection,
+        block: suspend () -> T,
+    ): T {
+        val registration = currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
+            if (cause != null) {
+                runCatching { connection.disconnect() }
+            }
+        }
+        try {
+            return block()
+        } finally {
+            registration?.dispose()
+        }
     }
 
     private suspend fun readBounded(

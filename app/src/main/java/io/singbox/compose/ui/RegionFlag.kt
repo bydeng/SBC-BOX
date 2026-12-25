@@ -25,6 +25,14 @@ private val FlagBlack = Color(0xFF343A40)
 private val FlagTeal = Color(0xFF4C9B9D)
 private val FlagMaroon = Color(0xFF7C3E48)
 
+internal val CanvasRegionFlagCodes: Set<String> = setOf(
+    "ID", "IT", "SE", "CH", "FI", "NO", "DK", "IE", "NZ", "MX", "AR", "CL", "CO",
+    "AE", "SA", "IL", "EG", "ZA", "UA", "KZ", "PK", "BD", "LK", "NP", "KH", "LA",
+    "MM", "MN", "AT", "BE", "PT", "GR", "CZ", "HU", "RO", "BG", "RS", "HR", "IS",
+    "LU", "CY", "QA", "KW", "JO", "LB", "IR", "MA", "KE", "NG", "PE", "UY", "VE",
+    "CN", "NL", "VN", "PH", "ES", "PL", "BR", "MO",
+)
+
 @Composable
 internal fun RegionFlag(code: String, modifier: Modifier = Modifier) {
     Canvas(modifier) {
@@ -345,6 +353,46 @@ private fun DrawScope.drawRegionFlag(code: String) {
             horizontal(FlagYellow, FlagBlue, FlagRed)
             repeat(5) { index ->
                 circle(FlagCream, 0.35f + index * 0.075f, 0.48f, 0.014f)
+            }
+        }
+        "CN" -> {
+            rect(FlagRed)
+            star(FlagGold, 0.17f, 0.27f, 0.14f, 0.055f)
+            star(FlagGold, 0.32f, 0.12f, 0.045f, 0.018f)
+            star(FlagGold, 0.40f, 0.24f, 0.045f, 0.018f)
+            star(FlagGold, 0.40f, 0.39f, 0.045f, 0.018f)
+            star(FlagGold, 0.32f, 0.51f, 0.045f, 0.018f)
+        }
+        "NL" -> horizontal(FlagRed, FlagCream, FlagBlue)
+        "VN" -> {
+            rect(FlagRed)
+            star(FlagGold, 0.5f, 0.5f, 0.18f, 0.07f)
+        }
+        "PH" -> {
+            rect(FlagBlue, bottom = 0.5f)
+            rect(FlagRed, top = 0.5f)
+            path(FlagCream, 0f to 0f, 0.42f to 0.5f, 0f to 1f)
+            circle(FlagGold, 0.16f, 0.5f, 0.065f)
+        }
+        "ES" -> {
+            rect(FlagRed, bottom = 0.25f)
+            rect(FlagGold, top = 0.25f, bottom = 0.75f)
+            rect(FlagRed, top = 0.75f)
+        }
+        "PL" -> horizontal(FlagCream, FlagRed)
+        "BR" -> {
+            rect(FlagGreen)
+            path(FlagGold, 0.5f to 0.1f, 0.9f to 0.5f, 0.5f to 0.9f, 0.1f to 0.5f)
+            circle(FlagBlue, 0.5f, 0.5f, 0.16f)
+            rect(FlagCream, 0.36f, 0.46f, 0.64f, 0.51f)
+        }
+        "MO" -> {
+            rect(FlagDarkGreen)
+            circle(FlagCream, 0.5f, 0.48f, 0.2f)
+            star(FlagGold, 0.5f, 0.48f, 0.095f, 0.038f)
+            repeat(3) { index ->
+                val x = 0.38f + index * 0.12f
+                circle(FlagGold, x, 0.22f, 0.032f)
             }
         }
         else -> {

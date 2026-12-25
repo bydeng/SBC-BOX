@@ -1,0 +1,1570 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SBC-BOX Claude Theme Mockup (Classic Layout)</title>
+  <style>
+    :root {
+      --bg: #f5f0e6;
+      --surface: #fffdf9;
+      --surface-2: #f2ecdf;
+      --ink: #2b241d;
+      --muted: #74685a;
+      --subtle: #9c907e;
+      --line: #e3dacb;
+      --sage: #d97757;
+      --sage-deep: #a94928;
+      --sage-dark: #8a3a1d;
+      --sage-soft: #f6e4d9;
+      --blue: #d4a27f;
+      --blue-soft: #f3e9da;
+      --rose: #c46a5b;
+      --rose-soft: #f7e2db;
+      --sand: #c79a63;
+      --sand-soft: #f5e8d3;
+      --shadow: 0 18px 48px rgba(90, 58, 28, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      font-family: "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body:not(.single) {
+      color: #f3eadf;
+      background:
+        radial-gradient(58% 48% at 6% -4%, rgba(217, 119, 87, .20), transparent 62%),
+        radial-gradient(50% 44% at 96% 0%, rgba(212, 162, 127, .13), transparent 62%),
+        radial-gradient(55% 50% at 52% 112%, rgba(143, 200, 160, .09), transparent 66%),
+        #141210;
+    }
+
+    svg.ico {
+      width: 20px;
+      height: 20px;
+      display: block;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .board {
+      width: 1800px;
+      min-height: 1040px;
+      padding: 44px 64px 30px;
+      margin: 0 auto;
+    }
+
+    .board-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding: 0 18px;
+    }
+
+    .board-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      color: #e39a7a;
+      letter-spacing: 2px;
+      margin-bottom: 8px;
+    }
+
+    .board-title {
+      margin: 0;
+      font-size: 42px;
+      line-height: 1.1;
+      letter-spacing: -1.2px;
+      font-weight: 800;
+      color: #f7ecde;
+    }
+
+    .board-title em {
+      font-style: normal;
+      font-weight: 500;
+      color: #e39a7a;
+    }
+
+    .board-subtitle {
+      margin: 10px 0 0;
+      color: #a69684;
+      font-size: 14px;
+    }
+
+    .board-notes {
+      display: flex;
+      gap: 10px;
+      padding-bottom: 4px;
+    }
+
+    .note-pill {
+      padding: 8px 13px;
+      border: 1px solid rgba(255, 250, 242, .11);
+      border-radius: 999px;
+      background: rgba(255, 250, 242, .05);
+      color: #d8c8b5;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .phones {
+      display: grid;
+      grid-template-columns: repeat(5, 312px);
+      gap: 28px;
+      justify-content: center;
+      margin-top: 24px;
+    }
+
+    .slot {
+      width: 312px;
+      height: 686px;
+      position: relative;
+    }
+
+    .slot .phone {
+      transform: scale(.8);
+      transform-origin: top left;
+    }
+
+    .caption {
+      position: absolute;
+      left: -16px;
+      right: -16px;
+      top: 690px;
+      text-align: center;
+      color: #9a8b77;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .1px;
+      white-space: nowrap;
+    }
+
+    .palette {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 22px;
+      margin-top: 30px;
+      padding-top: 18px;
+      border-top: 1px solid rgba(255, 250, 242, .08);
+    }
+
+    .pal-group { display: flex; align-items: center; gap: 8px; }
+
+    .pal-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.6px;
+      color: #a08f7a;
+      margin-right: 4px;
+    }
+
+    .swatch {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 10px 5px 6px;
+      border-radius: 999px;
+      background: rgba(255, 250, 242, .04);
+      border: 1px solid rgba(255, 250, 242, .08);
+      white-space: nowrap;
+    }
+
+    .swatch i {
+      display: block;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22);
+    }
+
+    .swatch span {
+      font-size: 10.5px;
+      color: #c9b9a5;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .phone {
+      width: 390px;
+      height: 844px;
+      position: relative;
+      overflow: hidden;
+      border-radius: 44px;
+      border: 1px solid rgba(255,255,255,.35);
+      background: var(--bg);
+      color: var(--ink);
+      box-shadow: var(--shadow), 0 0 0 7px rgba(255,255,255,.06);
+    }
+
+    .status-bar {
+      height: 34px;
+      padding: 9px 22px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+      position: relative;
+      z-index: 5;
+    }
+
+    .island {
+      position: absolute;
+      width: 88px;
+      height: 25px;
+      top: 9px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-radius: 18px;
+      background: #2b241d;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.04);
+    }
+
+    .status-icons {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .signal {
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 11px;
+    }
+
+    .signal i {
+      display: block;
+      width: 2.5px;
+      border-radius: 2px;
+      background: currentColor;
+    }
+
+    .signal i:nth-child(1){height:4px}
+    .signal i:nth-child(2){height:6px}
+    .signal i:nth-child(3){height:8px}
+    .signal i:nth-child(4){height:11px}
+
+    .battery {
+      width: 19px;
+      height: 10px;
+      border: 1.5px solid currentColor;
+      border-radius: 3px;
+      padding: 1px;
+    }
+
+    .battery:after {
+      content: "";
+      display: block;
+      width: 74%;
+      height: 100%;
+      background: currentColor;
+      border-radius: 1px;
+    }
+
+    .screen {
+      position: absolute;
+      inset: 34px 0 0;
+      overflow: hidden;
+    }
+
+    .scroll {
+      height: 100%;
+      padding: 9px 18px 104px;
+      overflow: hidden;
+    }
+
+    .dock {
+      position: absolute;
+      left: 17px;
+      right: 17px;
+      bottom: 20px;
+      height: 64px;
+      padding: 5px;
+      border-radius: 25px;
+      background: rgba(255,252,246,.95);
+      border: 1px solid rgba(255,255,255,.9);
+      box-shadow: 0 12px 26px rgba(74, 52, 28, .14);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      z-index: 4;
+    }
+
+    .nav-item {
+      border-radius: 19px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      color: #9c907e;
+      font-size: 9.5px;
+      font-weight: 600;
+    }
+
+    .nav-item svg.ico { width: 19px; height: 19px; stroke-width: 1.9; }
+
+    .nav-item.active {
+      color: var(--sage-deep);
+      background: var(--sage-soft);
+    }
+
+    .gesture {
+      position: absolute;
+      bottom: 7px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 112px;
+      height: 4px;
+      border-radius: 4px;
+      background: #5a4e42;
+      z-index: 6;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+
+    /* HOME */
+    .home-head {
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .wordmark {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: .7px;
+      color: #2b241d;
+    }
+
+    .mini-action {
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 13px;
+      border: 1px solid var(--line);
+      background: rgba(255,252,246,.82);
+      color: #6e5d4f;
+      font-size: 11px;
+      font-weight: 650;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mini-action svg.ico { width: 14px; height: 14px; }
+
+    .hero {
+      height: 318px;
+      padding: 16px 16px 14px;
+      border-radius: 31px;
+      background:
+        radial-gradient(circle at 50% 20%, rgba(255,253,248,.85), transparent 40%),
+        linear-gradient(150deg, #f6e2d4 0%, #efd0bc 100%);
+      border: 1px solid rgba(255,255,255,.72);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .orb-wrap {
+      width: 172px;
+      height: 168px;
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+
+    .orb-ring {
+      position: absolute;
+      border-radius: 50%;
+      border: 1px solid rgba(169,73,40,.15);
+    }
+
+    .orb-ring.r1 { width: 162px; height: 162px; background: rgba(255,255,255,.25); }
+    .orb-ring.r2 { width: 132px; height: 132px; background: rgba(255,255,255,.34); }
+
+    .orb {
+      width: 86px;
+      height: 86px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      color: #fff7ee;
+      background: linear-gradient(145deg, #d97757, #b14d2c);
+      box-shadow: 0 14px 28px rgba(169,73,40,.28), inset 0 1px 0 rgba(255,255,255,.28);
+      position: relative;
+      z-index: 1;
+    }
+
+    .orb svg.ico { width: 34px; height: 34px; stroke-width: 2; }
+
+    .hero-status {
+      font-size: 22px;
+      line-height: 28px;
+      font-weight: 760;
+      color: #3e6b4e;
+      margin-top: -3px;
+    }
+
+    .hero-time {
+      font-size: 12px;
+      color: #8a6a57;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: .5px;
+    }
+
+    .traffic {
+      width: 100%;
+      height: 48px;
+      padding: 0 12px;
+      margin-top: 13px;
+      border-radius: 17px;
+      background: rgba(255,252,246,.62);
+      display: flex;
+      align-items: center;
+    }
+
+    .traffic-item {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      font-size: 11px;
+      color: #7a6353;
+    }
+
+    .traffic-item strong {
+      display: block;
+      color: #3a2e25;
+      font-size: 12.5px;
+      font-weight: 720;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .traffic-item span { display: block; }
+    .traffic-arrow { color: #a94928; font-size: 15px; font-weight: 700; }
+    .traffic-divider { width: 1px; height: 24px; background: rgba(169,73,40,.18); }
+
+    .current-card {
+      height: 72px;
+      margin-top: 13px;
+      padding: 0 13px;
+      border-radius: 23px;
+      background: var(--surface);
+      border: 1px solid rgba(255,255,255,.9);
+      display: flex;
+      align-items: center;
+      box-shadow: 0 7px 18px rgba(90,58,28,.08);
+    }
+
+    .flag-bubble {
+      width: 42px;
+      height: 42px;
+      border-radius: 15px;
+      background: var(--surface-2);
+      display: grid;
+      place-items: center;
+      font-size: 21px;
+      flex: 0 0 auto;
+    }
+
+    .current-copy {
+      flex: 1;
+      min-width: 0;
+      padding-left: 11px;
+    }
+
+    .current-title {
+      font-size: 15px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .current-meta {
+      margin-top: 3px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .route-tag {
+      padding: 5px 8px;
+      border-radius: 10px;
+      background: var(--blue-soft);
+      color: #8a5a33;
+      font-size: 10px;
+      font-weight: 650;
+      margin-left: 8px;
+    }
+
+    .chevron { color: #a09080; }
+    .chevron svg.ico { width: 17px; height: 17px; }
+
+    .section-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 16px 4px 8px;
+    }
+
+    .section-line h3 {
+      font-size: 13px;
+      font-weight: 700;
+      color: #5e5246;
+    }
+
+    .section-line span {
+      font-size: 11px;
+      color: var(--sage-deep);
+      font-weight: 650;
+    }
+
+    .favorite-card {
+      border-radius: 22px;
+      background: var(--surface);
+      border: 1px solid rgba(255,255,255,.9);
+      overflow: hidden;
+      box-shadow: 0 7px 18px rgba(90,58,28,.07);
+    }
+
+    .favorite-row {
+      height: 62px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+    }
+
+    .favorite-row + .favorite-row { border-top: 1px solid #f0e9de; }
+    .favorite-row .flag-bubble { width: 38px; height: 38px; border-radius: 13px; font-size: 19px; }
+    .favorite-row .current-copy { padding-left: 10px; }
+    .latency { font-size: 11.5px; color: #7a6e60; font-variant-numeric: tabular-nums; }
+    .star { width: 28px; margin-left: 8px; display: grid; place-items: center; color: var(--sand); }
+    .star svg.ico { width: 17px; height: 17px; fill: currentColor; stroke-width: 1.4; }
+
+    /* COMMON HEADERS */
+    .screen-head {
+      height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .screen-title {
+      font-size: 26px;
+      line-height: 34px;
+      font-weight: 760;
+      letter-spacing: -.4px;
+    }
+
+    .title-count {
+      font-size: 11px;
+      color: var(--muted);
+      margin-left: 8px;
+      font-weight: 500;
+      letter-spacing: 0;
+    }
+
+    .head-actions { display: flex; gap: 7px; }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 13px;
+      display: grid;
+      place-items: center;
+      background: rgba(255,252,246,.86);
+      border: 1px solid var(--line);
+      color: #6e5d4f;
+    }
+
+    .icon-btn.primary {
+      color: white;
+      background: var(--sage-deep);
+      border-color: var(--sage-deep);
+    }
+
+    .icon-btn svg.ico { width: 17px; height: 17px; }
+
+    /* NODES */
+    .search {
+      height: 42px;
+      padding: 0 13px;
+      border-radius: 17px;
+      background: rgba(255,252,246,.86);
+      border: 1px solid rgba(227,218,203,.9);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: #9c907e;
+      font-size: 12px;
+    }
+
+    .search svg.ico { width: 17px; height: 17px; }
+
+    .chips {
+      display: flex;
+      gap: 8px;
+      margin: 10px 0 13px;
+      overflow: hidden;
+    }
+
+    .chip {
+      height: 31px;
+      padding: 0 12px;
+      border-radius: 13px;
+      background: rgba(255,252,246,.82);
+      border: 1px solid #e3dacb;
+      color: #6e5d4f;
+      font-size: 11px;
+      font-weight: 650;
+      display: flex;
+      align-items: center;
+      white-space: nowrap;
+    }
+
+    .chip.active {
+      color: white;
+      background: var(--sage-deep);
+      border-color: var(--sage-deep);
+    }
+
+    .chip.add {
+      width: 31px;
+      padding: 0;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 500;
+    }
+
+    .group-head {
+      height: 29px;
+      padding: 0 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .group-head strong { font-size: 11.5px; color: #5e5246; }
+    .group-head span { font-size: 10px; color: var(--subtle); }
+
+    .node-card {
+      border-radius: 21px;
+      background: var(--surface);
+      border: 1px solid rgba(255,255,255,.92);
+      overflow: hidden;
+      box-shadow: 0 7px 18px rgba(90,58,28,.07);
+      margin-bottom: 10px;
+    }
+
+    .node-row {
+      height: 59px;
+      padding: 0 11px;
+      display: flex;
+      align-items: center;
+      position: relative;
+    }
+
+    .node-row + .node-row { border-top: 1px solid #f0e9de; }
+
+    .node-row.selected {
+      background: #f8e8de;
+    }
+
+    .node-row.selected:before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 13px;
+      bottom: 13px;
+      width: 3px;
+      border-radius: 0 4px 4px 0;
+      background: var(--sage-deep);
+    }
+
+    .node-row .flag-bubble {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      font-size: 18px;
+    }
+
+    .node-copy { flex: 1; min-width: 0; padding-left: 10px; }
+    .node-name { font-size: 13.5px; font-weight: 690; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .node-meta { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+    .latency.small { font-size: 11px; margin-right: 3px; }
+    .latency.good { color: #467553; font-weight: 700; }
+    .latency.mid { color: #9a6418; font-weight: 650; }
+
+    /* ROUTING */
+    .mode-switch {
+      height: 50px;
+      padding: 4px;
+      border-radius: 19px;
+      background: rgba(255,252,246,.86);
+      border: 1px solid #e3dacb;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 3px;
+    }
+
+    .mode-option {
+      border-radius: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #7e6f5f;
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    .mode-option.active {
+      color: white;
+      background: var(--sage-deep);
+      box-shadow: 0 5px 12px rgba(169,73,40,.22);
+    }
+
+    .section-label {
+      height: 20px;
+      margin: 13px 4px 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .section-label h3 { font-size: 12.5px; font-weight: 720; color: #5e5246; }
+    .section-label span { font-size: 11px; font-weight: 650; color: var(--sage-deep); }
+
+    .group-card {
+      border-radius: 21px;
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid rgba(255,255,255,.92);
+      box-shadow: 0 7px 18px rgba(90,58,28,.07);
+    }
+
+    .policy-row, .rule-row {
+      height: 47px;
+      padding: 0 11px;
+      display: flex;
+      align-items: center;
+      position: relative;
+    }
+
+    .policy-row + .policy-row, .rule-row + .rule-row { border-top: 1px solid #f0e9de; }
+
+    .mini-icon {
+      width: 29px;
+      height: 29px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .mini-icon svg.ico { width: 15px; height: 15px; }
+    .mini-icon.sage { background: var(--sage-soft); color: var(--sage-deep); }
+    .mini-icon.rose { background: var(--rose-soft); color: #a94f40; }
+    .mini-icon.blue { background: var(--blue-soft); color: #8a5a33; }
+    .mini-icon.sand { background: var(--sand-soft); color: #8c6425; }
+
+    .row-title {
+      flex: 1;
+      padding-left: 10px;
+      font-size: 13px;
+      font-weight: 620;
+      color: #3e342a;
+    }
+
+    .switch {
+      width: 40px;
+      height: 24px;
+      border-radius: 14px;
+      background: #e1d8ca;
+      position: relative;
+      flex: 0 0 auto;
+    }
+
+    .switch:after {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      top: 3px;
+      left: 3px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(0,0,0,.12);
+    }
+
+    .switch.on { background: var(--sage); }
+    .switch.on:after { left: 19px; }
+    .rule-row { height: 51px; }
+    .rule-target { font-size: 10.5px; color: var(--muted); margin-right: 8px; white-space: nowrap; }
+
+    /* SETTINGS */
+    .profile-card {
+      height: 70px;
+      padding: 0 12px;
+      border-radius: 22px;
+      background: var(--surface);
+      border: 1px solid rgba(255,255,255,.92);
+      box-shadow: 0 7px 18px rgba(90,58,28,.07);
+      display: flex;
+      align-items: center;
+      margin-bottom: 2px;
+    }
+
+    .app-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      color: white;
+      font-weight: 800;
+      font-size: 17px;
+      background: linear-gradient(145deg, #759987, #3e6957);
+      box-shadow: 0 6px 13px rgba(169,73,40,.24);
+    }
+
+    .profile-copy { flex: 1; padding-left: 11px; }
+    .profile-copy strong { display: block; font-size: 14px; letter-spacing: .2px; }
+    .profile-copy span { display: block; margin-top: 3px; color: var(--muted); font-size: 10.5px; }
+
+    .latest-pill {
+      padding: 5px 8px;
+      border-radius: 10px;
+      background: var(--sage-soft);
+      color: var(--sage-deep);
+      font-size: 9.5px;
+      font-weight: 700;
+    }
+
+    .settings-row {
+      height: 45px;
+      padding: 0 11px;
+      display: flex;
+      align-items: center;
+    }
+
+    .settings-row + .settings-row { border-top: 1px solid #f0e9de; }
+    .settings-row .mini-icon { width: 28px; height: 28px; border-radius: 10px; }
+    .settings-row .row-title { font-size: 12.5px; padding-left: 9px; }
+    .value { color: #7e6f5f; font-size: 11px; margin-right: 6px; white-space: nowrap; }
+    .chevron.small svg.ico { width: 14px; height: 14px; }
+
+    .theme-select {
+      height: 46px;
+      padding: 4px;
+      border-radius: 18px;
+      background: rgba(255,252,246,.86);
+      border: 1px solid #e3dacb;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 3px;
+    }
+
+    .theme-option {
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      color: #7e6f5f;
+      font-size: 11px;
+      font-weight: 620;
+    }
+
+    .theme-option svg.ico { width: 14px; height: 14px; }
+    .theme-option.active { background: var(--surface); color: var(--sage-deep); box-shadow: 0 3px 9px rgba(90,58,28,.1); }
+
+
+    /* ============ CLAUDE THEME ADDITIONS ============ */
+    .phone.dark {
+      --bg: #1d1b18;
+      --surface: #262320;
+      --surface-2: #302b25;
+      --ink: #f4efe6;
+      --muted: #b9ae9f;
+      --subtle: #8c8274;
+      --line: #3a342d;
+      --sage: #e59476;
+      --sage-deep: #e59476;
+      --sage-dark: #f2b294;
+      --sage-soft: #3b2a22;
+      --blue: #ddb083;
+      --blue-soft: #383028;
+      --rose: #e27e6b;
+      --rose-soft: #3d2923;
+      --sand: #e7bc7a;
+      --sand-soft: #3a3226;
+      --shadow: 0 20px 48px rgba(0, 0, 0, .45);
+      color: var(--ink);
+      border-color: rgba(255, 255, 255, .14);
+      box-shadow: var(--shadow), 0 0 0 7px rgba(255, 255, 255, .05);
+    }
+
+    .phone.dark::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(80% 46% at 8% -2%, rgba(217, 119, 87, .28), transparent 62%),
+        radial-gradient(62% 36% at 100% 2%, rgba(212, 162, 127, .14), transparent 64%),
+        radial-gradient(70% 40% at 55% 104%, rgba(143, 200, 160, .08), transparent 66%);
+    }
+
+    .phone.dark::before { z-index: 0; }
+    .phone.dark .status-bar,
+    .phone.dark .screen { position: relative; z-index: 1; }
+    .phone.dark .dock,
+    .phone.dark .gesture { z-index: 2; }
+    .phone.dark .island { background: #0c0a08; }
+    .phone.dark .dock {
+      background: rgba(38, 34, 30, .9);
+      border-color: rgba(255, 255, 255, .12);
+      box-shadow: 0 12px 26px rgba(0, 0, 0, .4);
+    }
+    .phone.dark .nav-item { color: #8c8274; }
+    .phone.dark .nav-item.active {
+      color: #f2b294;
+      background: rgba(229, 148, 118, .16);
+    }
+    .phone.dark .gesture { background: #e8ded0; opacity: .35; }
+    .phone.dark .group-card {
+      border-color: rgba(255, 255, 255, .08);
+      box-shadow: 0 14px 30px rgba(0, 0, 0, .35);
+    }
+
+    .danger-pill {
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 13px;
+      display: flex;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 650;
+      color: #a94f40;
+      background: var(--rose-soft);
+      border: 1px solid rgba(196, 106, 91, .24);
+    }
+    .phone.dark .danger-pill {
+      color: #f0a08f;
+      background: rgba(226, 126, 107, .14);
+      border-color: rgba(226, 126, 107, .26);
+    }
+
+    .conn-summary { padding: 12px; border-radius: 22px; }
+    .conn-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 16px;
+      background: var(--surface-2);
+    }
+    .conn-tab {
+      height: 32px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      font-size: 11.5px;
+      font-weight: 650;
+      color: var(--muted);
+    }
+    .conn-tab.active {
+      color: #fff9f3;
+      background: var(--sage-deep);
+      box-shadow: 0 5px 12px rgba(169, 73, 40, .22);
+    }
+    .phone.dark .conn-tab.active {
+      color: #24130d;
+      background: linear-gradient(135deg, #e79c7d, #d46f4d);
+      box-shadow: 0 5px 14px rgba(217, 119, 87, .25);
+    }
+    .conn-traffic { display: flex; gap: 8px; margin-top: 10px; }
+    .tp {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .tp.up { color: #94622f; background: var(--blue-soft); }
+    .tp.down { color: #467553; background: rgba(70, 117, 83, .12); font-weight: 750; }
+    .phone.dark .tp.up { color: #ddb083; background: rgba(212, 162, 127, .13); }
+    .phone.dark .tp.down { color: #8fc8a0; background: rgba(143, 200, 160, .13); }
+
+    .conn-bar {
+      height: 30px;
+      padding: 0 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .mini-pill {
+      height: 27px;
+      padding: 0 10px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 650;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+    }
+    .phone.dark .mini-pill {
+      background: rgba(255, 255, 255, .05);
+      border-color: rgba(255, 255, 255, .08);
+    }
+
+    .conn-row {
+      min-height: 54px;
+      padding: 7px 11px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .conn-row + .conn-row { border-top: 1px solid var(--line); }
+    .conn-ico {
+      width: 32px;
+      height: 32px;
+      border-radius: 11px;
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+    }
+    .conn-ico svg.ico { width: 16px; height: 16px; }
+    .conn-ico.violet { color: #a94928; background: var(--sage-soft); }
+    .conn-ico.kraft { color: #8a5a33; background: var(--blue-soft); }
+    .conn-ico.sage { color: #467553; background: rgba(70, 117, 83, .12); }
+    .conn-ico.amber { color: #9a6418; background: var(--sand-soft); }
+    .conn-ico.neutral { color: var(--muted); background: var(--surface-2); }
+    .phone.dark .conn-ico.violet { color: #e59476; background: rgba(229, 148, 118, .14); }
+    .phone.dark .conn-ico.kraft { color: #ddb083; background: rgba(212, 162, 127, .13); }
+    .phone.dark .conn-ico.sage { color: #8fc8a0; background: rgba(143, 200, 160, .13); }
+    .phone.dark .conn-ico.amber { color: #e7bc7a; background: rgba(231, 188, 122, .13); }
+    .phone.dark .conn-ico.neutral { color: #b9ae9f; background: rgba(255, 255, 255, .06); }
+    .conn-main { flex: 1; min-width: 0; }
+    .conn-domain {
+      font-size: 12.5px;
+      font-weight: 680;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--ink);
+    }
+    .conn-meta {
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 9.5px;
+      color: var(--muted);
+    }
+    .node-tag {
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--sage-deep);
+      background: var(--sage-soft);
+      white-space: nowrap;
+    }
+    .phone.dark .node-tag { color: #e59476; background: rgba(229, 148, 118, .16); }
+    .node-tag.direct { color: var(--muted); background: var(--surface-2); }
+    .conn-stats { text-align: right; white-space: nowrap; flex: 0 0 auto; }
+    .conn-stats .up {
+      display: block;
+      font-size: 9.5px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .conn-stats .down {
+      display: block;
+      margin-top: 2px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #467553;
+      font-variant-numeric: tabular-nums;
+    }
+    .phone.dark .conn-stats .down { color: #8fc8a0; }
+
+    .style-select {
+      height: 44px;
+      padding: 4px;
+      border-radius: 17px;
+      background: rgba(255, 252, 246, .86);
+      border: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 3px;
+    }
+    .style-option {
+      border-radius: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      color: #7e6f5f;
+      font-size: 10px;
+      font-weight: 620;
+      white-space: nowrap;
+    }
+    .style-option .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: block;
+      flex: 0 0 auto;
+    }
+    .style-option .dot.morandi { background: linear-gradient(135deg, #86a393, #dce7df); }
+    .style-option .dot.flclash { background: linear-gradient(135deg, #2563eb, #dce9ff); }
+    .style-option .dot.aurora { background: linear-gradient(135deg, #8b7cff, #4cc9f0 52%, #3ddc97); }
+    .style-option .dot.claude { background: linear-gradient(135deg, #e59476, #d97757 52%, #d4a27f); }
+    .style-option.active {
+      background: var(--surface);
+      color: var(--sage-deep);
+      font-weight: 700;
+      box-shadow: 0 3px 9px rgba(90, 58, 28, .1);
+      border: 1px solid rgba(169, 73, 40, .25);
+    }
+
+    body.single .palette { display: none; }
+
+    /* Individual render mode */
+    body.single {
+      width: 390px;
+      height: 844px;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    body.single .board {
+      width: 390px;
+      min-height: 844px;
+      padding: 0;
+      background: transparent;
+    }
+
+    body.single .board-header,
+    body.single .caption {
+      display: none;
+    }
+
+    body.single .phones {
+      display: block;
+      margin: 0;
+    }
+
+    body.single .slot {
+      display: none;
+      width: 390px;
+      height: 844px;
+    }
+
+    body.single .slot.selected { display: block; }
+
+    body.single .slot.selected .phone {
+      transform: none;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="7" rx="2"/><rect x="4" y="14" width="16" height="7" rx="2"/><path d="M8 6.5h.01M8 17.5h.01M12 6.5h4M12 17.5h4"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M9.8 8.2H7.1a3.8 3.8 0 0 0 0 7.6h2.7M14.2 8.2h2.7a3.8 3.8 0 0 1 0 7.6h-2.7M8.2 12h7.6"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h4a3 3 0 0 1 3 3v6a3 3 0 0 0 3 3"/><path d="M14 9h3a2 2 0 0 1 2 2v5"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 6v5h-5"/><path d="M4 18v-5h5"/><path d="M18.3 9A7 7 0 0 0 6.7 6.7L4 11"/><path d="M5.7 15A7 7 0 0 0 17.3 17.3L20 13"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.5 6.3-.9z"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M4.5 9.5a11 11 0 0 1 15 0"/><path d="M7.5 12.5a6.5 6.5 0 0 1 9 0"/><path d="M10.5 15.5a2.2 2.2 0 0 1 3 0"/><circle cx="12" cy="19" r=".7" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+    <symbol id="i-apps" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></symbol>
+    <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7" ry="3"/><path d="M5 5.5v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/><path d="M5 11.5v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5.2-3.4 8.5-8 10-4.6-1.5-8-4.8-8-10V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  </svg>
+
+  <main class="board">
+    <header class="board-header">
+      <div>
+        <div class="board-kicker">SBC-BOX · THEME CONCEPT 05</div>
+        <h1 class="board-title">Claude <em>Warm Paper</em></h1>
+        <p class="board-subtitle">复用经典界面结构，暖米纸面搭配陶土珊瑚主色与柔和光感，保持系统默认字体，让每一步操作温暖而清晰。</p>
+      </div>
+      <div class="board-notes">
+        <span class="note-pill">复用经典界面</span>
+        <span class="note-pill">暖纸底色</span>
+        <span class="note-pill">陶土珊瑚</span>
+        <span class="note-pill">系统默认字体</span>
+      </div>
+    </header>
+
+    <section class="phones">
+      <!-- HOME -->
+      <div class="slot" data-screen="home">
+        <div class="phone">
+          <div class="status-bar"><span>9:41</span><span class="island"></span><span class="status-icons"><span class="signal"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"></span></span></div>
+          <div class="screen"><div class="scroll">
+            <div class="home-head">
+              <div class="wordmark">SBC-BOX</div>
+              <div class="mini-action"><svg class="ico"><use href="#i-refresh"/></svg>更新订阅</div>
+            </div>
+
+            <section class="hero">
+              <div class="orb-wrap">
+                <div class="orb-ring r1"></div><div class="orb-ring r2"></div>
+                <div class="orb"><svg class="ico"><use href="#i-power"/></svg></div>
+              </div>
+              <div class="hero-status">已连接</div>
+              <div class="hero-time">02:14:36</div>
+              <div class="traffic">
+                <div class="traffic-item"><span class="traffic-arrow">↑</span><div><strong>128 KB/s</strong><span>上传</span></div></div>
+                <div class="traffic-divider"></div>
+                <div class="traffic-item"><span class="traffic-arrow">↓</span><div><strong>2.4 MB/s</strong><span>下载</span></div></div>
+              </div>
+            </section>
+
+            <div class="current-card">
+              <div class="flag-bubble">🇯🇵</div>
+              <div class="current-copy"><div class="current-title">东京 01</div><div class="current-meta">VLESS · 42 ms</div></div>
+              <span class="route-tag">规则分流</span>
+              <span class="chevron"><svg class="ico"><use href="#i-chevron"/></svg></span>
+            </div>
+
+            <div class="section-line"><h3>常用节点</h3><span>管理</span></div>
+            <div class="favorite-card">
+              <div class="favorite-row">
+                <div class="flag-bubble">🇸🇬</div>
+                <div class="current-copy"><div class="current-title">新加坡 02</div><div class="current-meta">Trojan · 68 ms</div></div>
+                <span class="star"><svg class="ico"><use href="#i-star"/></svg></span>
+              </div>
+              <div class="favorite-row">
+                <div class="flag-bubble">🇺🇸</div>
+                <div class="current-copy"><div class="current-title">洛杉矶 01</div><div class="current-meta">VLESS · 156 ms</div></div>
+                <span class="star"><svg class="ico"><use href="#i-star"/></svg></span>
+              </div>
+            </div>
+          </div></div>
+          <nav class="dock">
+            <div class="nav-item active"><svg class="ico"><use href="#i-home"/></svg><span>首页</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-server"/></svg><span>节点</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-link"/></svg><span>连接</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-route"/></svg><span>分流</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-sliders"/></svg><span>设置</span></div>
+          </nav>
+          <div class="gesture"></div>
+        </div>
+        <div class="caption">01 · 首页 · 米白 — 电源连接球 + 暖纸状态卡</div>
+      </div>
+
+      <!-- NODES -->
+      <div class="slot" data-screen="nodes">
+        <div class="phone">
+          <div class="status-bar"><span>9:41</span><span class="island"></span><span class="status-icons"><span class="signal"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"></span></span></div>
+          <div class="screen"><div class="scroll">
+            <div class="screen-head">
+              <div class="screen-title">节点<span class="title-count">24 个节点</span></div>
+              <div class="head-actions">
+                <div class="icon-btn"><svg class="ico"><use href="#i-search"/></svg></div>
+                <div class="icon-btn primary"><svg class="ico"><use href="#i-plus"/></svg></div>
+              </div>
+            </div>
+            <div class="search"><svg class="ico"><use href="#i-search"/></svg><span>搜索名称、地区或协议</span></div>
+            <div class="chips">
+              <div class="chip active">机场 A 18</div><div class="chip">备用 6</div><div class="chip add">＋</div>
+            </div>
+
+            <div class="group-head"><strong>18 个节点</strong><span>12 分钟前更新</span></div>
+            <div class="node-card">
+              <div class="node-row selected">
+                <div class="flag-bubble">🇯🇵</div>
+                <div class="node-copy"><div class="node-name">东京 01</div><div class="node-meta">VLESS · 日本</div></div>
+                <span class="latency small good">42 ms</span><span class="star"><svg class="ico"><use href="#i-star"/></svg></span>
+              </div>
+              <div class="node-row">
+                <div class="flag-bubble">🇯🇵</div>
+                <div class="node-copy"><div class="node-name">东京 02</div><div class="node-meta">VMess · 日本</div></div>
+                <span class="latency small good">56 ms</span><span class="star"><svg class="ico"><use href="#i-star"/></svg></span>
+              </div>
+              <div class="node-row">
+                <div class="flag-bubble">🇯🇵</div>
+                <div class="node-copy"><div class="node-name">大阪 01</div><div class="node-meta">VLESS · 日本</div></div>
+                <span class="latency small good">61 ms</span><span class="star"><svg class="ico"><use href="#i-star"/></svg></span>
+              </div>
+              <div class="node-row">
+                <div class="flag-bubble">🇸🇬</div>
+                <div class="node-copy"><div class="node-name">新加坡 01</div><div class="node-meta">Trojan · 新加坡</div></div>
+                <span class="latency small good">68 ms</span><span class="star"><svg class="ico"><use href="#i-star"/></svg></span>
+              </div>
+              <div class="node-row">
+                <div class="flag-bubble">🇸🇬</div>
+                <div class="node-copy"><div class="node-name">新加坡 02</div><div class="node-meta">Trojan · 新加坡</div></div>
+                <span class="latency small good">74 ms</span><span class="star"><svg class="ico"><use href="#i-star"/></svg></span>
+              </div>
+              <div class="node-row">
+                <div class="flag-bubble">🇰🇷</div>
+                <div class="node-copy"><div class="node-name">首尔 01</div><div class="node-meta">VLESS · 韩国</div></div>
+                <span class="latency small good">89 ms</span><span class="star"><svg class="ico"><use href="#i-star"/></svg></span>
+              </div>
+              <div class="node-row">
+                <div class="flag-bubble">🇭🇰</div>
+                <div class="node-copy"><div class="node-name">香港 03</div><div class="node-meta">Hysteria2 · 香港</div></div>
+                <span class="latency small good">38 ms</span><span class="star"><svg class="ico"><use href="#i-star"/></svg></span>
+              </div>
+            </div>
+          </div></div>
+          <nav class="dock">
+            <div class="nav-item"><svg class="ico"><use href="#i-home"/></svg><span>首页</span></div>
+            <div class="nav-item active"><svg class="ico"><use href="#i-server"/></svg><span>节点</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-link"/></svg><span>连接</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-route"/></svg><span>分流</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-sliders"/></svg><span>设置</span></div>
+          </nav>
+          <div class="gesture"></div>
+        </div>
+        <div class="caption">02 · 节点 · 米白 — 订阅分组与陶土选中态</div>
+      </div>
+
+      <!-- CONNECTIONS (dark) -->
+      <div class="slot" data-screen="connections">
+        <div class="phone dark">
+          <div class="status-bar"><span>9:41</span><span class="island"></span><span class="status-icons"><span class="signal"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"></span></span></div>
+          <div class="screen"><div class="scroll">
+            <div class="screen-head">
+              <div class="screen-title">连接<span class="title-count">东京 01 · 实时监视</span></div>
+              <div class="head-actions"><span class="danger-pill">全部断开</span></div>
+            </div>
+
+            <div class="group-card conn-summary">
+              <div class="conn-tabs">
+                <div class="conn-tab active">已连接 36</div>
+                <div class="conn-tab">已断开 50</div>
+              </div>
+              <div class="conn-traffic">
+                <span class="tp up">↑ 上传 232 KB</span>
+                <span class="tp down">↓ 下载 1.4 MB</span>
+              </div>
+            </div>
+
+            <div class="conn-bar">
+              <span>36 条活动连接</span>
+              <span class="mini-pill">隐藏直连</span>
+            </div>
+
+            <div class="group-card conn-list">
+              <div class="conn-row">
+                <div class="conn-ico violet"><svg class="ico"><use href="#i-globe"/></svg></div>
+                <div class="conn-main"><div class="conn-domain">www.youtube.com</div><div class="conn-meta"><span class="node-tag">东京 01</span><span>TLS · 代理</span></div></div>
+                <div class="conn-stats"><span class="up">↑ 12 KB</span><span class="down">↓ 1.2 MB</span></div>
+              </div>
+              <div class="conn-row">
+                <div class="conn-ico kraft"><svg class="ico"><use href="#i-globe"/></svg></div>
+                <div class="conn-main"><div class="conn-domain">rr1---sn.googlevideo.com</div><div class="conn-meta"><span class="node-tag">东京 01</span><span>TLS · 代理</span></div></div>
+                <div class="conn-stats"><span class="up">↑ 8 KB</span><span class="down">↓ 860 KB</span></div>
+              </div>
+              <div class="conn-row">
+                <div class="conn-ico sage"><svg class="ico"><use href="#i-globe"/></svg></div>
+                <div class="conn-main"><div class="conn-domain">api.telegram.org</div><div class="conn-meta"><span class="node-tag">东京 01</span><span>TLS · 代理</span></div></div>
+                <div class="conn-stats"><span class="up">↑ 3 KB</span><span class="down">↓ 22 KB</span></div>
+              </div>
+              <div class="conn-row">
+                <div class="conn-ico amber"><svg class="ico"><use href="#i-globe"/></svg></div>
+                <div class="conn-main"><div class="conn-domain">github.com</div><div class="conn-meta"><span class="node-tag">东京 01</span><span>TLS · 代理</span></div></div>
+                <div class="conn-stats"><span class="up">↑ 2 KB</span><span class="down">↓ 140 KB</span></div>
+              </div>
+              <div class="conn-row">
+                <div class="conn-ico violet"><svg class="ico"><use href="#i-globe"/></svg></div>
+                <div class="conn-main"><div class="conn-domain">www.google.com</div><div class="conn-meta"><span class="node-tag">东京 01</span><span>TLS · 代理</span></div></div>
+                <div class="conn-stats"><span class="up">↑ 1.4 KB</span><span class="down">↓ 96 KB</span></div>
+              </div>
+              <div class="conn-row">
+                <div class="conn-ico neutral"><svg class="ico"><use href="#i-globe"/></svg></div>
+                <div class="conn-main"><div class="conn-domain">www.baidu.com</div><div class="conn-meta"><span class="node-tag direct">直连</span><span>TLS · 国内</span></div></div>
+                <div class="conn-stats"><span class="up">↑ 1 KB</span><span class="down">↓ 64 KB</span></div>
+              </div>
+              <div class="conn-row">
+                <div class="conn-ico kraft"><svg class="ico"><use href="#i-globe"/></svg></div>
+                <div class="conn-main"><div class="conn-domain">update.googleapis.com</div><div class="conn-meta"><span class="node-tag">东京 01</span><span>TLS · 代理</span></div></div>
+                <div class="conn-stats"><span class="up">↑ 0.8 KB</span><span class="down">↓ 18 KB</span></div>
+              </div>
+            </div>
+          </div></div>
+          <nav class="dock">
+            <div class="nav-item"><svg class="ico"><use href="#i-home"/></svg><span>首页</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-server"/></svg><span>节点</span></div>
+            <div class="nav-item active"><svg class="ico"><use href="#i-link"/></svg><span>连接</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-route"/></svg><span>分流</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-sliders"/></svg><span>设置</span></div>
+          </nav>
+          <div class="gesture"></div>
+        </div>
+        <div class="caption">03 · 连接 · 墨夜 — 流量胶囊与紧凑连接卡片</div>
+      </div>
+
+      <!-- ROUTING -->
+      <div class="slot" data-screen="routing">
+        <div class="phone">
+          <div class="status-bar"><span>9:41</span><span class="island"></span><span class="status-icons"><span class="signal"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"></span></span></div>
+          <div class="screen"><div class="scroll">
+            <div class="screen-head"><div class="screen-title">分流</div><div class="head-actions"><div class="icon-btn"><svg class="ico"><use href="#i-refresh"/></svg></div></div></div>
+            <div class="mode-switch">
+              <div class="mode-option active">规则分流</div><div class="mode-option">全局代理</div><div class="mode-option">直接连接</div>
+            </div>
+
+            <div class="section-label"><h3>默认策略</h3></div>
+            <div class="group-card">
+              <div class="policy-row"><div class="mini-icon sage"><svg class="ico"><use href="#i-wifi"/></svg></div><div class="row-title">局域网与本地域名直连</div><div class="switch on"></div></div>
+              <div class="policy-row"><div class="mini-icon rose"><svg class="ico"><use href="#i-shield"/></svg></div><div class="row-title">阻止 QUIC</div><div class="switch on"></div></div>
+              <div class="policy-row"><div class="mini-icon rose"><svg class="ico"><use href="#i-shield"/></svg></div><div class="row-title">广告与跟踪</div><div class="switch on"></div></div>
+              <div class="policy-row"><div class="mini-icon blue"><svg class="ico"><use href="#i-apps"/></svg></div><div class="row-title">Google Play 代理</div><div class="switch on"></div></div>
+              <div class="policy-row"><div class="mini-icon sand"><svg class="ico"><use href="#i-globe"/></svg></div><div class="row-title">中国域名直连</div><div class="switch on"></div></div>
+              <div class="policy-row"><div class="mini-icon sand"><svg class="ico"><use href="#i-globe"/></svg></div><div class="row-title">中国 IP 直连</div><div class="switch on"></div></div>
+            </div>
+
+            <div class="section-label"><h3>自定义规则</h3><span>＋ 新建</span></div>
+            <div class="group-card">
+              <div class="rule-row"><div class="mini-icon blue">AI</div><div class="row-title">AI 服务</div><span class="rule-target">东京 01</span><div class="switch on"></div></div>
+              <div class="rule-row"><div class="mini-icon rose">▶</div><div class="row-title">YouTube</div><span class="rule-target">东京 01</span><div class="switch on"></div></div>
+              <div class="rule-row"><div class="mini-icon blue">✈</div><div class="row-title">Telegram</div><span class="rule-target">新加坡 02</span><div class="switch on"></div></div>
+            </div>
+          </div></div>
+          <nav class="dock">
+            <div class="nav-item"><svg class="ico"><use href="#i-home"/></svg><span>首页</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-server"/></svg><span>节点</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-link"/></svg><span>连接</span></div>
+            <div class="nav-item active"><svg class="ico"><use href="#i-route"/></svg><span>分流</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-sliders"/></svg><span>设置</span></div>
+          </nav>
+          <div class="gesture"></div>
+        </div>
+        <div class="caption">04 · 分流 · 米白 — 模式置顶与暖色策略开关</div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div class="slot" data-screen="settings">
+        <div class="phone">
+          <div class="status-bar"><span>9:41</span><span class="island"></span><span class="status-icons"><span class="signal"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"></span></span></div>
+          <div class="screen"><div class="scroll">
+            <div class="screen-head"><div class="screen-title">设置</div></div>
+            <div class="profile-card">
+              <div class="app-mark">S</div>
+              <div class="profile-copy"><strong>SBC-BOX</strong><span>v0.1.88 · sing-box 1.14.10</span></div>
+              <span class="latest-pill">已是最新</span>
+              <span class="chevron"><svg class="ico"><use href="#i-chevron"/></svg></span>
+            </div>
+
+            <div class="section-label"><h3>连接</h3></div>
+            <div class="group-card">
+              <div class="settings-row"><div class="mini-icon sage"><svg class="ico"><use href="#i-route"/></svg></div><div class="row-title">运行模式</div><span class="value">VPN</span><span class="chevron small"><svg class="ico"><use href="#i-chevron"/></svg></span></div>
+              <div class="settings-row"><div class="mini-icon blue"><svg class="ico"><use href="#i-globe"/></svg></div><div class="row-title">代理端口</div><span class="value">2080</span><span class="chevron small"><svg class="ico"><use href="#i-chevron"/></svg></span></div>
+              <div class="settings-row"><div class="mini-icon sand"><svg class="ico"><use href="#i-sliders"/></svg></div><div class="row-title">TUN 模式</div><span class="value">gVisor</span><span class="chevron small"><svg class="ico"><use href="#i-chevron"/></svg></span></div>
+              <div class="settings-row"><div class="mini-icon sage"><svg class="ico"><use href="#i-globe"/></svg></div><div class="row-title">IPv6</div><span class="value">关闭</span><div class="switch"></div></div>
+            </div>
+
+            <div class="section-label"><h3>网络与隐私</h3></div>
+            <div class="group-card">
+              <div class="settings-row"><div class="mini-icon blue"><svg class="ico"><use href="#i-apps"/></svg></div><div class="row-title">应用代理</div><span class="value">全部应用</span><span class="chevron small"><svg class="ico"><use href="#i-chevron"/></svg></span></div>
+              <div class="settings-row"><div class="mini-icon rose"><svg class="ico"><use href="#i-wifi"/></svg></div><div class="row-title">Wi-Fi 自动断开</div><span class="value">未设置</span><span class="chevron small"><svg class="ico"><use href="#i-chevron"/></svg></span></div>
+              <div class="settings-row"><div class="mini-icon sand"><svg class="ico"><use href="#i-globe"/></svg></div><div class="row-title">DNS</div><span class="value">阿里 · Google</span><span class="chevron small"><svg class="ico"><use href="#i-chevron"/></svg></span></div>
+            </div>
+
+            <div class="section-label"><h3>外观</h3></div>
+            <div class="theme-select">
+              <div class="theme-option"><svg class="ico"><use href="#i-shield"/></svg>跟随系统</div>
+              <div class="theme-option active"><svg class="ico"><use href="#i-sun"/></svg>浅色</div>
+              <div class="theme-option"><svg class="ico"><use href="#i-moon"/></svg>深色</div>
+            </div>
+            <div class="section-label" style="margin-top:10px"><h3>界面风格</h3></div>
+            <div class="style-select">
+              <div class="style-option"><i class="dot morandi"></i>经典</div>
+              <div class="style-option"><i class="dot flclash"></i>FlClash</div>
+              <div class="style-option"><i class="dot aurora"></i>极光</div>
+              <div class="style-option active"><i class="dot claude"></i>Claude</div>
+            </div>
+          </div></div>
+          <nav class="dock">
+            <div class="nav-item"><svg class="ico"><use href="#i-home"/></svg><span>首页</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-server"/></svg><span>节点</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-link"/></svg><span>连接</span></div>
+            <div class="nav-item"><svg class="ico"><use href="#i-route"/></svg><span>分流</span></div>
+            <div class="nav-item active"><svg class="ico"><use href="#i-sliders"/></svg><span>设置</span></div>
+          </nav>
+          <div class="gesture"></div>
+        </div>
+        <div class="caption">05 · 设置 · 米白 — 外观中新增「Claude」界面风格</div>
+      </div>
+    </section>
+    <footer class="palette">
+      <div class="pal-group">
+        <span class="pal-label">墨夜</span>
+        <span class="swatch"><i style="background:#1d1b18"></i><span>#1D1B18</span></span>
+        <span class="swatch"><i style="background:#e59476"></i><span>#E59476</span></span>
+        <span class="swatch"><i style="background:#d4a27f"></i><span>#D4A27F</span></span>
+        <span class="swatch"><i style="background:#8fc8a0"></i><span>#8FC8A0</span></span>
+        <span class="swatch"><i style="background:#e27e6b"></i><span>#E27E6B</span></span>
+        <span class="swatch"><i style="background:#f4efe6"></i><span>#F4EFE6</span></span>
+      </div>
+      <div class="pal-group">
+        <span class="pal-label">米白</span>
+        <span class="swatch"><i style="background:#f5f0e6"></i><span>#F5F0E6</span></span>
+        <span class="swatch"><i style="background:#a94928"></i><span>#A94928</span></span>
+        <span class="swatch"><i style="background:#c25b36"></i><span>#C25B36</span></span>
+        <span class="swatch"><i style="background:#467553"></i><span>#467553</span></span>
+        <span class="swatch"><i style="background:#9a6418"></i><span>#9A6418</span></span>
+        <span class="swatch"><i style="background:#2b241d"></i><span>#2B241D</span></span>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    const single = new URLSearchParams(location.search).get("single");
+    if (single) {
+      document.body.classList.add("single");
+      document.querySelectorAll(".slot").forEach((slot) => {
+        slot.classList.toggle("selected", slot.dataset.screen === single);
+      });
+    }
+  </script>
+</body>
+</html>

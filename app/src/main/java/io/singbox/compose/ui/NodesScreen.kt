@@ -46,8 +46,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -159,11 +161,10 @@ fun NodesScreen(
     ) {
         item(key = "header") {
             Column(modifier = Modifier.padding(horizontal = AppDimens.ScreenHorizontal)) {
-                Spacer(Modifier.height(9.dp))
+                Spacer(Modifier.height(8.dp))
                 ScreenHeader(
                     title = "节点",
-                    iconRes = R.drawable.ic_page_nodes,
-                    subtitle = "订阅与分组",
+                    subtitle = "订阅分组与线路列表",
                     actions = {
                         HeaderIconButton(
                             onClick = { showSearch = true },
@@ -188,12 +189,44 @@ fun NodesScreen(
                         )
                     },
                 )
+                Spacer(Modifier.height(8.dp))
+                val searchShape = RoundedCornerShape(16.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(42.dp)
+                        .clip(searchShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, AppSemanticColors.cardBorderStrong, searchShape)
+                        .clickable { showSearch = true }
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_search),
+                        contentDescription = null,
+                        tint = AppSemanticColors.iconMuted,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        "搜索名称、地区或协议",
+                        modifier = Modifier.padding(start = 8.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.5.sp,
+                            lineHeight = 14.sp,
+                            letterSpacing = 0.sp,
+                        ),
+                        color = AppSemanticColors.muted,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
                 Spacer(Modifier.height(10.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     sections.forEach { section ->
                         SubscriptionChip(
@@ -212,8 +245,25 @@ fun NodesScreen(
                             },
                         )
                     }
+                    val addShape = RoundedCornerShape(10.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(addShape)
+                            .background(MaterialTheme.colorScheme.surface)
+                            .border(1.dp, AppSemanticColors.cardBorderStrong, addShape)
+                            .clickable { showImport = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_add),
+                            contentDescription = "导入订阅或节点",
+                            tint = AppSemanticColors.muted,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
                 }
-                Spacer(Modifier.height(13.dp))
+                Spacer(Modifier.height(10.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -223,20 +273,18 @@ fun NodesScreen(
                     Text(
                         "${activeProfiles.size} 个节点",
                         modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = AppSemanticColors.muted,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    NodeSortMenu(
-                        current = sortOrder,
-                        onSelect = onSort,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontSize = 11.5.sp,
+                            lineHeight = 14.sp,
+                        ),
+                        color = AppSemanticColors.ink2,
+                        fontWeight = FontWeight.Bold,
                     )
                     if (
                         activeSection != null &&
                         activeSection.id != UNGROUPED_ID &&
                         activeSection.id != ALL_NODES_ID
                     ) {
-                        Spacer(Modifier.size(6.dp))
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(AppDimens.BadgeCorner))
@@ -247,17 +295,22 @@ fun NodesScreen(
                         ) {
                             Text(
                                 relativeUpdateTime(activeSection.updatedAt),
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                color = AppSemanticColors.subtle,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                                color = AppSemanticColors.muted,
                             )
                             Icon(
                                 painterResource(R.drawable.ic_sync),
                                 contentDescription = "更新当前订阅",
-                                tint = AppSemanticColors.subtle,
+                                tint = AppSemanticColors.muted,
                                 modifier = Modifier.size(13.dp),
                             )
                         }
+                        Spacer(Modifier.size(4.dp))
                     }
+                    NodeSortMenu(
+                        current = sortOrder,
+                        onSelect = onSort,
+                    )
                 }
                 if (
                     latencyState.running ||
@@ -266,39 +319,49 @@ fun NodesScreen(
                     Spacer(Modifier.height(8.dp))
                     LatencyTestProgressCard(latencyState)
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(5.dp))
             }
         }
 
         if (activeProfiles.isEmpty()) {
             item(key = "empty") {
-                Text(
-                    when {
-                        snapshot.profiles.isEmpty() -> "还没有订阅或节点，点击右上角开始导入。"
-                        activeSection?.id == ALL_NODES_ID -> "还没有可用节点。"
-                        else -> "当前分组还没有节点。"
-                    },
-                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 22.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = AppSemanticColors.muted,
-                )
+                Box(modifier = Modifier.padding(horizontal = AppDimens.ScreenHorizontal)) {
+                    GroupedCard {
+                        Text(
+                            when {
+                                snapshot.profiles.isEmpty() -> "还没有订阅或节点，点击右上角开始导入。"
+                                activeSection?.id == ALL_NODES_ID -> "还没有可用节点。"
+                                else -> "当前分组还没有节点。"
+                            },
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 18.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = AppSemanticColors.muted,
+                        )
+                    }
+                }
             }
         } else {
             itemsIndexed(
-                items = activeProfiles,
-                key = { _, profile -> profile.id },
-            ) { _, profile ->
-                NodeCard(
-                    profile = profile,
-                    selected = profile.id == snapshot.selectedProfileId,
-                    onClick = { onSelect(profile.id) },
-                    onFavorite = { onFavorite(profile.id, !profile.favorite) },
-                    onMore = { detailProfile = profile },
+                items = activeProfiles.chunked(12),
+                key = { _, chunk -> "node-chunk-${chunk.firstOrNull()?.id.orEmpty()}" },
+            ) { _, chunk ->
+                GroupedCard(
                     modifier = Modifier
                         .padding(horizontal = AppDimens.ScreenHorizontal)
-                        .padding(bottom = 4.dp),
-                    latencyError = latencyState.errors[profile.id],
-                )
+                        .padding(bottom = 8.dp),
+                ) {
+                    chunk.forEachIndexed { index, profile ->
+                        if (index > 0) CompactDivider()
+                        NodeCard(
+                            profile = profile,
+                            selected = profile.id == snapshot.selectedProfileId,
+                            onClick = { onSelect(profile.id) },
+                            onFavorite = { onFavorite(profile.id, !profile.favorite) },
+                            onMore = { detailProfile = profile },
+                            latencyError = latencyState.errors[profile.id],
+                        )
+                    }
+                }
             }
         }
     }
@@ -906,39 +969,43 @@ internal fun SubscriptionChip(
     onClick: () -> Unit,
 ) {
     val semantic = AppSemanticColors
-    val deep = semantic.accentStrong
-    Surface(
+    val shape = RoundedCornerShape(10.dp)
+    Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(AppDimens.ChipCorner))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(AppDimens.ChipCorner),
-        color = if (selected) deep else MaterialTheme.colorScheme.surface.copy(alpha = 0.76f),
-        border = if (selected) null else androidx.compose.foundation.BorderStroke(
-            1.dp,
-            AppSemanticColors.line.copy(alpha = 0.9f),
-        ),
-        tonalElevation = 0.dp,
+            .height(32.dp)
+            .clip(shape)
+            .then(
+                if (selected) {
+                    Modifier.background(appGradientBrush())
+                } else {
+                    Modifier
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, semantic.cardBorderStrong, shape)
+                },
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            val tint = if (selected) semantic.onAccentStrong else semantic.muted
-            Icon(
-                painterResource(iconRes),
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(15.dp),
-            )
-            Text(
-                text,
-                style = MaterialTheme.typography.labelLarge,
-                color = tint,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-            )
-        }
+        val tint = if (selected) semantic.onAccent else semantic.muted
+        Icon(
+            painterResource(iconRes),
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(14.dp),
+        )
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 11.sp,
+                lineHeight = 13.sp,
+                letterSpacing = 0.sp,
+            ),
+            color = tint,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
     }
 }
 
@@ -955,132 +1022,132 @@ internal fun NodeCard(
 ) {
     val semantic = AppSemanticColors
     val dark = LocalIsDarkTheme.current
-    val shape = RoundedCornerShape(AppDimens.CardCorner)
-    val selectedBorder = semantic.sage
-    val checkBackground = semantic.accentStrong
-    val checkForeground = semantic.onAccentStrong
-    Surface(
+    val selectedBrush = Brush.horizontalGradient(
+        listOf(semantic.sageSoft, semantic.sageSoft.copy(alpha = 0.55f)),
+    )
+    Row(
         modifier = modifier
-            .fillMaxWidth(),
-        shape = shape,
-        color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(
-            AppDimens.BorderWidth,
-            if (selected) {
-                selectedBorder
-            } else {
-                semantic.cardBorder(dark)
-            },
-        ),
-        shadowElevation = AppDimens.CardElevation,
-        tonalElevation = 0.dp,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .combinedClickable(onClick = onClick, onLongClick = onMore)
-                .padding(horizontal = 6.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RegionBadge(
-                name = profile.name,
-                size = 31.dp,
-                corner = 10.dp,
-                fontSize = 12.sp,
+            .fillMaxWidth()
+            .height(56.dp)
+            .then(
+                if (selected) {
+                    Modifier
+                        .background(selectedBrush)
+                        .drawBehind {
+                            drawRect(
+                                color = semantic.accentStrong,
+                                topLeft = androidx.compose.ui.geometry.Offset.Zero,
+                                size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height),
+                            )
+                        }
+                } else {
+                    Modifier
+                },
             )
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 8.dp),
+            .combinedClickable(onClick = onClick, onLongClick = onMore)
+            .padding(start = 12.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RegionBadge(
+            name = profile.name,
+            size = 34.dp,
+            fontSize = 11.sp,
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 10.dp),
+        ) {
+            Text(
+                profile.compactDisplayName(),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 13.5.sp,
+                    lineHeight = 17.sp,
+                    letterSpacing = (-0.1).sp,
+                ),
+                color = semantic.ink,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                buildString {
+                    append(profile.type.label)
+                    regionLabel(profile.name)?.let { append(" · $it") }
+                },
+                modifier = Modifier.padding(top = 2.dp),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 10.5.sp,
+                    lineHeight = 13.sp,
+                ),
+                color = semantic.muted,
+                letterSpacing = 0.sp,
+                maxLines = 1,
+            )
+        }
+        when {
+            latencyError != null -> Column(
+                modifier = Modifier.padding(horizontal = 4.dp),
+                horizontalAlignment = Alignment.End,
             ) {
                 Text(
-                    profile.compactDisplayName(),
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = AppTextSizes.ItemTitle,
-                        lineHeight = AppTextSizes.ItemTitleLine,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.SemiBold,
+                    "失败",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                    color = semantic.rose,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    latencyError,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
+                    color = semantic.rose,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+            profile.latencyMs != null -> {
+                val tone = latencyTone(profile.latencyMs)
                 Text(
-                    buildString {
-                        append(profile.type.label)
-                        regionLabel(profile.name)?.let { append(" · $it") }
-                    },
-                    modifier = Modifier.padding(top = 1.dp),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = AppTextSizes.ItemMeta,
-                        lineHeight = AppTextSizes.ItemMetaLine,
-                    ),
-                    color = semantic.muted,
-                    letterSpacing = 0.sp,
-                    maxLines = 1,
-                )
-            }
-            if (selected) {
-                Box(
-                    modifier = Modifier
-                        .size(17.dp)
-                        .clip(CircleShape)
-                        .background(checkBackground),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_check),
-                        contentDescription = "当前节点",
-                        tint = checkForeground,
-                        modifier = Modifier.size(10.dp),
-                    )
-                }
-                Spacer(Modifier.size(4.dp))
-            }
-            when {
-                latencyError != null -> Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        "失败",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
-                        color = semantic.rose,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        latencyError,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
-                        color = semantic.rose,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                profile.latencyMs != null -> Text(
                     "${profile.latencyMs} ms",
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontSize = 11.5.sp,
-                        lineHeight = 15.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(tone.background())
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.5.sp,
+                        lineHeight = 12.sp,
+                        letterSpacing = 0.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum",
                     ),
-                    color = latencyColor(profile.latencyMs),
-                    fontWeight = FontWeight.SemiBold,
+                    color = tone.foreground(),
                     maxLines = 1,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onFavorite),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painterResource(
-                        if (profile.favorite) R.drawable.ic_star else R.drawable.ic_star_outline,
-                    ),
-                    contentDescription = if (profile.favorite) "取消收藏" else "收藏",
-                    tint = if (profile.favorite) semantic.sand else semantic.subtle,
-                    modifier = Modifier.size(16.dp),
                 )
             }
         }
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onFavorite),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(
+                    if (profile.favorite) R.drawable.ic_star else R.drawable.ic_star_outline,
+                ),
+                contentDescription = if (profile.favorite) "取消收藏" else "收藏",
+                tint = if (profile.favorite) semantic.star else semantic.iconMuted,
+                modifier = Modifier.size(17.dp),
+            )
+        }
     }
+}
+
+@Composable
+private fun latencyTone(latency: Int): AppTone = when {
+    latency < 120 -> AppTone.OK
+    latency < 260 -> AppTone.SAND
+    else -> AppTone.ROSE
 }
 
 private enum class ImportMode {
@@ -1255,8 +1322,16 @@ private fun ImportNodesDialog(
 @Composable
 internal fun latencyColor(latency: Int?): androidx.compose.ui.graphics.Color = when {
     latency == null -> AppSemanticColors.subtle
-    latency < 120 -> AppSemanticColors.sage
-    latency < 260 -> AppSemanticColors.sand
+    latency < 120 -> if (LocalThemeStyle.current == io.singbox.compose.data.ThemeStyle.SEA_GLASS) {
+        AppSemanticColors.ok
+    } else {
+        AppSemanticColors.sage
+    }
+    latency < 260 -> if (LocalThemeStyle.current == io.singbox.compose.data.ThemeStyle.SEA_GLASS) {
+        AppSemanticColors.sandInk
+    } else {
+        AppSemanticColors.sand
+    }
     else -> AppSemanticColors.rose
 }
 

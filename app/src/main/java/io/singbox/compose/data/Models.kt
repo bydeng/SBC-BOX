@@ -96,6 +96,11 @@ enum class ThemeMode {
     DARK,
 }
 
+enum class ThemeStyle {
+    MORANDI,
+    SEA_GLASS,
+}
+
 enum class NodeSortOrder(val label: String) {
     LATENCY("延迟"),
     REGION("地区"),
@@ -135,6 +140,7 @@ object DnsDefaults {
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val themeStyle: ThemeStyle = ThemeStyle.SEA_GLASS,
     val quickTileRequested: Boolean = false,
     val allowLan: Boolean = false,
     val proxyPort: Int = AppNetworking.DEFAULT_MIXED_PROXY_PORT,
@@ -226,17 +232,26 @@ data class TrafficSnapshot(
     val downlink: Long = 0,
 )
 
+data class BuiltConfig(
+    val config: String,
+    val outboundTagsByProfileId: Map<String, String>,
+)
+
 data class ConfigBuildResult(
     val config: String,
     val nodeName: String,
+    val profileTags: Map<String, String> = emptyMap(),
+    val fingerprint: String = "",
 ) {
     fun toStartRequest(): StartRequest = StartRequest(
         config = config,
         nodeName = nodeName,
+        profileTags = profileTags,
     )
 }
 
 data class StartRequest(
     val config: String,
     val nodeName: String,
+    val profileTags: Map<String, String> = emptyMap(),
 )

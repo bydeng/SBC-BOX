@@ -281,3 +281,31 @@ object ProxyAppDefaults {
             .ifEmpty { fallbackPackages }
     }
 }
+
+data class AppProxyStartDecision(
+    val allowed: Boolean,
+    val settings: AppSettings,
+    val errorMessage: String? = null,
+    val notice: String? = null,
+)
+
+fun AppSettings.resolveAppProxyStart(): AppProxyStartDecision {
+    if (appProxyMode == AppProxyMode.INCLUDE && appPackages.isEmpty()) {
+        return AppProxyStartDecision(
+            allowed = false,
+            settings = this,
+            errorMessage = "白名单模式下请先勾选至少一个应用",
+        )
+    }
+    if (appProxyMode != AppProxyMode.ALL &&
+        appPackages.isNotEmpty() &&
+        runtimeMode == RuntimeMode.PROXY
+    ) {
+        return AppProxyStartDecision(
+            allowed = true,
+            settings = copy(runtimeMode = RuntimeMode.VPN),
+            notice = "应用代理需要 VPN 模式，已自动切换",
+        )
+    }
+    return AppProxyStartDecision(allowed = true, settings = this)
+}

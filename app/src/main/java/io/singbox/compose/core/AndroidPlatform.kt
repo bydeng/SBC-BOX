@@ -110,11 +110,13 @@ class AndroidPlatform(
             runCatching { builder.addDnsServer(it) }
         }
 
-        val included = readStrings(options.getIncludePackage())
+        val requestedIncluded = readStrings(options.getIncludePackage())
             .filter(String::isNotBlank)
         val excluded = readStrings(options.getExcludePackage())
             .filter(String::isNotBlank)
-        if (included.isNotEmpty()) {
+        if (requestedIncluded.isNotEmpty()) {
+            val included = resolveVpnAllowedPackages(requestedIncluded, service.packageName)
+            check(included.isNotEmpty()) { "白名单至少需要一个其他应用" }
             var addedCount = 0
             included.forEach { packageName ->
                 try {
@@ -127,7 +129,6 @@ class AndroidPlatform(
                 }
             }
             check(addedCount > 0) { "白名单应用均已卸载，请重新选择" }
-            runCatching { builder.addDisallowedApplication(service.packageName) }
         } else {
             (excluded + service.packageName).distinct().forEach { packageName ->
                 runCatching { builder.addDisallowedApplication(packageName) }
@@ -494,3 +495,11 @@ class AndroidPlatform(
         override fun next(): String = values[index++]
     }
 }
+
+internal fun resolveVpnAllowedPackages(
+    requested: List<String>,
+    selfPackage: String,
+): List<String> = requested
+    .filter(String::isNotBlank)
+    .filterNot { it == selfPackage }
+    .distinct()

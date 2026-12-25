@@ -26,7 +26,21 @@ object ConfigBuilder {
         appSettings: AppSettings = AppSettings(),
         profiles: List<ProxyProfile> = listOf(profile),
         customRules: List<CustomRouteRule> = emptyList(),
-    ): String = buildWithRuntime(
+    ): String = buildDetailed(
+        profile = profile,
+        routing = routing,
+        appSettings = appSettings,
+        profiles = profiles,
+        customRules = customRules,
+    ).config
+
+    fun buildDetailed(
+        profile: ProxyProfile,
+        routing: RoutingSettings,
+        appSettings: AppSettings = AppSettings(),
+        profiles: List<ProxyProfile> = listOf(profile),
+        customRules: List<CustomRouteRule> = emptyList(),
+    ): BuiltConfig = buildWithRuntimeDetailed(
         profile = profile,
         routing = routing,
         appSettings = appSettings,
@@ -42,7 +56,23 @@ object ConfigBuilder {
         profiles: List<ProxyProfile> = listOf(profile),
         customRules: List<CustomRouteRule> = emptyList(),
         runtimeValues: ConfigRuntimeValues,
-    ): String {
+    ): String = buildWithRuntimeDetailed(
+        profile = profile,
+        routing = routing,
+        appSettings = appSettings,
+        profiles = profiles,
+        customRules = customRules,
+        runtimeValues = runtimeValues,
+    ).config
+
+    fun buildWithRuntimeDetailed(
+        profile: ProxyProfile,
+        routing: RoutingSettings,
+        appSettings: AppSettings = AppSettings(),
+        profiles: List<ProxyProfile> = listOf(profile),
+        customRules: List<CustomRouteRule> = emptyList(),
+        runtimeValues: ConfigRuntimeValues,
+    ): BuiltConfig {
         val sanitizedProxy = OutboundSanitizer.sanitizeCached(profile.outbound)
         val proxy = sanitizedProxy.outbound
             .put("tag", "proxy")
@@ -416,7 +446,13 @@ object ConfigBuilder {
                             .put("secret", runtimeValues.clashApiSecret),
                     ),
             )
-        return config.toString()
+        return BuiltConfig(
+            config = config.toString(),
+            outboundTagsByProfileId = LinkedHashMap<String, String>().apply {
+                put(profile.id, "proxy")
+                putAll(profileTags)
+            },
+        )
     }
 
     /**
@@ -450,6 +486,7 @@ object ConfigBuilder {
                     append(rule.id).append('|')
                     append(rule.localPath).append('|')
                     append(rule.format.name).append('|')
+                    append(rule.updatedAt).append('|')
                     append(target.id).append('|')
                     append(target.outbound).append('\u0000')
                 }
@@ -691,7 +728,13 @@ object ConfigBuilder {
             .apply {
                 detourTag?.let { put("detour", it) }
             }
-        uri.port.takeIf { it > 0 }?.let { server.put("server_port", it) }
+        val explicitPort = uri.port
+        if (explicitPort != -1) {
+            require(explicitPort in 1..65535) {
+                "DNS 端口必须在 1-65535 之间：$value"
+            }
+            server.put("server_port", explicitPort)
+        }
         when (uri.scheme?.lowercase()) {
             "https" -> {
                 server.put("type", "https")

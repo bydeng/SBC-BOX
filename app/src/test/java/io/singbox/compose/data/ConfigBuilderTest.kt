@@ -240,9 +240,13 @@ class ConfigBuilderTest {
     fun validatesDnsAddressesBeforeSaving() {
         assertNotNull(ConfigBuilder.dnsValidationError("ftp://dns.example"))
         assertNotNull(ConfigBuilder.dnsValidationError("https://"))
+        assertNotNull(ConfigBuilder.dnsValidationError("https://dns.example:0/dns-query"))
+        assertNotNull(ConfigBuilder.dnsValidationError("https://dns.example:65536/dns-query"))
+        assertNotNull(ConfigBuilder.dnsValidationError("https://dns.example:70000/dns-query"))
         assertNull(ConfigBuilder.dnsValidationError("local"))
         assertNull(ConfigBuilder.dnsValidationError("https://1.1.1.1/dns-query"))
         assertNull(ConfigBuilder.dnsValidationError("udp://223.5.5.5:53"))
+        assertNull(ConfigBuilder.dnsValidationError("udp://223.5.5.5:65535"))
     }
 
     @Test
@@ -721,6 +725,7 @@ class ConfigBuilderTest {
         val themed = base.copy(
             settings = base.settings.copy(
                 themeMode = ThemeMode.DARK,
+                themeStyle = ThemeStyle.MORANDI,
                 nodeSortOrder = NodeSortOrder.NAME,
             ),
         )
@@ -744,6 +749,84 @@ class ConfigBuilderTest {
         assertTrue(
             ConfigBuilder.configFingerprint(base) != ConfigBuilder.configFingerprint(changedRouting),
         )
+    }
+
+    @Test
+    fun configFingerprintTracksRuleFileUpdates() {
+        val profile = sampleProfile()
+        val rule = CustomRouteRule(
+            id = "rule-1",
+            name = "Rule",
+            sourceUrl = "https://example.com/a.srs",
+            localPath = "/tmp/rule-1.srs",
+            format = RuleSetFormat.BINARY,
+            updatedAt = 100L,
+        )
+        val base = UiSnapshot(
+            profiles = listOf(profile),
+            selectedProfileId = profile.id,
+            customRules = listOf(rule),
+        )
+        val updated = base.copy(
+            customRules = listOf(rule.copy(updatedAt = 200L)),
+        )
+        assertTrue(
+            ConfigBuilder.configFingerprint(base) != ConfigBuilder.configFingerprint(updated),
+        )
+    }
+
+    @Test
+    fun profileTagMappingMatchesGeneratedOutbounds() {
+        val selected = sampleProfile()
+        val referenced = selected.copy(
+            id = "node-referenced",
+            name = "Referenced",
+            outbound = """{"type":"socks","server":"referenced.example.com","server_port":1080}""",
+        )
+        val broken = selected.copy(
+            id = "node-broken",
+            name = "Broken",
+            outbound = """{"type":"unsupported","server":"broken.example.com","server_port":443}""",
+        )
+        val unused = selected.copy(
+            id = "node-unused",
+            name = "Unused",
+            outbound = """{"type":"socks","server":"unused.example.com","server_port":1080}""",
+        )
+        val rules = listOf(
+            CustomRouteRule(
+                id = "to-referenced",
+                name = "Referenced",
+                sourceUrl = "https://example.com/a.srs",
+                localPath = "/tmp/a.srs",
+                format = RuleSetFormat.BINARY,
+                targetProfileId = referenced.id,
+            ),
+            CustomRouteRule(
+                id = "to-broken",
+                name = "Broken",
+                sourceUrl = "https://example.com/b.srs",
+                localPath = "/tmp/b.srs",
+                format = RuleSetFormat.BINARY,
+                targetProfileId = broken.id,
+            ),
+        )
+        val built = ConfigBuilder.buildDetailed(
+            selected,
+            RoutingSettings(),
+            profiles = listOf(selected, referenced, broken, unused),
+            customRules = rules,
+        )
+        val configTags = JSONObject(built.config).getJSONArray("outbounds").objects()
+            .map { it.getString("tag") }
+            .toSet()
+        val mappedTags = built.outboundTagsByProfileId.values.toSet()
+
+        assertEquals("proxy", built.outboundTagsByProfileId[selected.id])
+        assertEquals("node-node-referenced", built.outboundTagsByProfileId[referenced.id])
+        assertFalse(broken.id in built.outboundTagsByProfileId)
+        assertFalse(unused.id in built.outboundTagsByProfileId)
+        assertTrue(mappedTags.all { it in configTags })
     }
 
     private fun sampleProfile(): ProxyProfile = ProxyProfile(

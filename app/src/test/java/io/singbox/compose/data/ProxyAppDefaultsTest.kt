@@ -90,4 +90,33 @@ class ProxyAppDefaultsTest {
             ProxyAppDefaults.recommendationLabels("app.revanced.android.youtube", false),
         )
     }
+
+    @Test
+    fun startingAppProxyNormalizesOrRejectsInvalidCombinations() {
+        val emptyWhitelist = AppSettings(
+            appProxyMode = AppProxyMode.INCLUDE,
+            appPackages = emptySet(),
+            runtimeMode = RuntimeMode.VPN,
+        ).resolveAppProxyStart()
+        assertFalse(emptyWhitelist.allowed)
+        assertEquals("白名单模式下请先勾选至少一个应用", emptyWhitelist.errorMessage)
+
+        val proxyWithWhitelist = AppSettings(
+            appProxyMode = AppProxyMode.INCLUDE,
+            appPackages = setOf("com.example.browser"),
+            runtimeMode = RuntimeMode.PROXY,
+        ).resolveAppProxyStart()
+        assertTrue(proxyWithWhitelist.allowed)
+        assertEquals(RuntimeMode.VPN, proxyWithWhitelist.settings.runtimeMode)
+        assertEquals("应用代理需要 VPN 模式，已自动切换", proxyWithWhitelist.notice)
+
+        val proxyWithAllApps = AppSettings(
+            appProxyMode = AppProxyMode.ALL,
+            appPackages = emptySet(),
+            runtimeMode = RuntimeMode.PROXY,
+        ).resolveAppProxyStart()
+        assertTrue(proxyWithAllApps.allowed)
+        assertEquals(RuntimeMode.PROXY, proxyWithAllApps.settings.runtimeMode)
+        assertEquals(null, proxyWithAllApps.notice)
+    }
 }

@@ -46,21 +46,20 @@ internal class AndroidLocalDnsResolver(
             context.errorCode(RCODE_SERVFAIL)
             return
         }
-        executor.execute {
-            try {
-                val host = domain.trimEnd('.')
-                val addresses = defaultNetwork.getAllByName(host)
-                    .mapNotNull { it.hostAddress }
-                if (addresses.isEmpty()) {
-                    context.errorCode(RCODE_NXDOMAIN)
-                } else {
-                    context.success(addresses.joinToString("\n"))
-                }
-            } catch (_: UnknownHostException) {
+        // libbox 在 Lookup 返回后立即读取结果，解析必须同步完成，不能异步回调。
+        try {
+            val host = domain.trimEnd('.')
+            val addresses = defaultNetwork.getAllByName(host)
+                .mapNotNull { it.hostAddress }
+            if (addresses.isEmpty()) {
                 context.errorCode(RCODE_NXDOMAIN)
-            } catch (_: Throwable) {
-                context.errorCode(RCODE_SERVFAIL)
+            } else {
+                context.success(addresses.joinToString("\n"))
             }
+        } catch (_: UnknownHostException) {
+            context.errorCode(RCODE_NXDOMAIN)
+        } catch (_: Throwable) {
+            context.errorCode(RCODE_SERVFAIL)
         }
     }
 

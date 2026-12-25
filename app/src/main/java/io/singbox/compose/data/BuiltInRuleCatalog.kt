@@ -5,6 +5,7 @@ data class BuiltInRuleDefinition(
     val name: String,
     val assetName: String,
     val sourceUrl: String,
+    val defaultTargetProfileId: String? = null,
 )
 
 /**
@@ -15,7 +16,7 @@ data class BuiltInRuleDefinition(
  * nodes rather than the built-in direct/block outbounds.
  */
 object BuiltInRuleCatalog {
-    const val VERSION = 5
+    const val VERSION = 6
     val retiredIds = setOf("builtin-apple", "builtin-steam")
     private val retiredNames = setOf(
         "apple",
@@ -88,6 +89,13 @@ object BuiltInRuleCatalog {
             assetName = "telegram.srs",
             sourceUrl = RuleSources.telegram,
         ),
+        BuiltInRuleDefinition(
+            id = "builtin-bilibili",
+            name = "哔哩哔哩",
+            assetName = "bilibili.srs",
+            sourceUrl = RuleSources.bilibili,
+            defaultTargetProfileId = RouteTargetResolver.DIRECT_TARGET,
+        ),
     )
 
     fun migrate(
@@ -121,7 +129,7 @@ object BuiltInRuleCatalog {
                 sourceUrl = definition.sourceUrl,
                 localPath = localPath,
                 format = RuleSetFormat.BINARY,
-                targetProfileId = null,
+                targetProfileId = definition.defaultTargetProfileId,
                 enabled = true,
             )
         }

@@ -27,10 +27,11 @@ overlaps an older app default, the reference definition is authoritative:
 - Microsoft: `geo/geosite/microsoft.srs`
 - Telegram 域名: `geo/geosite/telegram.srs`
 - Telegram IP: `geo/geoip/telegram.srs`
+- 哔哩哔哩: `geo/geosite/bilibili.srs`（默认直连）
 
 Direct-only reference rules stay in the built-in routing policy rather than
-appearing as node-selectable custom rules: Bilibili, private domains,
-Microsoft CN, `geolocation-!cn`, and China IP.
+appearing as node-selectable custom rules: private domains, Microsoft CN,
+`geolocation-!cn`, and China IP.
 
 ## Bundled runtime rule sets
 

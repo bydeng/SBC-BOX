@@ -94,7 +94,7 @@ class BuiltInRuleCatalogTest {
             BuiltInRuleCatalog.definitions.map { it.id } + "user-custom",
             migrated.map { it.id },
         )
-        assertEquals(9, migrated.size)
+        assertEquals(10, migrated.size)
         assertTrue(migrated.none { it.id == "builtin-apple" })
         assertTrue(migrated.none { it.id == "builtin-steam" })
         assertTrue(migrated.none { it.id == "user-apple-rule" })
@@ -122,10 +122,39 @@ class BuiltInRuleCatalogTest {
         val google = migrated.first { it.id == "builtin-google" }
         assertEquals("node-us", google.targetProfileId)
         assertTrue(migrated.none { it.id == "user-google-copy" })
+        val bilibili = migrated.first { it.id == "builtin-bilibili" }
+        assertEquals("哔哩哔哩", bilibili.name)
+        assertEquals(RuleSources.bilibili, bilibili.sourceUrl)
+        assertEquals("files/builtin-bilibili.srs", bilibili.localPath)
+        assertEquals(RouteTargetResolver.DIRECT_TARGET, bilibili.targetProfileId)
+        assertTrue(bilibili.enabled)
         val userRule = migrated.last()
         assertEquals("user-custom", userRule.id)
         assertEquals("node-sg", userRule.targetProfileId)
         assertFalse(userRule.enabled)
+    }
+
+    @Test
+    fun migrationPreservesExistingBilibiliTarget() {
+        val localPaths = BuiltInRuleCatalog.definitions.associate {
+            it.id to "files/${it.id}.srs"
+        }
+        val stored = listOf(
+            CustomRouteRule(
+                id = "builtin-bilibili",
+                name = "哔哩哔哩",
+                sourceUrl = RuleSources.bilibili,
+                localPath = "files/old-bilibili.srs",
+                format = RuleSetFormat.BINARY,
+                targetProfileId = "node-hk",
+            ),
+        )
+
+        val migrated = BuiltInRuleCatalog.migrate(stored, localPaths)
+        val bilibili = migrated.first { it.id == "builtin-bilibili" }
+
+        assertEquals("node-hk", bilibili.targetProfileId)
+        assertEquals("files/builtin-bilibili.srs", bilibili.localPath)
     }
 
     @Test
@@ -137,7 +166,7 @@ class BuiltInRuleCatalogTest {
         val twice = BuiltInRuleCatalog.migrate(once, localPaths)
 
         assertEquals(once, twice)
-        assertEquals(8, twice.size)
+        assertEquals(9, twice.size)
         assertTrue(twice.all { "/raw/refs/heads/${RuleSources.META_RULES_BRANCH}/" in it.sourceUrl })
     }
 }

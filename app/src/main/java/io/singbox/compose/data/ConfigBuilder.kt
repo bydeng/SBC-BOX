@@ -123,7 +123,10 @@ object ConfigBuilder {
             val referencedProfileIds = mutableSetOf<String>()
             enabledCustomRules.forEach { customRule ->
                 val manualTargetId = customRule.targetProfileId?.trim().orEmpty()
-                if (manualTargetId.isNotEmpty() && manualTargetId != profile.id) {
+                if (!RouteTargetResolver.isDirectTarget(manualTargetId) &&
+                    manualTargetId.isNotEmpty() &&
+                    manualTargetId != profile.id
+                ) {
                     referencedProfileIds += manualTargetId
                 }
             }
@@ -288,7 +291,6 @@ object ConfigBuilder {
                 rules.put(ruleSetRule("dns-ms-cn", "direct"))
             }
 
-            rules.put(ruleSetRule("bilibili", "direct"))
             rules.put(
                 JSONObject()
                     .put("domain_suffix", JSONArray(bilibiliSupplementaryDomains))
@@ -323,10 +325,10 @@ object ConfigBuilder {
             }
             enabledCustomRules.forEach { customRule ->
                 val manualTargetId = customRule.targetProfileId?.trim().orEmpty()
-                val outboundTag = if (manualTargetId.isEmpty()) {
-                    "proxy"
-                } else {
-                    profileTags[manualTargetId] ?: "proxy"
+                val outboundTag = when {
+                    RouteTargetResolver.isDirectTarget(manualTargetId) -> "direct"
+                    manualTargetId.isEmpty() -> "proxy"
+                    else -> profileTags[manualTargetId] ?: "proxy"
                 }
                 val ruleSetTag = "custom-${customRule.id.replace("-", "")}"
                 rules.put(
@@ -541,7 +543,9 @@ object ConfigBuilder {
                     append(rule.format.name).append('|')
                     append(rule.updatedAt).append('|')
                     val manualTargetId = rule.targetProfileId?.trim().orEmpty()
-                    if (manualTargetId.isEmpty()) {
+                    if (RouteTargetResolver.isDirectTarget(manualTargetId)) {
+                        append("direct").append('\u0000')
+                    } else if (manualTargetId.isEmpty()) {
                         append("proxy").append('\u0000')
                     } else {
                         val target = distinctProfiles.firstOrNull { it.id == manualTargetId }

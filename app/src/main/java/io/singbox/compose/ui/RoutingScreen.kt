@@ -1,5 +1,6 @@
 package io.singbox.compose.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
@@ -404,6 +405,11 @@ private fun ruleVisualStyle(
     val isAiCategory =
         Regex("(^|[^a-z0-9])ai([^a-z0-9]|$)").containsMatchIn(key)
     return when {
+        "bilibili" in key || "哔哩哔哩" in key -> RuleVisualStyle(
+            semantic.skySoft,
+            semantic.skyInk,
+            R.drawable.ic_play,
+        )
         "youtube" in key -> RuleVisualStyle(
             semantic.roseSoft,
             semantic.roseInk,
@@ -476,7 +482,8 @@ private fun CustomRuleEditorPage(
     var selectedNodeId by remember(existing?.id) {
         mutableStateOf(
             existing?.targetProfileId?.takeIf { targetId ->
-                snapshot.profiles.any { it.id == targetId }
+                RouteTargetResolver.isDirectTarget(targetId) ||
+                    snapshot.profiles.any { it.id == targetId }
             },
         )
     }
@@ -639,7 +646,7 @@ private fun CustomRuleEditorPage(
         ) {
             Text(
                 "保存时会下载并校验规则文件；修改规则地址后会重新下载并替换旧规则。" +
-                    "目标节点可选择跟随主节点，也可以固定到具体节点。",
+                    "目标节点可选择直连、跟随主节点，也可以固定到具体节点。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = AppSemanticColors.muted,
             )
@@ -728,8 +735,24 @@ private fun TargetNodePicker(
             verticalArrangement = Arrangement.spacedBy(AppDimens.ListSpacing),
             contentPadding = PaddingValues(vertical = 2.dp),
         ) {
+            item(key = "direct") {
+                TargetOptionRow(
+                    title = "直连",
+                    subtitle = "不经过代理，直接访问目标",
+                    iconRes = R.drawable.ic_globe,
+                    tint = AppSemanticColors.sand,
+                    background = AppSemanticColors.sandSoft,
+                    selected = RouteTargetResolver.isDirectTarget(selectedNodeId),
+                    onClick = { onSelect(RouteTargetResolver.DIRECT_TARGET) },
+                )
+            }
             item(key = "automatic") {
-                TargetAutoRow(
+                TargetOptionRow(
+                    title = "跟随主节点",
+                    subtitle = "随软件当前默认节点自动切换",
+                    iconRes = R.drawable.ic_nav_nodes,
+                    tint = AppSemanticColors.sage,
+                    background = AppSemanticColors.sageSoft,
                     selected = selectedNodeId == null,
                     onClick = { onSelect(null) },
                 )
@@ -773,7 +796,12 @@ private fun TargetNodePicker(
 }
 
 @Composable
-private fun TargetAutoRow(
+private fun TargetOptionRow(
+    title: String,
+    subtitle: String,
+    @DrawableRes iconRes: Int,
+    tint: Color,
+    background: Color,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -799,9 +827,9 @@ private fun TargetAutoRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             MiniBadge(
-                tint = semantic.sage,
-                background = semantic.sageSoft,
-                iconRes = R.drawable.ic_nav_nodes,
+                tint = tint,
+                background = background,
+                iconRes = iconRes,
                 size = 31.dp,
                 corner = 10.dp,
             )
@@ -811,7 +839,7 @@ private fun TargetAutoRow(
                     .padding(start = 8.dp),
             ) {
                 Text(
-                    "跟随主节点",
+                    title,
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontSize = AppTextSizes.ItemTitle,
                         lineHeight = AppTextSizes.ItemTitleLine,
@@ -822,7 +850,7 @@ private fun TargetAutoRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "随软件当前默认节点自动切换",
+                    subtitle,
                     modifier = Modifier.padding(top = 1.dp),
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontSize = AppTextSizes.ItemMeta,

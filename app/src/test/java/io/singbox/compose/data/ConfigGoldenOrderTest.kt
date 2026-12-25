@@ -30,10 +30,10 @@ class ConfigGoldenOrderTest {
                 "resolve:icmp",
                 "direct:icmp",
                 "direct:dns-ms-cn",
-                "direct:bilibili",
                 "direct:szbdyd",
                 "resolve:mixed-in",
                 "reject:youtube-quic",
+                "direct:custom-bilibili",
                 "proxy:google-play",
                 "proxy:dns-not-cn",
                 "direct:cn-domain",
@@ -71,6 +71,16 @@ class ConfigGoldenOrderTest {
     private fun buildDeterministic(): String = ConfigBuilder.buildWithRuntime(
         profile = profile(),
         routing = RoutingSettings(),
+        customRules = listOf(
+            CustomRouteRule(
+                id = "builtin-bilibili",
+                name = "哔哩哔哩",
+                sourceUrl = RuleSources.bilibili,
+                localPath = "files/builtin-bilibili.srs",
+                format = RuleSetFormat.BINARY,
+                targetProfileId = RouteTargetResolver.DIRECT_TARGET,
+            ),
+        ),
         runtimeValues = ConfigRuntimeValues(
             clashApiPort = 12345,
             clashApiSecret = "golden-secret",
@@ -88,6 +98,7 @@ class ConfigGoldenOrderTest {
             if (tag == "dns-private") return "direct:dns-private"
             if (tag == "dns-ms-cn") return "direct:dns-ms-cn"
             if (tag == "bilibili") return "direct:bilibili"
+            if (tag == "custom-builtinbilibili") return "direct:custom-bilibili"
             if (tag == "cn-domain") return "direct:cn-domain"
             if (tag == "cn-ip") return "direct:cn-ip"
             if (tag == "dns-not-cn") return "proxy:dns-not-cn"

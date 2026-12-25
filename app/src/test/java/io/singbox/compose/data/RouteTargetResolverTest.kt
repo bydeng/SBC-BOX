@@ -2,6 +2,8 @@ package io.singbox.compose.data
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RouteTargetResolverTest {
@@ -81,6 +83,20 @@ class RouteTargetResolverTest {
         assertEquals(
             "主节点（原节点不可用）",
             RouteTargetResolver.targetLabel(rule, listOf(singapore), singapore),
+        )
+    }
+
+    @Test
+    fun directTargetStaysDirectAndSurvivesJsonRoundTrip() {
+        val singapore = profile("sg", "新加坡 01")
+        val selected = rule(name = "哔哩哔哩", targetProfileId = RouteTargetResolver.DIRECT_TARGET)
+        val restored = CustomRouteRule.fromJson(JSONObject(selected.toJson().toString()))
+
+        assertTrue(RouteTargetResolver.isDirect(restored))
+        assertNull(RouteTargetResolver.resolve(restored, listOf(singapore), singapore))
+        assertEquals(
+            "直连",
+            RouteTargetResolver.targetLabel(restored, listOf(singapore), singapore),
         )
     }
 

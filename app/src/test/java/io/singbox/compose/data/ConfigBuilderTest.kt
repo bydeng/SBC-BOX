@@ -12,7 +12,13 @@ import org.junit.Test
 class ConfigBuilderTest {
     @Test
     fun buildsVpnConfigWithMigratedDnsAndAppRouting() {
-        val config = JSONObject(ConfigBuilder.build(sampleProfile(), RoutingSettings()))
+        val config = JSONObject(
+            ConfigBuilder.build(
+                sampleProfile(),
+                RoutingSettings(),
+                customRules = listOf(builtInBilibiliRule()),
+            ),
+        )
         val route = config.getJSONObject("route")
         val routeRules = route.getJSONArray("rules").objects()
         val inbound = config.getJSONArray("inbounds").getJSONObject(0)
@@ -56,7 +62,8 @@ class ConfigBuilderTest {
         assertTrue(routeText.contains("8.218.1.244/32"))
 
         val bilibiliIndex = routeRules.indexOfFirst {
-            it.optString("rule_set") == "bilibili" && it.optString("outbound") == "direct"
+            it.optString("rule_set") == "custom-builtinbilibili" &&
+                it.optString("outbound") == "direct"
         }
         val chinaDomainIndex = routeRules.indexOfFirst { it.optString("rule_set") == "cn-domain" && it.optString("outbound") == "direct" }
         val blockIndex = routeRules.indexOfFirst {
@@ -90,7 +97,8 @@ class ConfigBuilderTest {
             it.optString("rule_set") == "dns-ms-cn" && it.optString("outbound") == "direct"
         }
         assertTrue(privateIndex in 0 until blockIndex)
-        assertTrue(bilibiliIndex in 0 until blockIndex)
+        assertTrue(blockIndex in 0 until bilibiliIndex)
+        assertTrue(bilibiliIndex < chinaDomainIndex)
         assertTrue(privateDomainIndex in 0 until blockIndex)
         assertTrue(microsoftCnIndex in 0 until blockIndex)
         assertTrue(blockIndex in 0 until googlePlayIndex)
@@ -510,6 +518,50 @@ class ConfigBuilderTest {
     }
 
     @Test
+    fun directTargetCustomRuleRoutesDirectWithoutIncludingUnusedProfile() {
+        val selected = sampleProfile()
+        val unused = selected.copy(
+            id = "node-unused",
+            name = "Unused",
+            outbound = """{"type":"socks","server":"unused.example.com","server_port":1080}""",
+        )
+        val directRule = builtInBilibiliRule()
+        val config = JSONObject(
+            ConfigBuilder.build(
+                selected,
+                RoutingSettings(),
+                profiles = listOf(selected, unused),
+                customRules = listOf(directRule),
+            ),
+        )
+        val routeRules = config.getJSONObject("route").getJSONArray("rules").objects()
+        val outbounds = config.getJSONArray("outbounds").objects()
+
+        assertEquals(
+            "direct",
+            routeRules.first {
+                it.optString("rule_set") == "custom-builtinbilibili"
+            }.getString("outbound"),
+        )
+        assertTrue(outbounds.none { it.getString("tag") == "node-${unused.id}" })
+        assertFalse(
+            ConfigBuilder.configFingerprint(
+                UiSnapshot(
+                    profiles = listOf(selected),
+                    selectedProfileId = selected.id,
+                    customRules = listOf(directRule),
+                ),
+            ) == ConfigBuilder.configFingerprint(
+                UiSnapshot(
+                    profiles = listOf(selected),
+                    selectedProfileId = selected.id,
+                    customRules = listOf(directRule.copy(targetProfileId = null)),
+                ),
+            ),
+        )
+    }
+
+    @Test
     fun proxyServerDomainsUseDirectDnsToAvoidBootstrapLoops() {
         val selected = sampleProfile()
         val alternative = selected.copy(
@@ -596,13 +648,20 @@ class ConfigBuilderTest {
 
     @Test
     fun piliPlusCdnDomainsUseDirectDnsAndDirectRouting() {
-        val config = JSONObject(ConfigBuilder.build(sampleProfile(), RoutingSettings()))
+        val config = JSONObject(
+            ConfigBuilder.build(
+                sampleProfile(),
+                RoutingSettings(),
+                customRules = listOf(builtInBilibiliRule()),
+            ),
+        )
         val routeRules = config.getJSONObject("route").getJSONArray("rules").objects()
         val dnsRules = config.getJSONObject("dns").getJSONArray("rules").objects()
 
         assertTrue(
             routeRules.any {
-                it.optString("rule_set") == "bilibili" && it.optString("outbound") == "direct"
+                it.optString("rule_set") == "custom-builtinbilibili" &&
+                    it.optString("outbound") == "direct"
             },
         )
         assertTrue(
@@ -634,6 +693,7 @@ class ConfigBuilderTest {
                 sourceUrl = definition.sourceUrl,
                 localPath = "files/${definition.id}.srs",
                 format = RuleSetFormat.BINARY,
+                targetProfileId = definition.defaultTargetProfileId,
             )
         }
         val config = JSONObject(
@@ -661,8 +721,16 @@ class ConfigBuilderTest {
 
         BuiltInRuleCatalog.definitions.forEach { definition ->
             val tag = "custom-${definition.id.replace("-", "")}"
+            val expectedOutbound = if (
+                RouteTargetResolver.isDirectTarget(definition.defaultTargetProfileId)
+            ) {
+                "direct"
+            } else {
+                "proxy"
+            }
             val customIndex = routeRules.indexOfFirst {
-                it.optString("rule_set") == tag && it.optString("outbound") == "proxy"
+                it.optString("rule_set") == tag &&
+                    it.optString("outbound") == expectedOutbound
             }
             assertTrue(blockIndex < customIndex)
             assertTrue(customIndex < chinaDomainIndex)
@@ -1021,6 +1089,15 @@ class ConfigBuilderTest {
         host = "$id.example.com",
         port = 1080,
         outbound = """{"type":"socks","server":"$id.example.com","server_port":1080}""",
+    )
+
+    private fun builtInBilibiliRule(): CustomRouteRule = CustomRouteRule(
+        id = "builtin-bilibili",
+        name = "哔哩哔哩",
+        sourceUrl = RuleSources.bilibili,
+        localPath = "files/builtin-bilibili.srs",
+        format = RuleSetFormat.BINARY,
+        targetProfileId = RouteTargetResolver.DIRECT_TARGET,
     )
 
     private fun sampleProfile(): ProxyProfile = ProxyProfile(

@@ -176,12 +176,6 @@ fun NodesScreen(
         RegionCatalog.regionGroups(activeProfiles)
     }
     var expandedRegionCodes by remember { mutableStateOf(emptySet<String>()) }
-    LaunchedEffect(snapshot.selectedRegionCode, regionGroups.map { it.code }) {
-        val selectedCode = snapshot.selectedRegionGroup?.code
-        if (selectedCode != null && regionGroups.any { it.code == selectedCode }) {
-            expandedRegionCodes = expandedRegionCodes + selectedCode
-        }
-    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -755,22 +749,11 @@ private fun RegionUrlTestCard(
                     maxLines = 1,
                 )
             }
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onToggleExpand),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painterResource(
-                        if (expanded) R.drawable.ic_arrow_up else R.drawable.ic_arrow_down,
-                    ),
-                    contentDescription = if (expanded) "收起地区节点" else "展开地区节点",
-                    tint = semantic.iconMuted,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
+            HeaderCapsuleButton(
+                text = if (expanded) "收起" else "展开",
+                onClick = onToggleExpand,
+                iconRes = if (expanded) R.drawable.ic_arrow_up else R.drawable.ic_arrow_down,
+            )
         }
         if (expanded) {
             CompactDivider()

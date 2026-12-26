@@ -129,8 +129,10 @@ class AndroidPlatform(
                 }
             }
             check(addedCount > 0) { "白名单应用均已卸载，请重新选择" }
+            // System/Mixed 栈的内核 TCP listener 以自身 uid 回包，需让自身流量进入 tun；出站套接字由 protect(fd) 绕过。
+            builder.addAllowedApplication(service.packageName)
         } else {
-            (excluded + service.packageName).distinct().forEach { packageName ->
+            resolveVpnDisallowedPackages(excluded, service.packageName).forEach { packageName ->
                 runCatching { builder.addDisallowedApplication(packageName) }
             }
         }
@@ -497,6 +499,14 @@ class AndroidPlatform(
 }
 
 internal fun resolveVpnAllowedPackages(
+    requested: List<String>,
+    selfPackage: String,
+): List<String> = requested
+    .filter(String::isNotBlank)
+    .filterNot { it == selfPackage }
+    .distinct()
+
+internal fun resolveVpnDisallowedPackages(
     requested: List<String>,
     selfPackage: String,
 ): List<String> = requested

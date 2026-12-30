@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -129,14 +130,24 @@ fun HomeScreen(
             actionDescription = "更新全部订阅",
         )
         Spacer(Modifier.height(10.dp))
-        ConnectionHero(
-            connection = connection,
-            selected = selected,
-            selectedRegion = selectedRegion,
-            tunMode = snapshot.settings.tunImplementation,
-            onToggle = onToggleConnection,
-            onOpenNodes = onOpenNodes,
-        )
+        if (LocalThemeStyle.current == ThemeStyle.HANDMADE) {
+            HandmadeConnectionHero(
+                connection = connection,
+                selected = selected,
+                selectedRegion = selectedRegion,
+                onToggle = onToggleConnection,
+                onOpenNodes = onOpenNodes,
+            )
+        } else {
+            ConnectionHero(
+                connection = connection,
+                selected = selected,
+                selectedRegion = selectedRegion,
+                tunMode = snapshot.settings.tunImplementation,
+                onToggle = onToggleConnection,
+                onOpenNodes = onOpenNodes,
+            )
+        }
         Spacer(Modifier.height(9.dp))
         TrafficRow(connectionStatus = connection.status)
         Spacer(Modifier.height(9.dp))
@@ -148,6 +159,50 @@ fun HomeScreen(
             onOpenNodes = onOpenNodes,
         )
         Spacer(Modifier.height(9.dp))
+        if (LocalThemeStyle.current == ThemeStyle.HANDMADE) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 3.dp, bottom = 1.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    "快捷入口",
+                    style = handmadeTitle(
+                        TextStyle(
+                            fontSize = 15.sp,
+                            lineHeight = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                    ),
+                    color = AppSemanticColors.ink,
+                )
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onOpenUnlock)
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "全部",
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = AppSemanticColors.link,
+                    )
+                    Icon(
+                        painterResource(R.drawable.ic_arrow_right),
+                        contentDescription = null,
+                        tint = AppSemanticColors.link,
+                        modifier = Modifier.size(13.dp),
+                    )
+                }
+            }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -474,6 +529,373 @@ private fun ConnectionHero(
                     color = semantic.heroActionInk,
                 )
             }
+        }
+    }
+}
+
+/** 手作主题首页主卡：与视觉提案一致——计时左对齐、右上纸鸢/月亮插画、协议码、底部断开主键。 */
+@Composable
+private fun HandmadeConnectionHero(
+    connection: VpnConnectionState,
+    selected: ProxyProfile?,
+    selectedRegion: RegionGroup?,
+    onToggle: () -> Unit,
+    onOpenNodes: () -> Unit,
+) {
+    val semantic = AppSemanticColors
+    val dark = LocalIsDarkTheme.current
+    val connected = connection.status == VpnStatus.CONNECTED
+    val connecting = connection.status == VpnStatus.CONNECTING
+    val statusText = when (connection.status) {
+        VpnStatus.CONNECTED -> "已连接"
+        VpnStatus.CONNECTING -> "正在连接"
+        VpnStatus.ERROR -> "连接失败"
+        VpnStatus.DISCONNECTED -> "未连接"
+    }
+    val statusTextColor = when (connection.status) {
+        VpnStatus.CONNECTED -> semantic.ok
+        VpnStatus.CONNECTING -> semantic.skyInk
+        VpnStatus.ERROR -> semantic.roseInk
+        VpnStatus.DISCONNECTED -> semantic.muted
+    }
+    val statusBackground = when (connection.status) {
+        VpnStatus.CONNECTED -> if (dark) semantic.surface2 else semantic.okSoft
+        VpnStatus.CONNECTING -> semantic.skySoft
+        VpnStatus.ERROR -> semantic.roseSoft
+        VpnStatus.DISCONNECTED -> semantic.surface2
+    }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(connection.status, connection.startedAt) {
+        while (connection.status == VpnStatus.CONNECTED) {
+            now = System.currentTimeMillis()
+            delay(1_000)
+        }
+    }
+    val elapsed = if (connected && connection.startedAt > 0) {
+        ((now - connection.startedAt) / 1_000).coerceAtLeast(0)
+    } else {
+        0L
+    }
+    val label = when (connection.status) {
+        VpnStatus.CONNECTED -> "本次连接时长"
+        VpnStatus.CONNECTING -> "正在建立连接"
+        VpnStatus.ERROR -> "连接失败"
+        VpnStatus.DISCONNECTED -> "本次连接时长"
+    }
+    val timeText = when {
+        connected -> formatElapsed(elapsed)
+        connection.status == VpnStatus.ERROR -> "--:--:--"
+        connection.status == VpnStatus.CONNECTING -> "--:--:--"
+        else -> "00:00:00"
+    }
+    val actionLabel = when (connection.status) {
+        VpnStatus.CONNECTED -> "断开连接"
+        VpnStatus.CONNECTING -> "取消连接"
+        VpnStatus.ERROR -> "重新连接"
+        VpnStatus.DISCONNECTED -> "立即连接"
+    }
+    val shape = RoundedCornerShape(20.dp)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(semantic.heroStart, semantic.heroEnd)))
+            .border(1.dp, semantic.heroBorder, shape),
+    ) {
+        HandmadeHeroArt(
+            dark = dark,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 48.dp, end = 4.dp)
+                .size(width = 124.dp, height = 118.dp),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 13.dp, bottom = 14.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(26.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .height(26.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(statusBackground)
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(11.dp)
+                            .clip(CircleShape)
+                            .background(statusTextColor.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(statusTextColor),
+                        )
+                    }
+                    Spacer(Modifier.size(5.dp))
+                    Text(
+                        statusText,
+                        style = TextStyle(
+                            fontSize = 11.5.sp,
+                            lineHeight = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = statusTextColor,
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .height(26.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(semantic.heroChipBg)
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        protocolChipLabel(selected ?: selectedRegion?.profiles?.firstOrNull()),
+                        style = TextStyle(
+                            fontSize = 11.sp,
+                            lineHeight = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.3.sp,
+                        ),
+                        color = semantic.heroMuted,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Text(
+                label,
+                modifier = Modifier.padding(top = 12.dp),
+                style = TextStyle(
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = semantic.heroMuted,
+            )
+            Text(
+                timeText,
+                modifier = Modifier.padding(top = 2.dp),
+                style = handmadeTitle(
+                    TextStyle(
+                        fontSize = 42.sp,
+                        lineHeight = 46.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.8).sp,
+                        fontFeatureSettings = "tnum",
+                    ),
+                ),
+                color = semantic.heroText,
+                maxLines = 1,
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier
+                    .height(30.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onOpenNodes),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (selectedRegion != null || selected != null) {
+                    val badgeName = selectedRegion?.displayName ?: selected?.name.orEmpty()
+                    val badgeCode = selectedRegion?.code
+                    val lineLabel = selectedRegion?.let { "自动测速 · ${it.displayName}" }
+                        ?: selected?.compactDisplayName().orEmpty()
+                    val latency = if (selectedRegion != null) {
+                        selectedRegion.profiles.mapNotNull { it.latencyMs }.minOrNull()
+                    } else {
+                        selected?.latencyMs
+                    }
+                    RegionBadge(
+                        name = badgeName,
+                        code = badgeCode,
+                        size = 22.dp,
+                        fontSize = 9.sp,
+                    )
+                    Text(
+                        lineLabel,
+                        modifier = Modifier
+                            .padding(start = 8.dp)
+                            .widthIn(max = 150.dp),
+                        style = TextStyle(
+                            fontSize = 13.5.sp,
+                            lineHeight = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = semantic.heroText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    latency?.let { value ->
+                        Text(
+                            "$value ms",
+                            modifier = Modifier.padding(start = 8.dp),
+                            style = TextStyle(
+                                fontSize = 12.sp,
+                                lineHeight = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            color = semantic.heroPrimaryInk,
+                            maxLines = 1,
+                        )
+                    }
+                } else {
+                    Text(
+                        "尚未选择节点 · 点击选择",
+                        style = TextStyle(
+                            fontSize = 12.5.sp,
+                            lineHeight = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = semantic.heroText,
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(semantic.heroActionStart, semantic.heroActionEnd),
+                        ),
+                    )
+                    .clickable(onClick = onToggle),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painterResource(
+                        if (connecting) R.drawable.ic_power_connecting else R.drawable.ic_power,
+                    ),
+                    contentDescription = null,
+                    tint = semantic.heroActionInk,
+                    modifier = Modifier.size(17.dp),
+                )
+                Spacer(Modifier.size(7.dp))
+                Text(
+                    actionLabel,
+                    style = TextStyle(
+                        fontSize = 14.5.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.2.sp,
+                    ),
+                    color = semantic.heroActionInk,
+                )
+            }
+        }
+    }
+}
+
+private fun protocolChipLabel(profile: ProxyProfile?): String {
+    if (profile == null) return "未选择节点"
+    val uri = profile.sourceUri.orEmpty().lowercase()
+    val tls = uri.contains("security=tls") || uri.contains("security=reality") ||
+        uri.contains("tls=true") || uri.contains("\"tls\":true")
+    return if (tls) "${profile.type.label} · TLS" else profile.type.label
+}
+
+/** 手作主题首页插画：浅色纸鸢山形，深色弯月星座；只用当前主题语义色。 */
+@Composable
+private fun HandmadeHeroArt(dark: Boolean, modifier: Modifier = Modifier) {
+    val semantic = AppSemanticColors
+    val accent = semantic.accentStart
+    val soft = semantic.okSoft
+    val sky = semantic.sky
+    val line = semantic.heroMuted
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        if (!dark) {
+            // 山形：填浅绿 + 细描边
+            val hill = Path().apply {
+                moveTo(0f, h * 0.88f)
+                quadraticBezierTo(w * 0.30f, h * 0.50f, w * 0.56f, h * 0.84f)
+                quadraticBezierTo(w * 0.78f, h * 0.66f, w, h * 0.86f)
+                lineTo(w, h)
+                lineTo(0f, h)
+                close()
+            }
+            drawPath(hill, color = soft)
+            drawPath(hill, color = semantic.ok.copy(alpha = 0.55f), style = Stroke(width = 1.4f))
+            // 纸鸢
+            val cx = w * 0.60f
+            val cy = h * 0.22f
+            val kite = Path().apply {
+                moveTo(cx, cy - h * 0.19f)
+                lineTo(cx + w * 0.16f, cy)
+                lineTo(cx, cy + h * 0.22f)
+                lineTo(cx - w * 0.14f, cy)
+                close()
+            }
+            drawPath(kite, color = accent)
+            val cross = semantic.heroActionInk.copy(alpha = 0.55f)
+            drawLine(cross, Offset(cx, cy - h * 0.19f), Offset(cx, cy + h * 0.22f), 1.2f)
+            drawLine(cross, Offset(cx - w * 0.14f, cy), Offset(cx + w * 0.16f, cy), 1.2f)
+            // 鸢尾与小星
+            val tail = Path().apply {
+                moveTo(cx, cy + h * 0.22f)
+                quadraticBezierTo(w * 0.46f, h * 0.62f, w * 0.54f, h * 0.74f)
+            }
+            drawPath(tail, color = accent.copy(alpha = 0.7f), style = Stroke(width = 1.4f))
+            drawCircle(accent.copy(alpha = 0.75f), radius = 2.2f, center = Offset(w * 0.50f, h * 0.62f))
+            drawCircle(accent.copy(alpha = 0.75f), radius = 2.0f, center = Offset(w * 0.52f, h * 0.70f))
+            val sx = w * 0.93f
+            val sy = h * 0.60f
+            drawLine(accent, Offset(sx - 4.5f, sy), Offset(sx + 4.5f, sy), 1.4f)
+            drawLine(accent, Offset(sx, sy - 4.5f), Offset(sx, sy + 4.5f), 1.4f)
+        } else {
+            // 虚线轨道
+            val cx = w * 0.60f
+            val cy = h * 0.28f
+            val orbit = w * 0.27f
+            for (i in 0 until 14) {
+                val angle = Math.toRadians((i * 26 - 30).toDouble())
+                if (i == 5 || i == 6) continue
+                drawCircle(
+                    sky.copy(alpha = 0.45f),
+                    radius = 1.4f,
+                    center = Offset(cx + orbit * kotlin.math.cos(angle).toFloat(), cy + orbit * kotlin.math.sin(angle).toFloat()),
+                )
+            }
+            // 弯月：亮圆减去偏移的底色圆
+            drawCircle(accent, radius = w * 0.155f, center = Offset(cx, cy))
+            drawCircle(semantic.heroStart, radius = w * 0.135f, center = Offset(cx + w * 0.075f, cy - h * 0.035f))
+            // 山脊
+            val ridge = Path().apply {
+                moveTo(0f, h)
+                lineTo(w * 0.18f, h * 0.68f)
+                lineTo(w * 0.36f, h * 0.90f)
+                lineTo(w * 0.56f, h * 0.72f)
+                lineTo(w * 0.78f, h * 0.92f)
+                lineTo(w, h * 0.76f)
+                lineTo(w, h)
+                close()
+            }
+            drawPath(ridge, color = sky.copy(alpha = 0.14f))
+            drawPath(ridge, color = sky.copy(alpha = 0.45f), style = Stroke(width = 1.4f))
+            // 星点
+            drawCircle(sky.copy(alpha = 0.85f), radius = 2.2f, center = Offset(w * 0.22f, h * 0.16f))
+            drawCircle(sky.copy(alpha = 0.55f), radius = 1.5f, center = Offset(w * 0.34f, h * 0.32f))
+            drawCircle(accent.copy(alpha = 0.8f), radius = 1.6f, center = Offset(w * 0.88f, h * 0.56f))
+            drawCircle(sky.copy(alpha = 0.65f), radius = 1.4f, center = Offset(w * 0.10f, h * 0.50f))
         }
     }
 }

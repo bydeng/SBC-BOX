@@ -11,6 +11,7 @@ import android.graphics.Canvas as AndroidCanvas
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import androidx.annotation.DrawableRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -47,6 +48,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,6 +68,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
@@ -82,6 +86,7 @@ import io.singbox.compose.data.ConfigBuilder
 import io.singbox.compose.data.DnsDefaults
 import io.singbox.compose.data.ProxyAppDefaults
 import io.singbox.compose.data.RuntimeMode
+import io.singbox.compose.data.RoutingMode
 import io.singbox.compose.data.ThemeStyle
 import io.singbox.compose.data.ThemeMode
 import io.singbox.compose.data.TunImplementation
@@ -98,6 +103,7 @@ import io.singbox.compose.update.appendCustomUpdateAccelerator
 import io.singbox.compose.update.updateEndpointFetchOrder
 import io.singbox.compose.update.updateEndpointCandidates
 import java.io.File
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -134,6 +140,8 @@ fun SettingsScreen(
     var showLanWarning by remember { mutableStateOf(false) }
     var showUpdate by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
+    var showSubscriptions by remember { mutableStateOf(false) }
+    var showRuleInfo by remember { mutableStateOf(false) }
     val appListPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -166,12 +174,48 @@ fun SettingsScreen(
 
     val semantic = AppSemanticColors
     val dark = LocalIsDarkTheme.current
+    val handmade = LocalThemeStyle.current == ThemeStyle.HANDMADE
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
             .padding(horizontal = AppDimens.ScreenHorizontal)
             .padding(bottom = 28.dp),
     ) {
+        if (handmade) {
+            HandmadeSettingsBody(
+                snapshot = snapshot,
+                appVersion = appVersion,
+                onTheme = onTheme,
+                onThemeStyle = onThemeStyle,
+                onRuntimeMode = onRuntimeMode,
+                onProxyPort = onProxyPort,
+                onDns = { showDns = true },
+                onPortDialog = { showProxyPort = true },
+                onIpv6 = onIpv6,
+                onAllowLan = { enabled ->
+                    if (enabled) showLanWarning = true else onAllowLan(false)
+                },
+                onClearCache = { showClearCache = true },
+                onOpenApps = {
+                    if (snapshot.settings.appListAccessConfirmed &&
+                        (!requiresVendorInstalledAppsPermission() ||
+                            hasInstalledAppsPermission(context))
+                    ) {
+                        showApps = true
+                    } else {
+                        appListPermissionDenied = false
+                        requestAppListAccess()
+                    }
+                },
+                onWifi = { showWifi = true },
+                onBlockedWifi = onBlockedWifi,
+                onShowUpdate = { showUpdate = true },
+                onShowAbout = { showAbout = true },
+                onShowSubscriptions = { showSubscriptions = true },
+                onShowRuleInfo = { showRuleInfo = true },
+                onShowTun = { showTun = true },
+            )
+        } else {
         Spacer(Modifier.height(8.dp))
         ScreenHeader(
             title = "设置",
@@ -400,6 +444,7 @@ fun SettingsScreen(
         StyleSelector(snapshot.settings.themeStyle, onThemeStyle)
         Spacer(Modifier.height(8.dp))
         ThemeSelector(snapshot.settings.themeMode, onTheme)
+        }
     }
 
     if (showApps) {
@@ -551,6 +596,419 @@ fun SettingsScreen(
                 iconRes = R.drawable.ic_sync,
             )
         }
+    }
+
+    if (showSubscriptions) {
+        UnifiedDialog(
+            title = "订阅管理",
+            onDismissRequest = { showSubscriptions = false },
+            confirmText = "知道了",
+            onConfirm = { showSubscriptions = false },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (snapshot.subscriptions.isEmpty()) {
+                    Text(
+                        "暂无订阅",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = AppSemanticColors.muted,
+                    )
+                } else {
+                    snapshot.subscriptions.forEach { subscription ->
+                        val nodeCount = snapshot.profiles.count { it.subscriptionId == subscription.id }
+                        Text(
+                            "${subscription.name} · $nodeCount 个节点",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = AppSemanticColors.ink,
+                        )
+                    }
+                }
+                Text(
+                    "更新与删除订阅请前往「节点」页。",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
+                    color = AppSemanticColors.muted,
+                )
+            }
+        }
+    }
+
+    if (showRuleInfo) {
+        val routing = snapshot.routing
+        UnifiedDialog(
+            title = "规则集",
+            onDismissRequest = { showRuleInfo = false },
+            confirmText = "知道了",
+            onConfirm = { showRuleInfo = false },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "内置规则集 · ${if (routing.mode == RoutingMode.RULES) "规则模式生效" else "当前模式未启用"}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
+                    color = AppSemanticColors.muted,
+                )
+                listOf(
+                    "国内域名（cn-domain）" to routing.chinaDomains,
+                    "国内 IP（cn-ip）" to routing.chinaIp,
+                    "广告拦截（ads）" to routing.blockAds,
+                    "Google Play（google-play）" to routing.googlePlay,
+                ).forEach { (name, enabled) ->
+                    Text(
+                        "$name · ${if (enabled) "已开启" else "已关闭"}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = AppSemanticColors.ink,
+                    )
+                }
+                Text(
+                    "自定义规则集 ${snapshot.customRules.size} 组。新增、删除与开关请前往「分流」页。",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
+                    color = AppSemanticColors.muted,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HandmadeSettingsBody(
+    snapshot: UiSnapshot,
+    appVersion: String,
+    onTheme: (ThemeMode) -> Unit,
+    onThemeStyle: (ThemeStyle) -> Unit,
+    onRuntimeMode: (RuntimeMode) -> Unit,
+    onProxyPort: (Int) -> Unit,
+    onDns: () -> Unit,
+    onPortDialog: () -> Unit,
+    onIpv6: (Boolean) -> Unit,
+    onAllowLan: (Boolean) -> Unit,
+    onClearCache: () -> Unit,
+    onOpenApps: () -> Unit,
+    onWifi: () -> Unit,
+    onBlockedWifi: (Set<String>) -> Unit,
+    onShowUpdate: () -> Unit,
+    onShowAbout: () -> Unit,
+    onShowSubscriptions: () -> Unit,
+    onShowRuleInfo: () -> Unit,
+    onShowTun: () -> Unit,
+) {
+    val semantic = AppSemanticColors
+    val dark = LocalIsDarkTheme.current
+    val settings = snapshot.settings
+    Spacer(Modifier.height(8.dp))
+    ScreenHeader(
+        title = "设置",
+        subtitle = "v$appVersion · arm64-v8a",
+    )
+    Spacer(Modifier.height(8.dp))
+    val appShape = RoundedCornerShape(20.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .clip(appShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, semantic.cardBorderStrong, appShape)
+            .clickable(onClick = onShowAbout)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BrandMark(size = 42.dp, corner = 14.dp, fontSize = 24.sp)
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 10.dp),
+        ) {
+            Text(
+                "SBC-BOX",
+                style = handmadeTitle(
+                    MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 19.sp,
+                        lineHeight = 22.sp,
+                        letterSpacing = 0.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                ),
+                color = semantic.ink,
+                maxLines = 1,
+            )
+            Text(
+                "v$appVersion · 内核 ${coreVersion()}",
+                modifier = Modifier.padding(top = 2.dp),
+                style = TextStyle(fontSize = 12.sp, lineHeight = 15.sp),
+                color = semantic.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        val chipShape = RoundedCornerShape(50)
+        Box(
+            modifier = Modifier
+                .height(28.dp)
+                .clip(chipShape)
+                .background(semantic.accentStrong.copy(alpha = 0.10f))
+                .border(1.dp, semantic.accentLine, chipShape)
+                .clickable(onClick = onShowUpdate)
+                .padding(horizontal = 11.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                "检查更新",
+                style = TextStyle(
+                    fontSize = 12.sp,
+                    lineHeight = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = semantic.onAccentSoft,
+                maxLines = 1,
+            )
+        }
+    }
+    Spacer(Modifier.height(13.dp))
+    SectionLabel("外观与模式", modifier = Modifier.padding(horizontal = 4.dp))
+    Spacer(Modifier.height(6.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            HandmadeChoiceTab(
+                label = "跟随系统",
+                iconRes = R.drawable.ic_theme_auto,
+                active = settings.themeMode == ThemeMode.SYSTEM,
+                modifier = Modifier.weight(1f),
+                onClick = { onTheme(ThemeMode.SYSTEM) },
+            )
+            HandmadeChoiceTab(
+                label = "浅色",
+                iconRes = R.drawable.ic_theme_light,
+                active = settings.themeMode == ThemeMode.LIGHT,
+                modifier = Modifier.weight(1f),
+                onClick = { onTheme(ThemeMode.LIGHT) },
+            )
+            HandmadeChoiceTab(
+                label = "深色",
+                iconRes = R.drawable.ic_theme_dark,
+                active = settings.themeMode == ThemeMode.DARK,
+                modifier = Modifier.weight(1f),
+                onClick = { onTheme(ThemeMode.DARK) },
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            HandmadeChoiceTab(
+                label = "VPN",
+                iconRes = R.drawable.ic_globe,
+                active = settings.runtimeMode == RuntimeMode.VPN,
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    if (settings.runtimeMode != RuntimeMode.VPN) onRuntimeMode(RuntimeMode.VPN)
+                },
+            )
+            HandmadeChoiceTab(
+                label = "仅本机代理",
+                iconRes = R.drawable.ic_network,
+                active = settings.runtimeMode == RuntimeMode.PROXY,
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    if (settings.runtimeMode != RuntimeMode.PROXY) onRuntimeMode(RuntimeMode.PROXY)
+                },
+            )
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    StyleSelector(settings.themeStyle, onThemeStyle)
+    Spacer(Modifier.height(13.dp))
+    SectionLabel("网络", modifier = Modifier.padding(horizontal = 4.dp))
+    Spacer(Modifier.height(6.dp))
+    GroupedCard {
+        CompactSettingRow(
+            iconRes = R.drawable.ic_nav_nodes,
+            iconTint = AppTone.ORANGE.foreground(),
+            iconBackground = AppTone.ORANGE.background(),
+            title = "订阅管理",
+            value = "${snapshot.subscriptions.size} 个订阅",
+            onClick = onShowSubscriptions,
+        )
+        CompactDivider()
+        CompactSettingRow(
+            iconRes = R.drawable.ic_nav_routing,
+            iconTint = AppTone.OK.foreground(),
+            iconBackground = AppTone.OK.background(),
+            title = "规则集",
+            value = "${4 + snapshot.customRules.size} 组规则集",
+            onClick = onShowRuleInfo,
+        )
+        CompactDivider()
+        CompactSettingRow(
+            iconRes = R.drawable.ic_globe,
+            iconTint = AppTone.SAND.foreground(),
+            iconBackground = AppTone.SAND.background(),
+            title = "默认 DNS",
+            value = dnsCompactSummary(snapshot),
+            onClick = onDns,
+        )
+        CompactDivider()
+        CompactSettingRow(
+            iconRes = R.drawable.ic_wifi,
+            iconTint = AppTone.OK.foreground(),
+            iconBackground = AppTone.OK.background(),
+            title = "Wi-Fi 自动断开",
+            trailing = {
+                MorandiSwitch(
+                    checked = settings.blockedWifiSsids.isNotEmpty(),
+                    onCheckedChange = { enabled ->
+                        if (enabled) onWifi() else onBlockedWifi(emptySet())
+                    },
+                )
+            },
+        )
+    }
+    Spacer(Modifier.height(13.dp))
+    SectionLabel("数据", modifier = Modifier.padding(horizontal = 4.dp))
+    Spacer(Modifier.height(6.dp))
+    GroupedCard {
+        CompactSettingRow(
+            iconRes = R.drawable.ic_app_proxy,
+            iconTint = AppTone.ORANGE.foreground(),
+            iconBackground = AppTone.ORANGE.background(),
+            title = "应用代理",
+            value = appProxySummary(snapshot),
+            onClick = onOpenApps,
+        )
+        CompactDivider()
+        CompactSettingRow(
+            iconRes = R.drawable.ic_cache,
+            iconTint = AppTone.ORANGE.foreground(),
+            iconBackground = AppTone.ORANGE.background(),
+            title = "清除缓存",
+            value = "DNS · FakeIP",
+            onClick = onClearCache,
+        )
+    }
+    Spacer(Modifier.height(13.dp))
+    SectionLabel("高级", modifier = Modifier.padding(horizontal = 4.dp))
+    Spacer(Modifier.height(6.dp))
+    GroupedCard {
+        CompactSettingRow(
+            iconRes = R.drawable.ic_nav_nodes,
+            iconTint = AppTone.SAND.foreground(),
+            iconBackground = AppTone.SAND.background(),
+            title = "TUN 模式",
+            value = when (settings.tunImplementation) {
+                TunImplementation.GVISOR -> "gVisor"
+                TunImplementation.SYSTEM -> "System"
+                TunImplementation.MIXED -> "Mixed"
+            },
+            onClick = onShowTun,
+        )
+        CompactDivider()
+        CompactSettingRow(
+            iconRes = R.drawable.ic_globe,
+            iconTint = AppTone.OK.foreground(),
+            iconBackground = AppTone.OK.background(),
+            title = "IPv6",
+            trailing = {
+                MorandiSwitch(
+                    checked = settings.ipv6Enabled,
+                    onCheckedChange = onIpv6,
+                )
+            },
+        )
+        CompactDivider()
+        CompactSettingRow(
+            iconRes = R.drawable.ic_wifi,
+            iconTint = AppTone.SKY.foreground(),
+            iconBackground = AppTone.SKY.background(),
+            title = "允许局域网访问",
+            trailing = {
+                MorandiSwitch(
+                    checked = settings.allowLan,
+                    onCheckedChange = onAllowLan,
+                )
+            },
+        )
+    }
+    Spacer(Modifier.height(13.dp))
+    SectionLabel("本地代理端口", modifier = Modifier.padding(horizontal = 4.dp))
+    Spacer(Modifier.height(6.dp))
+    var sliderPort by remember(settings.proxyPort) { mutableStateOf(settings.proxyPort.toFloat()) }
+    val minPort = AppNetworking.MIN_PROXY_PORT
+    val maxPort = AppNetworking.MAX_PROXY_PORT
+    GroupedCard {
+        CompactSettingRow(
+            iconRes = R.drawable.ic_network,
+            iconTint = AppTone.ORANGE.foreground(),
+            iconBackground = AppTone.ORANGE.background(),
+            title = "Mixed 代理端口",
+            value = settings.proxyPort.toString(),
+            onClick = onPortDialog,
+        )
+        Slider(
+            value = sliderPort.coerceIn(minPort.toFloat(), maxPort.toFloat()),
+            onValueChange = { sliderPort = it },
+            onValueChangeFinished = {
+                onProxyPort(sliderPort.roundToInt().coerceIn(minPort, maxPort))
+            },
+            valueRange = minPort.toFloat()..maxPort.toFloat(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            colors = SliderDefaults.colors(
+                thumbColor = semantic.accentStrong,
+                activeTrackColor = semantic.accentStrong,
+                inactiveTrackColor = if (dark) semantic.line else semantic.lineSoft,
+            ),
+        )
+        Spacer(Modifier.height(10.dp))
+    }
+}
+
+@Composable
+private fun HandmadeChoiceTab(
+    label: String,
+    @DrawableRes iconRes: Int,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val semantic = AppSemanticColors
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = modifier
+            .height(40.dp)
+            .clip(shape)
+            .then(
+                if (active) {
+                    Modifier.background(appGradientBrush())
+                } else {
+                    Modifier
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, semantic.cardBorderStrong, shape)
+                },
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painterResource(iconRes),
+            contentDescription = null,
+            tint = if (active) semantic.onAccent else semantic.muted,
+            modifier = Modifier.size(15.dp),
+        )
+        Spacer(Modifier.size(5.dp))
+        Text(
+            label,
+            style = TextStyle(
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.sp,
+            ),
+            color = if (active) semantic.onAccent else semantic.ink2,
+            maxLines = 1,
+        )
     }
 }
 

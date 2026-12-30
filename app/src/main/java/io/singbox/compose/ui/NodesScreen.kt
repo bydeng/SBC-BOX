@@ -72,6 +72,7 @@ import io.singbox.compose.data.RegionGroup
 import io.singbox.compose.data.ShareLinkParser
 import io.singbox.compose.data.SubscriptionDraft
 import io.singbox.compose.data.SubscriptionImporter
+import io.singbox.compose.data.ThemeStyle
 import io.singbox.compose.data.UiSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -111,6 +112,7 @@ fun NodesScreen(
     var detailProfile by remember { mutableStateOf<ProxyProfile?>(null) }
     var deleteSubscriptionTarget by remember { mutableStateOf<SubscriptionSection?>(null) }
     val latencyState by LatencyTestBus.state.collectAsStateWithLifecycle()
+    val handmade = LocalThemeStyle.current == ThemeStyle.HANDMADE
 
     val sortOrder = snapshot.settings.nodeSortOrder
     val sortedProfiles = remember(snapshot.profiles, sortOrder) {
@@ -186,13 +188,19 @@ fun NodesScreen(
                 Spacer(Modifier.height(8.dp))
                 ScreenHeader(
                     title = "节点",
-                    subtitle = "订阅分组与线路列表",
+                    subtitle = if (handmade) {
+                        "${snapshot.subscriptions.size} 个订阅 · ${snapshot.profiles.size} 个节点"
+                    } else {
+                        "订阅分组与线路列表"
+                    },
                     actions = {
-                        HeaderIconButton(
-                            onClick = { showSearch = true },
-                            iconRes = R.drawable.ic_search,
-                            contentDescription = "搜索节点",
-                        )
+                        if (!handmade) {
+                            HeaderIconButton(
+                                onClick = { showSearch = true },
+                                iconRes = R.drawable.ic_search,
+                                contentDescription = "搜索节点",
+                            )
+                        }
                         HeaderIconButton(
                             onClick = onRequestLatencyTest,
                             iconRes = R.drawable.ic_speed,
@@ -285,7 +293,87 @@ fun NodesScreen(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Row(
+                if (handmade) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        if (isUrlTestSection) {
+                            Text(
+                                "${regionGroups.size} 个地区 · ${activeProfiles.size} 个节点",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontSize = 12.sp,
+                                    lineHeight = 15.sp,
+                                ),
+                                color = AppSemanticColors.ink2,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        } else {
+                            NodeSortMenu(
+                                current = sortOrder,
+                                onSelect = onSort,
+                            )
+                        }
+                        val selectedLabel = snapshot.selectedRegionGroup?.let { "已选 ${it.displayName}" }
+                            ?: snapshot.selectedProfile?.let { "已选 ${it.compactDisplayName()}" }
+                            ?: "未选择节点"
+                        Text(
+                            selectedLabel,
+                            modifier = Modifier.padding(start = 8.dp),
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontSize = 12.sp,
+                                lineHeight = 15.sp,
+                            ),
+                            color = AppSemanticColors.ink,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (
+                        activeSection != null &&
+                        activeSection.id != UNGROUPED_ID &&
+                        activeSection.id != ALL_NODES_ID &&
+                        !activeSection.isUrlTest
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onUpdateSubscription(activeSection.id) }
+                                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Text(
+                                    relativeUpdateTime(activeSection.updatedAt),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                    color = AppSemanticColors.muted,
+                                )
+                                Icon(
+                                    painterResource(R.drawable.ic_sync),
+                                    contentDescription = "更新当前订阅",
+                                    tint = AppSemanticColors.muted,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                            }
+                            Spacer(Modifier.size(4.dp))
+                            HeaderCapsuleButton(
+                                text = "删除订阅",
+                                onClick = { deleteSubscriptionTarget = activeSection },
+                                destructive = true,
+                                iconRes = R.drawable.ic_delete,
+                            )
+                        }
+                    }
+                } else Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 4.dp),
@@ -778,40 +866,55 @@ private fun NodeSortMenu(
     onSelect: (NodeSortOrder) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val handmade = LocalThemeStyle.current == ThemeStyle.HANDMADE
+    val shape = RoundedCornerShape(if (handmade) 8.dp else AppDimens.BadgeCorner)
     Box {
         Surface(
             modifier = Modifier
-                .clip(RoundedCornerShape(AppDimens.BadgeCorner))
+                .clip(shape)
                 .clickable { expanded = true },
-            shape = RoundedCornerShape(AppDimens.BadgeCorner),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.76f),
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp,
-                AppSemanticColors.line.copy(alpha = 0.9f),
-            ),
+            shape = shape,
+            color = if (handmade) {
+                androidx.compose.ui.graphics.Color.Transparent
+            } else {
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.76f)
+            },
+            border = if (handmade) {
+                null
+            } else {
+                androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    AppSemanticColors.line.copy(alpha = 0.9f),
+                )
+            },
             tonalElevation = 0.dp,
         ) {
             Row(
-                modifier = Modifier.padding(start = 9.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                modifier = Modifier.padding(
+                    start = if (handmade) 2.dp else 9.dp,
+                    end = if (handmade) 2.dp else 6.dp,
+                    top = 5.dp,
+                    bottom = 5.dp,
+                ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Text(
                     current.label,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 10.sp,
-                        lineHeight = 13.sp,
+                        fontSize = if (handmade) 12.5.sp else 10.sp,
+                        lineHeight = if (handmade) 16.sp else 13.sp,
                         letterSpacing = 0.sp,
                     ),
-                    color = AppSemanticColors.muted,
-                    fontWeight = FontWeight.SemiBold,
+                    color = if (handmade) AppSemanticColors.ink else AppSemanticColors.muted,
+                    fontWeight = if (handmade) FontWeight.Medium else FontWeight.SemiBold,
                     maxLines = 1,
                 )
                 Icon(
                     painterResource(R.drawable.ic_arrow_down),
                     contentDescription = null,
-                    tint = AppSemanticColors.subtle,
-                    modifier = Modifier.size(11.dp),
+                    tint = if (handmade) AppSemanticColors.muted else AppSemanticColors.subtle,
+                    modifier = Modifier.size(if (handmade) 13.dp else 11.dp),
                 )
             }
         }
@@ -1324,7 +1427,8 @@ internal fun SubscriptionChip(
     onClick: () -> Unit,
 ) {
     val semantic = AppSemanticColors
-    val shape = RoundedCornerShape(10.dp)
+    val handmade = LocalThemeStyle.current == ThemeStyle.HANDMADE
+    val shape = if (handmade) RoundedCornerShape(50) else RoundedCornerShape(10.dp)
     Row(
         modifier = Modifier
             .height(32.dp)
@@ -1339,22 +1443,24 @@ internal fun SubscriptionChip(
                 },
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 11.dp),
+            .padding(horizontal = if (handmade) 12.dp else 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         val tint = if (selected) semantic.onAccent else semantic.muted
-        Icon(
-            painterResource(iconRes),
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(14.dp),
-        )
+        if (!handmade) {
+            Icon(
+                painterResource(iconRes),
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(14.dp),
+            )
+        }
         Text(
             text,
             style = MaterialTheme.typography.labelLarge.copy(
-                fontSize = 11.sp,
-                lineHeight = 13.sp,
+                fontSize = if (handmade) 12.sp else 11.sp,
+                lineHeight = if (handmade) 15.sp else 13.sp,
                 letterSpacing = 0.sp,
             ),
             color = tint,
@@ -1461,15 +1567,23 @@ internal fun NodeCard(
             }
             profile.latencyMs != null -> {
                 val tone = latencyTone(profile.latencyMs)
+                val handmade = LocalThemeStyle.current == ThemeStyle.HANDMADE
                 Text(
                     "${profile.latencyMs} ms",
                     modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(tone.background())
-                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                        .then(
+                            if (handmade) {
+                                Modifier.padding(horizontal = 4.dp, vertical = 3.dp)
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(tone.background())
+                                    .padding(horizontal = 7.dp, vertical = 3.dp)
+                            },
+                        ),
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 10.5.sp,
-                        lineHeight = 12.sp,
+                        fontSize = if (handmade) 12.sp else 10.5.sp,
+                        lineHeight = if (handmade) 14.sp else 12.sp,
                         letterSpacing = 0.sp,
                         fontWeight = FontWeight.Bold,
                         fontFeatureSettings = "tnum",

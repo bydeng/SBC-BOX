@@ -242,6 +242,7 @@ fun SingBoxApp(
                                 onGooglePlay = actions.onGooglePlay,
                                 onChinaDomains = actions.onChinaDomains,
                                 onChinaIp = actions.onChinaIp,
+                                onIpv6 = actions.onIpv6,
                                 onAddCustomRule = actions.onAddCustomRule,
                                 onUpdateCustomRules = actions.onUpdateCustomRules,
                                 onDeleteCustomRule = actions.onDeleteCustomRule,

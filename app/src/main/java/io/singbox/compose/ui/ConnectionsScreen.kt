@@ -49,6 +49,7 @@ import io.singbox.compose.core.ConnectionsBus
 import io.singbox.compose.core.VpnConnectionState
 import io.singbox.compose.core.VpnStatus
 import io.singbox.compose.data.CustomRouteRule
+import io.singbox.compose.data.ThemeStyle
 import kotlinx.coroutines.delay
 
 private enum class ConnectionGroupTab {
@@ -75,11 +76,18 @@ fun ConnectionsScreen(
         mutableStateOf(ConnectionGroupTab.CONNECTED)
     }
     var hideDirect by rememberSaveable { mutableStateOf(false) }
+    var sortByTraffic by rememberSaveable { mutableStateOf(false) }
     var showDisconnectAllConfirm by rememberSaveable { mutableStateOf(false) }
-    val visibleActive = remember(active, hideDirect) {
-        if (hideDirect) active.filterNot { it.direct } else active
+    val visibleActive = remember(active, hideDirect, sortByTraffic) {
+        val filtered = if (hideDirect) active.filterNot { it.direct } else active
+        if (sortByTraffic) {
+            filtered.sortedByDescending { it.uploadBytes + it.downloadBytes }
+        } else {
+            filtered
+        }
     }
     val semantic = AppSemanticColors
+    val handmade = LocalThemeStyle.current == ThemeStyle.HANDMADE
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -94,15 +102,24 @@ fun ConnectionsScreen(
                 Spacer(Modifier.height(8.dp))
                 ScreenHeader(
                     title = "连接",
-                    subtitle = "实时流量与活动连接",
+                    subtitle = if (handmade) "实时统计 · 每秒刷新" else "实时流量与活动连接",
                     actions = {
-                        HeaderCapsuleButton(
-                            text = "全部断开",
-                            onClick = { showDisconnectAllConfirm = true },
-                            enabled = active.isNotEmpty(),
-                            destructive = true,
-                            iconRes = R.drawable.ic_unlink,
-                        )
+                        if (handmade) {
+                            HeaderIconButton(
+                                onClick = { showDisconnectAllConfirm = true },
+                                iconRes = R.drawable.ic_close,
+                                contentDescription = "关闭全部连接",
+                                enabled = active.isNotEmpty(),
+                            )
+                        } else {
+                            HeaderCapsuleButton(
+                                text = "全部断开",
+                                onClick = { showDisconnectAllConfirm = true },
+                                enabled = active.isNotEmpty(),
+                                destructive = true,
+                                iconRes = R.drawable.ic_unlink,
+                            )
+                        }
                     },
                 )
                 Spacer(Modifier.height(8.dp))
@@ -147,6 +164,8 @@ fun ConnectionsScreen(
                             visibleCount = visibleActive.size,
                             hideDirect = hideDirect,
                             onToggleDirect = { hideDirect = !hideDirect },
+                            sortByTraffic = sortByTraffic,
+                            onToggleSort = { sortByTraffic = !sortByTraffic },
                         )
                     }
                     if (visibleActive.isEmpty()) {
@@ -224,6 +243,39 @@ fun ConnectionsScreen(
                 }
             }
         }
+        if (handmade && selectedGroup == ConnectionGroupTab.CONNECTED && active.isNotEmpty()) {
+            item(key = "disconnect-all") {
+                Row(
+                    modifier = Modifier
+                        .padding(horizontal = AppDimens.ScreenHorizontal)
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, semantic.roseLine, RoundedCornerShape(14.dp))
+                        .clickable { showDisconnectAllConfirm = true },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_unlink),
+                        contentDescription = null,
+                        tint = semantic.roseInk,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(Modifier.size(6.dp))
+                    Text(
+                        "关闭全部连接",
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            lineHeight = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = semantic.roseInk,
+                    )
+                }
+            }
+        }
     }
 
     if (showDisconnectAllConfirm) {
@@ -257,8 +309,13 @@ private fun ConnectionSummaryCard(
 ) {
     val semantic = AppSemanticColors
     val dark = LocalIsDarkTheme.current
-    val shape = RoundedCornerShape(24.dp)
-    val background = if (dark) {
+    val handmade = LocalThemeStyle.current == ThemeStyle.HANDMADE
+    val shape = RoundedCornerShape(if (handmade) 20.dp else 24.dp)
+    val background = if (handmade) {
+        Brush.linearGradient(
+            listOf(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surface),
+        )
+    } else if (dark) {
         Brush.linearGradient(listOf(MaterialTheme.colorScheme.surface, semantic.surface2))
     } else {
         Brush.linearGradient(listOf(semantic.skySoft.copy(alpha = 0.55f), semantic.skySoft))
@@ -279,7 +336,12 @@ private fun ConnectionSummaryCard(
             .clip(shape)
             .background(background)
             .border(1.dp, semantic.cardBorderStrong, shape)
-            .padding(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 10.dp),
+            .padding(
+                start = if (handmade) 14.dp else 12.dp,
+                end = if (handmade) 14.dp else 12.dp,
+                top = if (handmade) 13.dp else 11.dp,
+                bottom = if (handmade) 12.dp else 10.dp,
+            ),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -288,9 +350,14 @@ private fun ConnectionSummaryCard(
         ) {
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(semantic.surface2)
-                    .padding(3.dp),
+                    .clip(RoundedCornerShape(if (handmade) 50.dp else 12.dp))
+                    .then(
+                        if (handmade) {
+                            Modifier
+                        } else {
+                            Modifier.background(semantic.surface2).padding(3.dp)
+                        },
+                    ),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 SummaryTab(
@@ -394,36 +461,37 @@ private fun SummaryTab(
     onClick: () -> Unit,
 ) {
     val semantic = AppSemanticColors
-    val shape = RoundedCornerShape(9.dp)
+    val handmade = LocalThemeStyle.current == ThemeStyle.HANDMADE
+    val shape = RoundedCornerShape(if (handmade) 50.dp else 9.dp)
     Row(
         modifier = Modifier
-            .height(28.dp)
+            .height(if (handmade) 30.dp else 28.dp)
             .clip(shape)
             .then(if (active) Modifier.background(appGradientBrush()) else Modifier)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = if (handmade) 12.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             label,
             style = TextStyle(
-                fontSize = 11.5.sp,
-                lineHeight = 13.sp,
+                fontSize = if (handmade) 12.sp else 11.5.sp,
+                lineHeight = if (handmade) 14.sp else 13.sp,
                 fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
             ),
-            color = if (active) semantic.onAccent else semantic.muted,
+            color = if (active) semantic.onAccent else if (handmade) semantic.ink2 else semantic.muted,
             maxLines = 1,
         )
         Spacer(Modifier.size(5.dp))
         Text(
             count.toString(),
             style = TextStyle(
-                fontSize = 11.5.sp,
-                lineHeight = 13.sp,
+                fontSize = if (handmade) 12.sp else 11.5.sp,
+                lineHeight = if (handmade) 14.sp else 13.sp,
                 fontWeight = FontWeight.Bold,
                 fontFeatureSettings = "tnum",
             ),
-            color = if (active) semantic.onAccent else semantic.muted,
+            color = if (active) semantic.onAccent else if (handmade) semantic.ink2 else semantic.muted,
             maxLines = 1,
         )
     }
@@ -436,6 +504,7 @@ private fun SummaryMetric(
     dotColor: androidx.compose.ui.graphics.Color,
 ) {
     val semantic = AppSemanticColors
+    val handmade = LocalThemeStyle.current == ThemeStyle.HANDMADE
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
@@ -447,8 +516,8 @@ private fun SummaryMetric(
             label,
             modifier = Modifier.padding(start = 4.dp),
             style = TextStyle(
-                fontSize = 10.5.sp,
-                lineHeight = 13.sp,
+                fontSize = if (handmade) 12.sp else 10.5.sp,
+                lineHeight = if (handmade) 14.sp else 13.sp,
                 fontWeight = FontWeight.Medium,
             ),
             color = semantic.muted,
@@ -458,8 +527,8 @@ private fun SummaryMetric(
             value,
             modifier = Modifier.padding(start = 4.dp),
             style = TextStyle(
-                fontSize = 11.5.sp,
-                lineHeight = 14.sp,
+                fontSize = if (handmade) 13.sp else 11.5.sp,
+                lineHeight = if (handmade) 16.sp else 14.sp,
                 fontWeight = FontWeight.Bold,
                 fontFeatureSettings = "tnum",
             ),
@@ -474,8 +543,11 @@ private fun ConnectionToolbar(
     visibleCount: Int,
     hideDirect: Boolean,
     onToggleDirect: () -> Unit,
+    sortByTraffic: Boolean = false,
+    onToggleSort: (() -> Unit)? = null,
 ) {
     val semantic = AppSemanticColors
+    val handmade = LocalThemeStyle.current == ThemeStyle.HANDMADE
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -484,20 +556,53 @@ private fun ConnectionToolbar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "$visibleCount 条活动连接",
+            if (handmade) "活跃连接" else "$visibleCount 条活动连接",
             modifier = Modifier.weight(1f),
-            style = TextStyle(
-                fontSize = 11.5.sp,
-                lineHeight = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-            ),
-            color = semantic.muted,
+            style = if (handmade) {
+                TextStyle(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
+            } else {
+                TextStyle(fontSize = 11.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold)
+            },
+            color = if (handmade) semantic.ink else semantic.muted,
             maxLines = 1,
         )
-        val shape = RoundedCornerShape(9.dp)
+        if (handmade && onToggleSort != null) {
+            val activeShape = RoundedCornerShape(50)
+            Row(
+                modifier = Modifier
+                    .height(28.dp)
+                    .clip(activeShape)
+                    .then(
+                        if (sortByTraffic) {
+                            Modifier.background(appGradientBrush())
+                        } else {
+                            Modifier
+                                .background(MaterialTheme.colorScheme.surface)
+                                .border(1.dp, semantic.line, activeShape)
+                        },
+                    )
+                    .clickable(onClick = onToggleSort)
+                    .padding(horizontal = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "按流量排序",
+                    style = TextStyle(
+                        fontSize = 11.5.sp,
+                        lineHeight = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.sp,
+                    ),
+                    color = if (sortByTraffic) semantic.onAccent else semantic.muted,
+                    maxLines = 1,
+                )
+            }
+            Spacer(Modifier.size(6.dp))
+        }
+        val shape = RoundedCornerShape(if (handmade) 50.dp else 9.dp)
         Row(
             modifier = Modifier
-                .height(26.dp)
+                .height(if (handmade) 28.dp else 26.dp)
                 .clip(shape)
                 .background(semantic.skySoft)
                 .border(1.dp, semantic.skyLine, shape)
@@ -515,8 +620,8 @@ private fun ConnectionToolbar(
             Text(
                 if (hideDirect) "显示直连" else "隐藏直连",
                 style = TextStyle(
-                    fontSize = 10.5.sp,
-                    lineHeight = 12.sp,
+                    fontSize = if (handmade) 11.5.sp else 10.5.sp,
+                    lineHeight = if (handmade) 14.sp else 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.sp,
                 ),

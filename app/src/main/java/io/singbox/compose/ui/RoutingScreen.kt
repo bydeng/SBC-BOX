@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +46,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -55,6 +57,8 @@ import io.singbox.compose.data.ProxyProfile
 import io.singbox.compose.data.RouteTargetResolver
 import io.singbox.compose.data.RuleDownloader
 import io.singbox.compose.data.RoutingMode
+import io.singbox.compose.data.RoutingSettings
+import io.singbox.compose.data.ThemeStyle
 import io.singbox.compose.data.UiSnapshot
 import kotlinx.coroutines.launch
 
@@ -86,6 +90,7 @@ fun RoutingScreen(
     onGooglePlay: (Boolean) -> Unit,
     onChinaDomains: (Boolean) -> Unit,
     onChinaIp: (Boolean) -> Unit,
+    onIpv6: (Boolean) -> Unit = {},
     onAddCustomRule: (CustomRouteRule) -> Unit,
     onUpdateCustomRules: (List<CustomRouteRule>) -> Unit,
     onDeleteCustomRule: (String) -> Unit,
@@ -100,6 +105,12 @@ fun RoutingScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val semantic = AppSemanticColors
+    val handmade = LocalThemeStyle.current == ThemeStyle.HANDMADE
+    val modeLabel = when (routing.mode) {
+        RoutingMode.RULES -> "规则模式"
+        RoutingMode.GLOBAL -> "全局模式"
+        RoutingMode.DIRECT -> "直连模式"
+    }
 
     editorRequest?.let { request ->
         CustomRuleEditorPage(
@@ -155,18 +166,52 @@ fun RoutingScreen(
         Spacer(Modifier.height(8.dp))
         ScreenHeader(
             title = "分流",
-            subtitle = "规则分流与策略开关",
+            subtitle = if (handmade) {
+                "$modeLabel · ${4 + snapshot.customRules.size} 组规则集"
+            } else {
+                "规则分流与策略开关"
+            },
             actions = {
-                HeaderCapsuleButton(
-                    text = "更新规则",
-                    onClick = ::updateAllRules,
-                    enabled = !updatingRules,
-                    iconRes = R.drawable.ic_sync,
-                )
+                if (handmade) {
+                    HeaderIconButton(
+                        onClick = ::updateAllRules,
+                        iconRes = R.drawable.ic_sync,
+                        contentDescription = "更新规则",
+                        enabled = !updatingRules,
+                    )
+                } else {
+                    HeaderCapsuleButton(
+                        text = "更新规则",
+                        onClick = ::updateAllRules,
+                        enabled = !updatingRules,
+                        iconRes = R.drawable.ic_sync,
+                    )
+                }
             },
         )
         Spacer(Modifier.height(8.dp))
         RoutingModeCard(routing.mode, onMode)
+        if (handmade) {
+            HandmadeRoutingBody(
+                snapshot = snapshot,
+                routing = routing,
+                updateMessage = updateMessage,
+                updatingRules = updatingRules,
+                updateSucceeded = updateSucceeded,
+                onMode = onMode,
+                onBypassLan = onBypassLan,
+                onBlockQuic = onBlockQuic,
+                onBlockAds = onBlockAds,
+                onGooglePlay = onGooglePlay,
+                onChinaDomains = onChinaDomains,
+                onChinaIp = onChinaIp,
+                onIpv6 = onIpv6,
+                onAddCustomRule = { editorRequest = RuleEditorRequest(null) },
+                onEditCustomRule = { editorRequest = RuleEditorRequest(it) },
+                onToggleCustomRule = onToggleCustomRule,
+            )
+            return@Column
+        }
         val enabledCount = listOf(
             routing.bypassLan,
             routing.blockQuic,
@@ -972,15 +1017,300 @@ private fun TargetCheck(selected: Boolean) {
 
 @Composable
 private fun RoutingModeCard(mode: RoutingMode, onMode: (RoutingMode) -> Unit) {
+    val handmade = LocalThemeStyle.current == ThemeStyle.HANDMADE
     SegmentedTabs(
         options = listOf(
-            SegmentOption(RoutingMode.RULES, "规则分流"),
-            SegmentOption(RoutingMode.GLOBAL, "全局代理"),
-            SegmentOption(RoutingMode.DIRECT, "直接连接"),
+            SegmentOption(RoutingMode.RULES, if (handmade) "规则" else "规则分流"),
+            SegmentOption(RoutingMode.GLOBAL, if (handmade) "全局" else "全局代理"),
+            SegmentOption(RoutingMode.DIRECT, if (handmade) "直连" else "直接连接"),
         ),
         selected = mode,
         onSelect = onMode,
-        height = 38.dp,
-        corner = 13.dp,
+        height = if (handmade) 42.dp else 38.dp,
+        corner = if (handmade) 14.dp else 13.dp,
     )
+}
+
+@Composable
+private fun HandmadeRoutingBody(
+    snapshot: UiSnapshot,
+    routing: RoutingSettings,
+    updateMessage: String,
+    updatingRules: Boolean,
+    updateSucceeded: Boolean,
+    onMode: (RoutingMode) -> Unit,
+    onBypassLan: (Boolean) -> Unit,
+    onBlockQuic: (Boolean) -> Unit,
+    onBlockAds: (Boolean) -> Unit,
+    onGooglePlay: (Boolean) -> Unit,
+    onChinaDomains: (Boolean) -> Unit,
+    onChinaIp: (Boolean) -> Unit,
+    onIpv6: (Boolean) -> Unit,
+    onAddCustomRule: () -> Unit,
+    onEditCustomRule: (CustomRouteRule) -> Unit,
+    onToggleCustomRule: (String, Boolean) -> Unit,
+) {
+    val semantic = AppSemanticColors
+    val rulesActive = routing.mode == RoutingMode.RULES
+    val ipv6Blocked = !snapshot.settings.ipv6Enabled
+    val switchCount = listOf(routing.blockAds, routing.bypassLan, ipv6Blocked, routing.blockQuic)
+        .count { it }
+    Spacer(Modifier.height(12.dp))
+    SectionLabel(
+        "规则开关",
+        modifier = Modifier.padding(horizontal = 4.dp),
+        trailing = {
+            SectionChip("已开 $switchCount")
+        },
+    )
+    Spacer(Modifier.height(6.dp))
+    GroupedCard {
+        CompactSettingRow(
+            iconRes = R.drawable.ic_ads,
+            iconTint = AppTone.ROSE.foreground(),
+            iconBackground = AppTone.ROSE.background(),
+            title = "广告拦截",
+            trailing = {
+                MorandiSwitch(
+                    checked = routing.blockAds,
+                    onCheckedChange = onBlockAds,
+                    enabled = rulesActive,
+                )
+            },
+        )
+        CompactDivider()
+        CompactSettingRow(
+            iconRes = R.drawable.ic_wifi,
+            iconTint = AppTone.OK.foreground(),
+            iconBackground = AppTone.OK.background(),
+            title = "局域网直连",
+            trailing = {
+                MorandiSwitch(
+                    checked = routing.bypassLan,
+                    onCheckedChange = onBypassLan,
+                )
+            },
+        )
+        CompactDivider()
+        CompactSettingRow(
+            iconRes = R.drawable.ic_ip,
+            iconTint = AppTone.SKY.foreground(),
+            iconBackground = AppTone.SKY.background(),
+            title = "IPv6 拦截",
+            trailing = {
+                MorandiSwitch(
+                    checked = ipv6Blocked,
+                    onCheckedChange = { onIpv6(!it) },
+                )
+            },
+        )
+        CompactDivider()
+        CompactSettingRow(
+            iconRes = R.drawable.ic_play,
+            iconTint = AppTone.SKY.foreground(),
+            iconBackground = AppTone.SKY.background(),
+            title = "YouTube QUIC 拦截",
+            trailing = {
+                MorandiSwitch(
+                    checked = routing.blockQuic,
+                    onCheckedChange = onBlockQuic,
+                    enabled = rulesActive,
+                )
+            },
+        )
+    }
+    Spacer(Modifier.height(12.dp))
+    SectionLabel(
+        "规则集",
+        modifier = Modifier.padding(horizontal = 4.dp),
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "管理",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 11.5.sp,
+                        lineHeight = 14.sp,
+                    ),
+                    color = semantic.link,
+                )
+                Spacer(Modifier.size(2.dp))
+                Icon(
+                    painterResource(R.drawable.ic_arrow_right),
+                    contentDescription = null,
+                    tint = semantic.link,
+                    modifier = Modifier.size(11.dp),
+                )
+            }
+        },
+    )
+    Spacer(Modifier.height(6.dp))
+    GroupedCard {
+        HandmadeRuleSetRow(
+            code = "CN",
+            title = "国内域名 · cn-domain",
+            action = "直连",
+            enabled = routing.chinaDomains,
+            clickable = rulesActive,
+            tone = AppTone.SKY,
+            onClick = { onChinaDomains(!routing.chinaDomains) },
+        )
+        CompactDivider()
+        HandmadeRuleSetRow(
+            code = "IP",
+            title = "国内 IP · cn-ip",
+            action = "直连",
+            enabled = routing.chinaIp,
+            clickable = rulesActive,
+            tone = AppTone.SKY,
+            onClick = { onChinaIp(!routing.chinaIp) },
+        )
+        CompactDivider()
+        HandmadeRuleSetRow(
+            code = "AD",
+            title = "广告拦截 · ads",
+            action = "拒绝",
+            enabled = routing.blockAds,
+            clickable = rulesActive,
+            tone = AppTone.ROSE,
+            onClick = { onBlockAds(!routing.blockAds) },
+        )
+        CompactDivider()
+        HandmadeRuleSetRow(
+            code = "GP",
+            title = "Google Play · google-play",
+            action = "代理",
+            enabled = routing.googlePlay,
+            clickable = rulesActive,
+            tone = AppTone.OK,
+            onClick = { onGooglePlay(!routing.googlePlay) },
+        )
+    }
+    Spacer(Modifier.height(8.dp))
+    val addShape = RoundedCornerShape(16.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(46.dp)
+            .clip(addShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, semantic.line, addShape)
+            .clickable(onClick = onAddCustomRule)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_add),
+            contentDescription = null,
+            tint = semantic.accentStrong,
+            modifier = Modifier.size(15.dp),
+        )
+        Spacer(Modifier.size(6.dp))
+        Text(
+            "自定义规则集",
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = 13.sp,
+                lineHeight = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = semantic.ink,
+        )
+    }
+    if (updateMessage.isNotBlank()) {
+        Text(
+            updateMessage,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
+            color = if (updatingRules || updateSucceeded) semantic.muted else semantic.rose,
+        )
+    }
+    if (!rulesActive && snapshot.customRules.isNotEmpty()) {
+        Text(
+            "自定义规则仅在“规则分流”模式下生效",
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
+            color = semantic.sand,
+        )
+    }
+    if (snapshot.customRules.isNotEmpty()) {
+        Spacer(Modifier.height(6.dp))
+        GroupedCard {
+            snapshot.customRules.forEachIndexed { index, rule ->
+                if (index > 0) CompactDivider()
+                CustomRuleCard(
+                    rule = rule,
+                    target = RouteTargetResolver.targetLabel(
+                        rule,
+                        snapshot.profiles,
+                        snapshot.selectedProfile,
+                    ).withoutNodeFlagEmoji(),
+                    enabled = rulesActive,
+                    onClick = { onEditCustomRule(rule) },
+                    onToggle = { onToggleCustomRule(rule.id, it) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HandmadeRuleSetRow(
+    code: String,
+    title: String,
+    action: String,
+    enabled: Boolean,
+    clickable: Boolean,
+    tone: AppTone,
+    onClick: () -> Unit,
+) {
+    val semantic = AppSemanticColors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clickable(enabled = clickable, onClick = onClick)
+            .padding(horizontal = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(tone.background()),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                code,
+                style = TextStyle(
+                    fontSize = 11.sp,
+                    lineHeight = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.2.sp,
+                ),
+                color = tone.foreground(),
+            )
+        }
+        Spacer(Modifier.size(10.dp))
+        Text(
+            title,
+            modifier = Modifier.weight(1f),
+            style = TextStyle(
+                fontSize = 13.5.sp,
+                lineHeight = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = semantic.ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            "$action · ${if (enabled) "已开启" else "已关闭"}",
+            style = TextStyle(
+                fontSize = 11.5.sp,
+                lineHeight = 14.sp,
+                fontWeight = FontWeight.Medium,
+            ),
+            color = semantic.muted,
+            maxLines = 1,
+        )
+    }
 }

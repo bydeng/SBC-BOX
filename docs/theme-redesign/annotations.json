@@ -1,0 +1,99 @@
+{
+  "annotations": [
+    {
+      "id": "theme-01",
+      "page": "index.html",
+      "type": "rule",
+      "title": "这是一套独立的新主题提案",
+      "detail": "浅色「温暖手作」与深色「智控哑光夜」组成**一套新主题**，落地时作为新的 ThemeStyle 追加，不改动现有 Morandi / Sea Glass 的主题表、切换入口与视觉。\n本页只是方向稿，本轮只写了 docs/theme-redesign/ 下的 tokens.css、theme.css、index.html 与标注文件，尚未改任何 app 源码。",
+      "tags": ["提案范围", "不影响现有主题"],
+      "status": "open"
+    },
+    {
+      "id": "theme-02",
+      "page": "index.html",
+      "type": "data",
+      "title": "温暖手作：八个核心色与派生层级",
+      "detail": "核心原值：底色 `#F6EFE6`、卡片 `#FFF9F2`、文字 `#2B1D14`、次要文字 `#6E5A4B`、分隔线 `#E7D9C8`、主色 `#A9542A`（上字 `#FFFFFF`）、点缀 `#5E7A4A`、链接小字 `#52703F`。\n派生 semantic 色包括 `--surface-2/3`、`--line-soft`、`--primary-soft`、`--accent-soft`、状态色等，全部偏暖、不用纯灰；文字角色用 `--primary-ink #8A3F1F` 保证在浅底上的对比度。",
+      "selector": ".token-card[data-theme=\"paper\"]",
+      "anchorLabel": "浅色色板卡",
+      "fallbackText": "温暖手作",
+      "tags": ["tokens", "温暖手作"],
+      "related": ["theme-03"],
+      "status": "open"
+    },
+    {
+      "id": "theme-03",
+      "page": "index.html",
+      "type": "data",
+      "title": "智控哑光夜：暖琥珀通断、冰青读数",
+      "detail": "核心原值：底色 `#141517`、卡片 `#1F2124`、文字 `#F2EEE8`、次要文字 `#A7A097`、分隔线 `#303237`、主色 `#F0A35E`（上字 `#1E1207`）、点缀 `#7EC4D6`、链接小字 `#F4B57A`。\n角色分工：暖琥珀用于连接/开关/上传/主操作（制热），冰青用于下载、数据图形与延迟好值，其余只用暖白暖灰；状态色也只派生自这两组与暖红。",
+      "selector": ".token-card[data-theme=\"night\"]",
+      "anchorLabel": "深色色板卡",
+      "fallbackText": "智控哑光夜",
+      "tags": ["tokens", "智控哑光夜"],
+      "related": ["theme-02"],
+      "status": "open"
+    },
+    {
+      "id": "theme-04",
+      "page": "index.html",
+      "type": "rule",
+      "title": "浅色首屏：一张手账主卡 + 双流量卡",
+      "detail": "- 主卡使用纸鸢手绘插画（唯一装饰图形）、虚线描边、顶部纸胶带与暖色阴影 `0 8px 24px rgba(120,72,30,.12)`。\n- 连接时长用衬线 600 大号数字，正文与标签统一无衬线；主按钮使用主色实底、48px 高、圆角 14px（深浅两套统一按浅色）。\n- 卡片圆角 16px，页面只用暖色中性色，不出现纯灰。",
+      "selector": ".paper-hero",
+      "anchorLabel": "浅色首页主卡",
+      "fallbackText": "本次连接时长",
+      "tags": ["首页", "温暖手作"],
+      "status": "open"
+    },
+    {
+      "id": "theme-05",
+      "page": "index.html",
+      "type": "rule",
+      "title": "深色首屏：与浅色同一张主卡，只换配色",
+      "detail": "- 主卡结构与浅色完全一致：状态药丸 + 协议码、`本次连接时长` 标签、衬线 600 大号计时、节点行、48px 断连主键（圆角 14px，与浅色相同）。\n- 深色只替换颜色：哑光石墨底 + 暖琥珀主键，状态药丸用冰青点缀；不用毛玻璃、不发光晕。\n- 开关 58×34、行高 56px，主控件 64px 起；标题与浅色一致用衬线字体，正文无衬线。",
+      "selector": ".night-hero",
+      "anchorLabel": "深色首页主卡",
+      "fallbackText": "本次连接时长",
+      "tags": ["首页", "智控哑光夜"],
+      "status": "open"
+    },
+    {
+      "id": "theme-06",
+      "page": "index.html",
+      "type": "logic",
+      "title": "节点选中态与触控尺寸",
+      "detail": "选中行以 `--primary-soft` 浅底 + 左侧 3px 主色内嵌竖条标记，同时保留收藏星；浅色行高 54px、深色行高 68px（旗帜 30px）。延迟三段色：好 = 绿（浅色 `#46612F`）/ 冰青（深色）、中 = 暖琥珀、差 = 暖红，全部满足 4.5:1 对比度。",
+      "selector": "[data-theme=\"paper\"] .node-row.selected",
+      "anchorLabel": "选中的节点行",
+      "fallbackText": "日本 · 东京 01",
+      "tags": ["节点", "状态色"],
+      "status": "open"
+    },
+    {
+      "id": "theme-07",
+      "page": "index.html",
+      "type": "flow",
+      "title": "主题与模式选择入口",
+      "detail": "设置页新增三段主题选择（跟随系统 / 浅色 / 深色）与运行模式（VPN / 仅本机代理）。浅色稿高亮「浅色」，深色稿高亮「深色」，只是演示同一组件在两套视觉下的样子；实际 App 里主题由用户切换，切换后整套 token 同步替换。",
+      "selector": "[data-theme=\"paper\"] .theme-select",
+      "anchorLabel": "主题选择器",
+      "fallbackText": "跟随系统",
+      "tags": ["设置", "主题切换"],
+      "status": "open"
+    },
+    {
+      "id": "theme-08",
+      "page": "index.html",
+      "type": "rule",
+      "title": "深色设置页的滑块原生样式",
+      "detail": "本地代理端口用原生滑块呈现：6px 轨、28px 高滑动区、24px 主色旋钮（带一圈表面色描边），数值用等宽字体显示在行右上。深色页面主控件高 58–64px；浅色保持 38px 内的紧凑分段。",
+      "selector": ".slider",
+      "anchorLabel": "本地代理端口滑块",
+      "fallbackText": "7890",
+      "tags": ["设置", "滑块"],
+      "status": "open"
+    }
+  ]
+}

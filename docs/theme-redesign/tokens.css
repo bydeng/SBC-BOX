@@ -1,0 +1,130 @@
+/* ============================================================
+   SBC-BOX · 独立双主题 tokens（设计提案 v1）
+   浅色「温暖手作」 + 深色「智控哑光夜」组成一套新的主题套件。
+   约束：不动现有 Morandi / Sea Glass；落地时作为新的 ThemeStyle 追加。
+
+   核心色为需求原值，其余为派生语义 token。
+   ============================================================ */
+
+[data-theme="paper"] {
+  color-scheme: light;
+
+  /* — 需求原值 — */
+  --bg: #F6EFE6;
+  --surface: #FFF9F2;
+  --ink: #2B1D14;
+  --ink-2: #6E5A4B;
+  --line: #E7D9C8;
+  --primary: #A9542A;
+  --on-primary: #FFFFFF;
+  --accent: #5E7A4A;
+  --link: #52703F;
+
+  /* — 派生：表面与层级（全部偏暖，不用纯灰） — */
+  --surface-2: #F1E7DA;
+  --surface-3: #EADCC9;
+  --line-soft: #F0E4D4;
+  --ink-3: #8A7765;
+  --primary-soft: #F3E1D3;
+  --primary-ink: #8A3F1F;
+  --accent-soft: #E6EBDD;
+  --accent-ink: #46612F;
+
+  /* — 派生：状态色 — */
+  --danger: #9E3B2B;
+  --danger-soft: #F5DCD3;
+  --warning: #8A5A16;
+  --warning-soft: #F4E4C9;
+  --ok: #52703F;
+  --ok-soft: #E6EBDD;
+  --latency-good: #46612F;
+  --latency-mid: #8A5A16;
+  --latency-bad: #9E3B2B;
+
+  /* — 控件 — */
+  --control: 48px;
+  --btn-radius: 14px;
+  --switch-track: #EADFCE;
+  --switch-knob: #FFF9F2;
+  --switch-on: #A9542A;
+  --switch-on-knob: #FFFFFF;
+
+  /* — 形状 — */
+  --radius: 16px;
+  --radius-sm: 12px;
+  --radius-xs: 10px;
+  --radius-lg: 24px;
+  --pill: 999px;
+  --shadow: 0 8px 24px rgba(120, 72, 30, .12);
+  --shadow-soft: 0 4px 12px rgba(120, 72, 30, .08);
+
+  /* — 字体：标题衬线，正文无衬线 — */
+  --font-title: "Songti SC", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", serif;
+  --font-body: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", "Consolas", monospace;
+  --weight-title: 600;
+
+  /* — 纸感颗粒（极轻，只在底色上） — */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+}
+
+[data-theme="night"] {
+  color-scheme: dark;
+
+  /* — 需求原值 — */
+  --bg: #141517;
+  --surface: #1F2124;
+  --ink: #F2EEE8;
+  --ink-2: #A7A097;
+  --line: #303237;
+  --primary: #F0A35E;
+  --on-primary: #1E1207;
+  --accent: #7EC4D6;
+  --link: #F4B57A;
+
+  /* — 派生：表面与层级（哑光石墨 + 暖白暖灰） — */
+  --surface-2: #26282C;
+  --surface-3: #2C2F33;
+  --line-soft: #24262A;
+  --ink-3: #948D84;
+  --primary-soft: #2C231A;
+  --primary-ink: #F4B57A;
+  --accent-soft: #1B2A2F;
+  --accent-ink: #7EC4D6;
+
+  /* — 派生：状态色（仍不越出暖琥珀 / 冰青 / 暖红） — */
+  --danger: #E3907E;
+  --danger-soft: #35211F;
+  --warning: #F0C27A;
+  --warning-soft: #33291B;
+  --ok: #7EC4D6;
+  --ok-soft: #1B2A2F;
+  --latency-good: #7EC4D6;
+  --latency-mid: #F4B57A;
+  --latency-bad: #E3907E;
+
+  /* — 控件：主控件 64 起 — */
+  --control: 64px;
+  --btn-radius: 14px;
+  --switch-track: #2C2F33;
+  --switch-knob: #A7A097;
+  --switch-on: #F0A35E;
+  --switch-on-knob: #1E1207;
+
+  /* — 形状 — */
+  --radius: 20px;
+  --radius-sm: 14px;
+  --radius-xs: 10px;
+  --radius-lg: 28px;
+  --pill: 999px;
+  --shadow: 0 8px 20px rgba(0, 0, 0, .35);
+  --shadow-soft: 0 4px 12px rgba(0, 0, 0, .22);
+
+  /* — 字体：与浅色一致，标题衬线，正文无衬线 — */
+  --font-title: "Songti SC", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", serif;
+  --font-body: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", "Consolas", monospace;
+  --weight-title: 600;
+
+  --grain: none;
+}

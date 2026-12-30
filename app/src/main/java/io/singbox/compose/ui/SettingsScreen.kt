@@ -561,8 +561,9 @@ private fun StyleSelector(
 ) {
     SegmentedTabs(
         options = listOf(
-            SegmentOption(ThemeStyle.MORANDI, "经典 Morandi", R.drawable.ic_nav_home),
+            SegmentOption(ThemeStyle.MORANDI, "Morandi", R.drawable.ic_nav_home),
             SegmentOption(ThemeStyle.SEA_GLASS, "海盐", R.drawable.ic_drop),
+            SegmentOption(ThemeStyle.HANDMADE, "手作", R.drawable.ic_handmade),
         ),
         selected = selected,
         onSelect = onSelected,

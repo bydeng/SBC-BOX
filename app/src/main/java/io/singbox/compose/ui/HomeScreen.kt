@@ -252,7 +252,9 @@ private fun ConnectionHero(
         TunImplementation.SYSTEM -> "System"
         TunImplementation.MIXED -> "Mixed"
     }
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(
+        if (LocalThemeStyle.current == ThemeStyle.HANDMADE) 20.dp else 28.dp,
+    )
 
     Box(
         modifier = Modifier
@@ -350,12 +352,14 @@ private fun ConnectionHero(
                 Text(
                     timeText,
                     modifier = Modifier.padding(top = 3.dp),
-                    style = TextStyle(
-                        fontSize = 44.sp,
-                        lineHeight = 46.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-1).sp,
-                        fontFeatureSettings = "tnum",
+                    style = handmadeTitle(
+                        TextStyle(
+                            fontSize = 44.sp,
+                            lineHeight = 48.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-1).sp,
+                            fontFeatureSettings = "tnum",
+                        ),
                     ),
                     color = semantic.heroText,
                     maxLines = 1,
@@ -979,11 +983,13 @@ private fun ExitIpModule(
                 Text(
                     if (hideIp) info.maskedIp else info.ip,
                     modifier = Modifier.padding(top = 5.dp),
-                    style = TextStyle(
-                        fontSize = 15.sp,
-                        lineHeight = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFeatureSettings = "tnum",
+                    style = handmadeTitle(
+                        TextStyle(
+                            fontSize = 15.sp,
+                            lineHeight = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum",
+                        ),
                     ),
                     color = semantic.ink,
                     maxLines = 1,
@@ -1102,12 +1108,14 @@ private fun UnlockModule(
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 if (hasResult) state.supportedCount.toString() else "—",
-                style = TextStyle(
-                    fontSize = 30.sp,
-                    lineHeight = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.5).sp,
-                    fontFeatureSettings = "tnum",
+                style = handmadeTitle(
+                    TextStyle(
+                        fontSize = 30.sp,
+                        lineHeight = 30.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.5).sp,
+                        fontFeatureSettings = "tnum",
+                    ),
                 ),
                 color = semantic.ink,
                 maxLines = 1,

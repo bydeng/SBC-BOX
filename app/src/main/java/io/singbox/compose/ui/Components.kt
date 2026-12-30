@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -54,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.singbox.compose.R
+import io.singbox.compose.data.ThemeStyle
 import java.util.Locale
 
 enum class AppTone {
@@ -107,6 +109,7 @@ fun BrandMark(
     fontSize: TextUnit = 21.sp,
 ) {
     val semantic = AppSemanticColors
+    val handmade = LocalThemeStyle.current == ThemeStyle.HANDMADE
     Box(
         modifier = modifier
             .size(size)
@@ -120,8 +123,9 @@ fun BrandMark(
             style = TextStyle(
                 fontSize = fontSize,
                 lineHeight = fontSize,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = if (handmade) FontWeight.SemiBold else FontWeight.ExtraBold,
                 letterSpacing = (-0.5).sp,
+                fontFamily = if (handmade) FontFamily.Serif else FontFamily.Default,
             ),
         )
     }
@@ -150,11 +154,13 @@ fun BrandHeader(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 19.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.3.sp,
+                style = handmadeTitle(
+                    MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 19.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.3.sp,
+                    ),
                 ),
                 color = AppSemanticColors.ink,
             )
@@ -201,11 +207,13 @@ fun ScreenHeader(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 27.sp,
-                    lineHeight = 29.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-0.6).sp,
+                style = handmadeTitle(
+                    MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 27.sp,
+                        lineHeight = 30.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.6).sp,
+                    ),
                 ),
                 color = AppSemanticColors.ink,
                 maxLines = 1,
@@ -244,7 +252,11 @@ fun HeaderIconButton(
     enabled: Boolean = true,
 ) {
     val semantic = AppSemanticColors
-    val shape = CircleShape
+    val shape = if (LocalThemeStyle.current == ThemeStyle.HANDMADE) {
+        RoundedCornerShape(13.dp)
+    } else {
+        CircleShape
+    }
     val background = when {
         !enabled -> semantic.surface2
         destructive -> semantic.roseSoft
@@ -301,7 +313,11 @@ fun HeaderCapsuleButton(
     @DrawableRes iconRes: Int? = null,
 ) {
     val semantic = AppSemanticColors
-    val shape = RoundedCornerShape(50)
+    val shape = if (LocalThemeStyle.current == ThemeStyle.HANDMADE) {
+        RoundedCornerShape(14.dp)
+    } else {
+        RoundedCornerShape(50)
+    }
     val background: Brush? = when {
         !enabled -> null
         primary -> appGradientBrush()
@@ -407,13 +423,15 @@ fun SectionHeading(
         Spacer(Modifier.size(6.dp))
         Text(
             text = text,
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontSize = 12.5.sp,
-                lineHeight = 16.sp,
-                letterSpacing = 0.sp,
+            style = handmadeTitle(
+                MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 12.5.sp,
+                    lineHeight = 16.sp,
+                    letterSpacing = 0.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                ),
             ),
             color = AppSemanticColors.ink2,
-            fontWeight = FontWeight.ExtraBold,
         )
     }
 }
@@ -565,7 +583,9 @@ fun SoftIconButton(
     enabled: Boolean = true,
 ) {
     val semantic = AppSemanticColors
-    val shape = RoundedCornerShape(AppDimens.ChipCorner)
+    val shape = RoundedCornerShape(
+        if (LocalThemeStyle.current == ThemeStyle.HANDMADE) 14.dp else AppDimens.ChipCorner,
+    )
     Box(
         modifier = modifier
             .size(34.dp)
@@ -609,12 +629,17 @@ fun GroupedCard(
 ) {
     val semantic = AppSemanticColors
     val dark = LocalIsDarkTheme.current
+    val handmade = LocalThemeStyle.current == ThemeStyle.HANDMADE
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(if (handmade && !dark) 16.dp else 20.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        shadowElevation = if (dark) 0.dp else 1.dp,
+        shadowElevation = when {
+            dark -> 0.dp
+            handmade -> 2.dp
+            else -> 1.dp
+        },
         border = BorderStroke(1.dp, semantic.cardBorder(dark)),
     ) {
         Column(content = content)
@@ -758,6 +783,7 @@ fun <T> SegmentedTabs(
                     color = if (active) semantic.onAccent else semantic.muted,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -803,10 +829,12 @@ fun UnifiedDialog(
                         modifier = Modifier
                             .weight(1f)
                             .padding(start = 10.dp),
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontSize = 20.sp,
-                            lineHeight = 24.sp,
-                            fontWeight = FontWeight.Bold,
+                        style = handmadeTitle(
+                            MaterialTheme.typography.titleLarge.copy(
+                                fontSize = 20.sp,
+                                lineHeight = 24.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
                         ),
                         color = semantic.ink,
                         maxLines = 1,
@@ -890,11 +918,13 @@ fun SecondaryDialog(
                         modifier = Modifier
                             .weight(1f)
                             .padding(start = 10.dp),
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontSize = 24.sp,
-                            lineHeight = 30.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = (-0.4).sp,
+                        style = handmadeTitle(
+                            MaterialTheme.typography.headlineMedium.copy(
+                                fontSize = 24.sp,
+                                lineHeight = 30.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.4).sp,
+                            ),
                         ),
                         color = semantic.ink,
                         maxLines = 1,

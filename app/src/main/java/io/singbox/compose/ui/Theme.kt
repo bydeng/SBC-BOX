@@ -14,6 +14,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -415,9 +416,165 @@ internal val SeaGlassDarkSemanticColors = SemanticColors(
     lineSoft = Color(0xFF1D3549),
 )
 
+// 手作主题（浅色「温暖手作」/ 深色「智控哑光夜」）：纸墨暖影、石墨琥珀、同一信息层级。
+// 取值来自 docs/theme-redesign/tokens.css，现有 Morandi / Sea Glass 不受影响。
+internal val HandmadeLightSemanticColors = SemanticColors(
+    sage = Color(0xFF46612F),
+    sageSoft = Color(0xFFE6EBDD),
+    rose = Color(0xFF9E3B2B),
+    roseSoft = Color(0xFFF5DCD3),
+    blue = Color(0xFF46612F),
+    blueSoft = Color(0xFFE6EBDD),
+    sand = Color(0xFF8A5A16),
+    sandSoft = Color(0xFFF4E4C9),
+    warmGray = Color(0xFF6E5A4B),
+    line = Color(0xFFE7D9C8),
+    muted = Color(0xFF6E5A4B),
+    subtle = Color(0xFF766353),
+    heroStart = Color(0xFFFFF9F2),
+    heroEnd = Color(0xFFFBF3E8),
+    accentStrong = Color(0xFF8A3F1F),
+    onAccentStrong = Color.White,
+    trackOff = Color(0xFFEADFCE),
+    statusConnected = Color(0xFF46612F),
+    powerIdleStart = Color(0xFF8A7765),
+    powerIdleEnd = Color(0xFF6E5A4B),
+    powerConnectingStart = Color(0xFF6B8457),
+    powerConnectingEnd = Color(0xFF4F6A3C),
+    powerConnectedStart = Color(0xFFB06238),
+    powerConnectedEnd = Color(0xFFA9542A),
+    accentStart = Color(0xFFA9542A),
+    accentEnd = Color(0xFFA9542A),
+    onAccent = Color.White,
+    onAccentSoft = Color(0xFF8A3F1F),
+    accentLine = Color(0x66A9542A),
+    ok = Color(0xFF52703F),
+    okSoft = Color(0xFFE6EBDD),
+    coral = Color(0xFFA9542A),
+    coralSoft = Color(0xFFF3E1D3),
+    coralInk = Color(0xFF8A3F1F),
+    sky = Color(0xFF46612F),
+    skyInk = Color(0xFF46612F),
+    skySoft = Color(0xFFE6EBDD),
+    skyLine = Color(0xFFC9D6BC),
+    sandInk = Color(0xFF8A5A16),
+    roseInk = Color(0xFF9E3B2B),
+    roseLine = Color(0x4D9E3B2B),
+    orange = Color(0xFFA9542A),
+    orangeSoft = Color(0xFFF3E1D3),
+    orangeInk = Color(0xFF8A3F1F),
+    heroBorder = Color(0xFFE7D9C8),
+    heroText = Color(0xFF2B1D14),
+    heroMuted = Color(0xFF6E5A4B),
+    heroPrimaryInk = Color(0xFF46612F),
+    heroActionStart = Color(0xFFA9542A),
+    heroActionEnd = Color(0xFFA9542A),
+    heroActionInk = Color.White,
+    heroChipBg = Color(0xFFF1E7DA),
+    heroNodeBg = Color(0xFFFFF9F2),
+    heroNodeBorder = Color(0xFFE7D9C8),
+    toggleOn = Color(0xFFA9542A),
+    toggleKnob = Color.White,
+    navActiveStart = Color(0xFFA9542A),
+    navActiveEnd = Color(0xFFA9542A),
+    navActiveInk = Color.White,
+    navBorder = Color(0xFFE7D9C8),
+    cardBorderStrong = Color(0xFFE7D9C8),
+    wash = Color(0xFFF6EFE6),
+    link = Color(0xFF52703F),
+    star = Color(0xFFA9742B),
+    iconMuted = Color(0xFF8A7765),
+    surface2 = Color(0xFFF1E7DA),
+    surface3 = Color(0xFFEADCC9),
+    ink = Color(0xFF2B1D14),
+    ink2 = Color(0xFF6E5A4B),
+    lineSoft = Color(0xFFF0E4D4),
+)
+
+internal val HandmadeDarkSemanticColors = SemanticColors(
+    sage = Color(0xFF7EC4D6),
+    sageSoft = Color(0xFF1B2A2F),
+    rose = Color(0xFFE3907E),
+    roseSoft = Color(0xFF35211F),
+    blue = Color(0xFF7EC4D6),
+    blueSoft = Color(0xFF1B2A2F),
+    sand = Color(0xFFF0C27A),
+    sandSoft = Color(0xFF33291B),
+    warmGray = Color(0xFFB9B2A8),
+    line = Color(0xFF303237),
+    muted = Color(0xFFA7A097),
+    subtle = Color(0xFF948D84),
+    heroStart = Color(0xFF1F2124),
+    heroEnd = Color(0xFF1C1E21),
+    accentStrong = Color(0xFFF4B57A),
+    onAccentStrong = Color(0xFF1E1207),
+    trackOff = Color(0xFF2C2F33),
+    statusConnected = Color(0xFF7EC4D6),
+    powerIdleStart = Color(0xFF3A3D42),
+    powerIdleEnd = Color(0xFF2C2F33),
+    powerConnectingStart = Color(0xFF8FD0E0),
+    powerConnectingEnd = Color(0xFF5B9FB0),
+    powerConnectedStart = Color(0xFFF0A35E),
+    powerConnectedEnd = Color(0xFFE09044),
+    accentStart = Color(0xFFF0A35E),
+    accentEnd = Color(0xFFF0A35E),
+    onAccent = Color(0xFF1E1207),
+    onAccentSoft = Color(0xFFF4B57A),
+    accentLine = Color(0x66F0A35E),
+    ok = Color(0xFF7EC4D6),
+    okSoft = Color(0xFF1B2A2F),
+    coral = Color(0xFFF0A35E),
+    coralSoft = Color(0xFF2C231A),
+    coralInk = Color(0xFFF4B57A),
+    sky = Color(0xFF7EC4D6),
+    skyInk = Color(0xFF7EC4D6),
+    skySoft = Color(0xFF1B2A2F),
+    skyLine = Color(0xFF2C4A52),
+    sandInk = Color(0xFFF0C27A),
+    roseInk = Color(0xFFE3907E),
+    roseLine = Color(0x4DE3907E),
+    orange = Color(0xFFF0A35E),
+    orangeSoft = Color(0xFF2C231A),
+    orangeInk = Color(0xFFF4B57A),
+    heroBorder = Color(0xFF303237),
+    heroText = Color(0xFFF2EEE8),
+    heroMuted = Color(0xFFA7A097),
+    heroPrimaryInk = Color(0xFF7EC4D6),
+    heroActionStart = Color(0xFFF0A35E),
+    heroActionEnd = Color(0xFFF0A35E),
+    heroActionInk = Color(0xFF1E1207),
+    heroChipBg = Color(0xFF26282C),
+    heroNodeBg = Color(0xFF26282C),
+    heroNodeBorder = Color(0xFF303237),
+    toggleOn = Color(0xFFF0A35E),
+    toggleKnob = Color(0xFF1E1207),
+    navActiveStart = Color(0xFFF0A35E),
+    navActiveEnd = Color(0xFFF0A35E),
+    navActiveInk = Color(0xFF1E1207),
+    navBorder = Color(0xFF303237),
+    cardBorderStrong = Color(0xFF303237),
+    wash = Color(0xFF141517),
+    link = Color(0xFFF4B57A),
+    star = Color(0xFFF0A35E),
+    iconMuted = Color(0xFF948D84),
+    surface2 = Color(0xFF26282C),
+    surface3 = Color(0xFF2C2F33),
+    ink = Color(0xFFF2EEE8),
+    ink2 = Color(0xFFA7A097),
+    lineSoft = Color(0xFF24262A),
+)
+
 fun semanticColorsFor(style: ThemeStyle, dark: Boolean): SemanticColors = when (style) {
     ThemeStyle.MORANDI -> if (dark) DarkSemanticColors else LightSemanticColors
     ThemeStyle.SEA_GLASS -> if (dark) SeaGlassDarkSemanticColors else SeaGlassLightSemanticColors
+    ThemeStyle.HANDMADE -> if (dark) HandmadeDarkSemanticColors else HandmadeLightSemanticColors
+}
+
+/** 手作主题的标题用衬线字族、字重 600；其余主题保持原样。 */
+@Composable
+fun handmadeTitle(base: TextStyle): TextStyle {
+    if (LocalThemeStyle.current != ThemeStyle.HANDMADE) return base
+    return base.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.SemiBold)
 }
 
 val LocalSemanticColors = staticCompositionLocalOf { SeaGlassLightSemanticColors }
@@ -454,10 +611,10 @@ object AppTextSizes {
 
 @Composable
 fun SemanticColors.cardBorder(dark: Boolean): Color =
-    if (LocalThemeStyle.current == ThemeStyle.SEA_GLASS) {
-        if (dark) lineSoft else cardBorderStrong
-    } else {
-        line.copy(alpha = if (dark) 0.68f else 0.58f)
+    when (LocalThemeStyle.current) {
+        ThemeStyle.SEA_GLASS -> if (dark) lineSoft else cardBorderStrong
+        ThemeStyle.HANDMADE -> line
+        else -> line.copy(alpha = if (dark) 0.68f else 0.58f)
     }
 
 private val LightColors = lightColorScheme(
@@ -551,6 +708,54 @@ private val SeaGlassDarkColors = darkColorScheme(
     onErrorContainer = Color(0xFFFFD9DF),
 )
 
+private val HandmadeLightColors = lightColorScheme(
+    primary = Color(0xFFA9542A),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFF3E1D3),
+    onPrimaryContainer = Color(0xFF8A3F1F),
+    secondary = Color(0xFF5E7A4A),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE6EBDD),
+    onSecondaryContainer = Color(0xFF46612F),
+    tertiary = Color(0xFFA9542A),
+    onTertiary = Color.White,
+    background = Color(0xFFF6EFE6),
+    onBackground = Color(0xFF2B1D14),
+    surface = Color(0xFFFFF9F2),
+    onSurface = Color(0xFF2B1D14),
+    surfaceVariant = Color(0xFFF1E7DA),
+    onSurfaceVariant = Color(0xFF6E5A4B),
+    outline = Color(0xFF9A8876),
+    error = Color(0xFF9E3B2B),
+    onError = Color.White,
+    errorContainer = Color(0xFFF5DCD3),
+    onErrorContainer = Color(0xFF8A2E20),
+)
+
+private val HandmadeDarkColors = darkColorScheme(
+    primary = Color(0xFFF0A35E),
+    onPrimary = Color(0xFF1E1207),
+    primaryContainer = Color(0xFF2C231A),
+    onPrimaryContainer = Color(0xFFF4B57A),
+    secondary = Color(0xFF7EC4D6),
+    onSecondary = Color(0xFF06262E),
+    secondaryContainer = Color(0xFF1B2A2F),
+    onSecondaryContainer = Color(0xFF7EC4D6),
+    tertiary = Color(0xFFF4B57A),
+    onTertiary = Color(0xFF1E1207),
+    background = Color(0xFF141517),
+    onBackground = Color(0xFFF2EEE8),
+    surface = Color(0xFF1F2124),
+    onSurface = Color(0xFFF2EEE8),
+    surfaceVariant = Color(0xFF26282C),
+    onSurfaceVariant = Color(0xFFA7A097),
+    outline = Color(0xFF6A6D74),
+    error = Color(0xFFE3907E),
+    onError = Color(0xFF2B1210),
+    errorContainer = Color(0xFF35211F),
+    onErrorContainer = Color(0xFFE3907E),
+)
+
 private val AppTypography = Typography(
     displaySmall = TextStyle(
         fontSize = 34.sp,
@@ -597,6 +802,23 @@ private val AppTypography = Typography(
     ),
 )
 
+private val HandmadeTypography = AppTypography.copy(
+    displaySmall = AppTypography.displaySmall.copy(
+        fontFamily = FontFamily.Serif,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.sp,
+    ),
+    headlineMedium = AppTypography.headlineMedium.copy(
+        fontFamily = FontFamily.Serif,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.sp,
+    ),
+    titleLarge = AppTypography.titleLarge.copy(
+        fontFamily = FontFamily.Serif,
+        fontWeight = FontWeight.SemiBold,
+    ),
+)
+
 private val AppShapes = Shapes(
     extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(AppDimens.BadgeCorner),
     small = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
@@ -617,21 +839,23 @@ fun MorandiTheme(
         ThemeMode.DARK -> true
     }
     val semantic = semanticColorsFor(themeStyle, dark)
+    val usesStatusOk = themeStyle == ThemeStyle.SEA_GLASS || themeStyle == ThemeStyle.HANDMADE
     val statusPalette = AppStatusPalette(
         connected = semantic.statusConnected,
         connecting = semantic.powerConnectingStart,
         disconnected = semantic.subtle,
-        latencyLow = if (themeStyle == ThemeStyle.SEA_GLASS) semantic.ok else semantic.sage,
-        latencyMedium = if (themeStyle == ThemeStyle.SEA_GLASS) semantic.sand else semantic.sand,
+        latencyLow = if (usesStatusOk) semantic.ok else semantic.sage,
+        latencyMedium = if (themeStyle == ThemeStyle.HANDMADE) semantic.sandInk else semantic.sand,
         latencyHigh = semantic.rose,
         latencyUnavailable = semantic.subtle,
-        success = if (themeStyle == ThemeStyle.SEA_GLASS) semantic.ok else semantic.sage,
-        warning = semantic.sand,
+        success = if (usesStatusOk) semantic.ok else semantic.sage,
+        warning = if (themeStyle == ThemeStyle.HANDMADE) semantic.sandInk else semantic.sand,
         error = semantic.rose,
     )
     val colorScheme = when (themeStyle) {
         ThemeStyle.MORANDI -> if (dark) DarkColors else LightColors
         ThemeStyle.SEA_GLASS -> if (dark) SeaGlassDarkColors else SeaGlassLightColors
+        ThemeStyle.HANDMADE -> if (dark) HandmadeDarkColors else HandmadeLightColors
     }
 
     CompositionLocalProvider(
@@ -642,7 +866,7 @@ fun MorandiTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = AppTypography,
+            typography = if (themeStyle == ThemeStyle.HANDMADE) HandmadeTypography else AppTypography,
             shapes = AppShapes,
         ) {
             ConfigureSystemBars(dark)

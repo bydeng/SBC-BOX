@@ -99,6 +99,7 @@ enum class ThemeMode {
 enum class ThemeStyle {
     MORANDI,
     SEA_GLASS,
+    HANDMADE,
 }
 
 enum class NodeSortOrder(val label: String) {

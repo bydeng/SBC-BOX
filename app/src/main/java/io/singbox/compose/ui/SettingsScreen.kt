@@ -79,6 +79,7 @@ import androidx.core.content.ContextCompat
 import io.nekohasekai.libbox.Libbox
 import io.singbox.compose.BuildConfig
 import io.singbox.compose.R
+import io.singbox.compose.core.VpnStatus
 import io.singbox.compose.core.WifiSsidReader
 import io.singbox.compose.data.AppNetworking
 import io.singbox.compose.data.AppProxyMode
@@ -91,6 +92,7 @@ import io.singbox.compose.data.ThemeStyle
 import io.singbox.compose.data.ThemeMode
 import io.singbox.compose.data.TunImplementation
 import io.singbox.compose.data.UiSnapshot
+import io.singbox.compose.ui.transit.TransitSettingsBody
 import io.singbox.compose.update.AppUpdate
 import io.singbox.compose.update.AppUpdater
 import io.singbox.compose.update.KernelRelease
@@ -125,6 +127,8 @@ fun SettingsScreen(
     onProxyPort: (Int) -> Unit,
     onClearCache: () -> Unit,
     modifier: Modifier = Modifier,
+    connectionStatus: VpnStatus = VpnStatus.DISCONNECTED,
+    onRestartConnection: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val appVersion = BuildConfig.VERSION_NAME
@@ -142,6 +146,7 @@ fun SettingsScreen(
     var showAbout by remember { mutableStateOf(false) }
     var showSubscriptions by remember { mutableStateOf(false) }
     var showRuleInfo by remember { mutableStateOf(false) }
+    var showStyle by remember { mutableStateOf(false) }
     val appListPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -175,6 +180,44 @@ fun SettingsScreen(
     val semantic = AppSemanticColors
     val dark = LocalIsDarkTheme.current
     val handmade = LocalThemeStyle.current == ThemeStyle.HANDMADE
+    val transit = LocalThemeStyle.current == ThemeStyle.TRANSIT
+    if (transit) {
+        TransitSettingsBody(
+            snapshot = snapshot,
+            appVersion = appVersion,
+            kernelVersion = coreVersion(),
+            kernelRunning = connectionStatus == VpnStatus.CONNECTED ||
+                connectionStatus == VpnStatus.CONNECTING,
+            dnsSummary = dnsCompactSummary(snapshot),
+            onTheme = onTheme,
+            onOpenStyleDialog = { showStyle = true },
+            onOpenApps = {
+                if (snapshot.settings.appListAccessConfirmed &&
+                    (!requiresVendorInstalledAppsPermission() ||
+                        hasInstalledAppsPermission(context))
+                ) {
+                    showApps = true
+                } else {
+                    appListPermissionDenied = false
+                    requestAppListAccess()
+                }
+            },
+            onRuntimeModeDialog = { showRuntime = true },
+            onTunDialog = { showTun = true },
+            onIpv6 = onIpv6,
+            onAllowLan = { enabled ->
+                if (enabled) showLanWarning = true else onAllowLan(false)
+            },
+            onDnsDialog = { showDns = true },
+            onProxyPortDialog = { showProxyPort = true },
+            onWifiDialog = { showWifi = true },
+            onClearCacheDialog = { showClearCache = true },
+            onCheckUpdate = { showUpdate = true },
+            onRestartConnection = onRestartConnection,
+            onAbout = { showAbout = true },
+            modifier = modifier,
+        )
+    } else {
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
@@ -445,6 +488,25 @@ fun SettingsScreen(
         Spacer(Modifier.height(8.dp))
         ThemeSelector(snapshot.settings.themeMode, onTheme)
         }
+    }
+    }
+
+    if (showStyle) {
+        ChoiceDialog(
+            title = "界面风格",
+            selected = snapshot.settings.themeStyle,
+            options = listOf(
+                Choice(ThemeStyle.MORANDI, "Morandi", "经典莫兰迪，柔和沉稳"),
+                Choice(ThemeStyle.SEA_GLASS, "海盐", "浅蓝渐变与小卡片"),
+                Choice(ThemeStyle.HANDMADE, "手作", "纸墨暖调，深色为智控哑光夜"),
+                Choice(ThemeStyle.TRANSIT, "线路", "蓝=代理，绿=直连，红=拦截"),
+            ),
+            onDismiss = { showStyle = false },
+            onApply = {
+                onThemeStyle(it)
+                showStyle = false
+            },
+        )
     }
 
     if (showApps) {
@@ -1022,6 +1084,7 @@ private fun StyleSelector(
             SegmentOption(ThemeStyle.MORANDI, "Morandi", R.drawable.ic_nav_home),
             SegmentOption(ThemeStyle.SEA_GLASS, "海盐", R.drawable.ic_drop),
             SegmentOption(ThemeStyle.HANDMADE, "手作", R.drawable.ic_handmade),
+            SegmentOption(ThemeStyle.TRANSIT, "线路", R.drawable.ic_nav_routing),
         ),
         selected = selected,
         onSelect = onSelected,

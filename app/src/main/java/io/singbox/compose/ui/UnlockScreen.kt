@@ -56,6 +56,7 @@ import io.singbox.compose.core.VpnConnectionState
 import io.singbox.compose.core.VpnStatus
 import io.singbox.compose.core.connectionRouteKey
 import io.singbox.compose.data.RegionCatalog
+import io.singbox.compose.data.ThemeStyle
 import io.singbox.compose.data.UiSnapshot
 import io.singbox.compose.data.UnlockService
 import io.singbox.compose.data.UnlockSessionState
@@ -64,6 +65,7 @@ import io.singbox.compose.data.UnlockTestResult
 import io.singbox.compose.data.UnlockTestService
 import io.singbox.compose.data.normalizeRegionCode
 import io.singbox.compose.data.unlockRegionAlpha2
+import io.singbox.compose.ui.transit.TransitUnlockBody
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -152,6 +154,20 @@ fun UnlockScreen(
     fun startOne(service: UnlockService) {
         if (!connected || state.running || state.isTesting(service)) return
         scope.launch { UnlockTestService.checkOne(routeKey, service) }
+    }
+
+    if (LocalThemeStyle.current == ThemeStyle.TRANSIT) {
+        TransitUnlockBody(
+            snapshot = snapshot,
+            connected = connected,
+            state = state,
+            now = now,
+            onBack = onBack,
+            onTestAll = ::startAll,
+            onTestOne = ::startOne,
+            modifier = modifier,
+        )
+        return
     }
 
     Column(
@@ -708,7 +724,7 @@ private fun ServiceCard(
     }
 }
 
-private fun unlockStatusText(state: UnlockState): String = when (state) {
+internal fun unlockStatusText(state: UnlockState): String = when (state) {
     UnlockState.PENDING -> "待检测"
     UnlockState.TESTING -> "检测中"
     UnlockState.YES -> "支持"
@@ -735,7 +751,7 @@ private fun unlockServiceMeta(service: UnlockService): String = when (service) {
 }
 
 @DrawableRes
-private fun unlockServiceIcon(service: UnlockService): Int = when (service) {
+internal fun unlockServiceIcon(service: UnlockService): Int = when (service) {
     UnlockService.BILIBILI_MAINLAND -> R.drawable.svc_bilibili_mainland
     UnlockService.BILIBILI_HK_MC_TW -> R.drawable.svc_bilibili
     UnlockService.CHATGPT_WEB -> R.drawable.svc_chatgpt
@@ -751,7 +767,7 @@ private fun unlockServiceIcon(service: UnlockService): Int = when (service) {
     UnlockService.TIKTOK -> R.drawable.svc_tiktok
 }
 
-private fun relativeTestTime(testedAt: Long, now: Long): String {
+internal fun relativeTestTime(testedAt: Long, now: Long): String {
     val deltaSeconds = ((now - testedAt) / 1000).coerceAtLeast(0)
     return when {
         deltaSeconds < 60 -> "刚刚"

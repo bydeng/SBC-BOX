@@ -25,3 +25,13 @@ They are used for the default routing profile:
 - advertisement and tracker blocking
 - China domain direct routing
 - China IP direct routing
+
+## Overpass 字体
+
+「线路」界面风格在拉丁字母和数字上使用 Overpass 可变字体
+（`app/src/main/res/font/overpass.ttf`，取 `Overpass[wght].ttf`），
+来自 `https://github.com/google/fonts/tree/main/ofl/overpass`。
+
+Copyright 2021 The Overpass Project Authors (https://github.com/RedHatOfficial/Overpass)。
+
+以 SIL Open Font License 1.1 授权，许可证原文见 `THIRD_PARTY_NOTICES/Overpass-OFL.txt`。

@@ -285,6 +285,101 @@ class ThemeContrastTest {
     }
 
     @Test
+    fun transitLightTextAndTonesMeetReadableContrast() {
+        val colors = TransitLightSemanticColors
+        val backgrounds = listOf(
+            "background" to Color(0xFFF6F8FB),
+            "surface" to Color(0xFFFFFFFF),
+            "surface2" to Color(0xFFE9EEF5),
+        )
+        val foregrounds = listOf(
+            "ink" to colors.ink,
+            "ink2" to colors.ink2,
+            "muted" to colors.muted,
+            "subtle" to colors.subtle,
+        )
+        foregrounds.forEach { (name, foreground) ->
+            backgrounds.forEach { (backgroundName, background) ->
+                assertContrast(name, foreground, backgroundName, background)
+            }
+        }
+        assertContrast("onAccent on accentStart", colors.onAccent, "accentStart", colors.accentStart)
+        assertContrast("onAccent on accentEnd", colors.onAccent, "accentEnd", colors.accentEnd)
+        assertContrast("sage on sageSoft", colors.sage, "sageSoft", colors.sageSoft)
+        assertContrast("ok on okSoft", colors.ok, "okSoft", colors.okSoft)
+        assertContrast("rose on roseSoft", colors.rose, "roseSoft", colors.roseSoft)
+        assertContrast("sand on sandSoft", colors.sand, "sandSoft", colors.sandSoft)
+        assertContrast("coralInk on coralSoft", colors.coralInk, "coralSoft", colors.coralSoft)
+        assertContrast("heroMuted on heroStart", colors.heroMuted, "heroStart", colors.heroStart)
+        assertContrast("heroMuted on heroEnd", colors.heroMuted, "heroEnd", colors.heroEnd)
+        assertContrast("heroText on heroStart", colors.heroText, "heroStart", colors.heroStart)
+        assertContrast("heroActionInk on heroActionStart", colors.heroActionInk, "heroActionStart", colors.heroActionStart)
+        assertContrast("heroActionInk on heroActionEnd", colors.heroActionInk, "heroActionEnd", colors.heroActionEnd)
+        assertTrue(
+            "iconMuted on surface below 3.0",
+            contrast(colors.iconMuted, Color(0xFFFFFFFF)) >= 3.0,
+        )
+    }
+
+    @Test
+    fun transitDarkTextAndTonesMeetReadableContrast() {
+        val colors = TransitDarkSemanticColors
+        val background = Color(0xFF0E1622)
+        val surface = Color(0xFF162130)
+        val backgrounds = listOf(
+            "background" to background,
+            "surface" to surface,
+            "surface2" to Color(0xFF1D2A3B),
+        )
+        val foregrounds = listOf(
+            "ink" to colors.ink,
+            "ink2" to colors.ink2,
+            "muted" to colors.muted,
+            "subtle" to colors.subtle,
+        )
+        foregrounds.forEach { (name, foreground) ->
+            backgrounds.forEach { (backgroundName, bg) ->
+                assertContrast(name, foreground, backgroundName, bg)
+            }
+        }
+        assertContrast("onAccent on accentStart", colors.onAccent, "accentStart", colors.accentStart)
+        assertContrast("onAccent on accentEnd", colors.onAccent, "accentEnd", colors.accentEnd)
+        assertContrast("ok on okSoft", colors.ok, "okSoft over surface", blend(colors.okSoft, surface))
+        assertContrast("roseInk on roseSoft", colors.roseInk, "roseSoft over surface", blend(colors.roseSoft, surface))
+        assertContrast("sandInk on sandSoft", colors.sandInk, "sandSoft over surface", blend(colors.sandSoft, surface))
+        assertContrast("coralInk on coralSoft", colors.coralInk, "coralSoft over surface", blend(colors.coralSoft, surface))
+        assertContrast("heroMuted on heroStart", colors.heroMuted, "heroStart", colors.heroStart)
+        assertContrast("heroMuted on heroEnd", colors.heroMuted, "heroEnd", colors.heroEnd)
+        assertContrast("heroText on heroStart", colors.heroText, "heroStart", colors.heroStart)
+        assertContrast("heroActionInk on heroActionStart", colors.heroActionInk, "heroActionStart", colors.heroActionStart)
+        assertContrast("heroActionInk on heroActionEnd", colors.heroActionInk, "heroActionEnd", colors.heroActionEnd)
+        assertTrue(
+            "iconMuted on surface below 3.0",
+            contrast(colors.iconMuted, surface) >= 3.0,
+        )
+    }
+
+    @Test
+    fun transitRouteLinesAndNodeCardStayReadable() {
+        listOf(
+            TransitLightSemanticColors to Color(0xFFF6F8FB),
+            TransitDarkSemanticColors to Color(0xFF0E1622),
+        ).forEach { (colors, background) ->
+            assertContrastAtLeast("node card title", colors.heroText, colors.heroNodeBg)
+            assertContrastAtLeast("node card meta", colors.heroMuted, colors.heroNodeBg)
+            assertContrastAtLeast("selected node meta", colors.muted, colors.sageSoft)
+            listOf(colors.sky, colors.ok, colors.rose, colors.sand).forEach { tone ->
+                assertContrastAtLeast("route label on background", tone, background)
+            }
+            listOf(colors.sky, colors.ok, colors.rose, colors.iconMuted).forEach { line ->
+                listOf(colors.heroStart, background).forEach { base ->
+                    assertTrue("route line below 3.0", contrast(line, base) >= 3.0)
+                }
+            }
+        }
+    }
+
+    @Test
     fun statusPillsChipsAndRestartBannerMeetReadableContrast() {
         val palettes = listOf(
             Triple(LightSemanticColors, false, Color(0xFFF8F5F0)),
@@ -293,6 +388,8 @@ class ThemeContrastTest {
             Triple(SeaGlassDarkSemanticColors, true, Color(0xFF122435)),
             Triple(HandmadeLightSemanticColors, false, Color(0xFFFFF9F2)),
             Triple(HandmadeDarkSemanticColors, true, Color(0xFF1F2124)),
+            Triple(TransitLightSemanticColors, false, Color(0xFFFFFFFF)),
+            Triple(TransitDarkSemanticColors, true, Color(0xFF162130)),
         )
         palettes.forEach { (colors, dark, surface) ->
             listOf(colors.heroStart, colors.heroEnd).forEach { hero ->
@@ -328,6 +425,8 @@ class ThemeContrastTest {
             Triple(Color(0xFF29465B), Color(0xFFDCEBF6), "Morandi dark banner"),
             Triple(Color(0xFFD9ECFB), Color(0xFF144E86), "Sea Glass light banner"),
             Triple(Color(0xFF1D4262), Color(0xFFD6EEFF), "Sea Glass dark banner"),
+            Triple(Color(0xFFD6E5FA), Color(0xFF0E2138), "Transit light banner"),
+            Triple(Color(0xFF21395C), Color(0xFFEAF1FA), "Transit dark banner"),
         )
         banners.forEach { (background, foreground, label) ->
             assertContrastAtLeast(label, foreground, background)

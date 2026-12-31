@@ -76,6 +76,7 @@ import io.singbox.compose.data.UnlockService
 import io.singbox.compose.data.UnlockSessionState
 import io.singbox.compose.data.UnlockState
 import io.singbox.compose.data.UnlockTestService
+import io.singbox.compose.ui.transit.TransitHomeBody
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -109,6 +110,24 @@ fun HomeScreen(
         if (connected) {
             NetworkInsights.refreshExitIp(routeKey)
         }
+    }
+
+    if (LocalThemeStyle.current == ThemeStyle.TRANSIT) {
+        TransitHomeBody(
+            snapshot = snapshot,
+            connection = connection,
+            ipState = ipState,
+            unlockState = unlockState,
+            onToggleConnection = onToggleConnection,
+            onOpenNodes = onOpenNodes,
+            onOpenUnlock = onOpenUnlock,
+            onUpdateAllSubscriptions = onUpdateAllSubscriptions,
+            onRetryExitIp = {
+                scope.launch { NetworkInsights.refreshExitIp(routeKey, force = true) }
+            },
+            modifier = Modifier.fillMaxSize(),
+        )
+        return
     }
 
     Column(

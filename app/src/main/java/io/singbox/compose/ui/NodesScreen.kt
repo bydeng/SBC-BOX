@@ -74,6 +74,8 @@ import io.singbox.compose.data.SubscriptionDraft
 import io.singbox.compose.data.SubscriptionImporter
 import io.singbox.compose.data.ThemeStyle
 import io.singbox.compose.data.UiSnapshot
+import io.singbox.compose.ui.transit.TransitNodeTab
+import io.singbox.compose.ui.transit.TransitNodesBody
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -179,6 +181,46 @@ fun NodesScreen(
     }
     var expandedRegionCodes by remember { mutableStateOf(emptySet<String>()) }
 
+    if (LocalThemeStyle.current == ThemeStyle.TRANSIT) {
+        val transitTabs = sections
+            .filterNot { it.isUrlTest }
+            .map { section ->
+                val name = if (section.id == ALL_NODES_ID) "全部" else section.name
+                TransitNodeTab(section.id, "$name ${section.profiles.size}")
+            }
+        val activeSubscription = activeSection?.takeIf {
+            it.id != ALL_NODES_ID && it.id != UNGROUPED_ID && !it.isUrlTest
+        }
+        val isAllTab = activeSection?.id == ALL_NODES_ID
+        TransitNodesBody(
+            snapshot = snapshot,
+            latencyState = latencyState,
+            tabs = transitTabs,
+            selectedTabId = activeSection?.id ?: ALL_NODES_ID,
+            onSelectTab = { selectedGroupId = it },
+            activeProfiles = activeProfiles,
+            showRegions = isAllTab,
+            regionGroups = if (isAllTab) regionGroups else emptyList(),
+            sortOrder = sortOrder,
+            onSort = onSort,
+            activeUpdatedLabel = activeSubscription?.let { relativeUpdateTime(it.updatedAt) },
+            onUpdateSubscription = { activeSubscription?.let { onUpdateSubscription(it.id) } },
+            onDeleteSubscription = { activeSubscription?.let { deleteSubscriptionTarget = it } },
+            emptyText = when {
+                snapshot.profiles.isEmpty() -> "还没有订阅或节点，点击右上角开始导入。"
+                isAllTab -> "还没有可用节点。"
+                else -> "当前分组还没有节点。"
+            },
+            onSelect = onSelect,
+            onSelectRegion = onSelectRegion,
+            onFavorite = onFavorite,
+            onMore = { detailProfile = it },
+            onRequestLatencyTest = onRequestLatencyTest,
+            onOpenSearch = { showSearch = true },
+            onOpenImport = { showImport = true },
+            modifier = modifier,
+        )
+    } else {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp),
@@ -525,6 +567,7 @@ fun NodesScreen(
                 }
             }
         }
+    }
     }
 
     if (showImport) {

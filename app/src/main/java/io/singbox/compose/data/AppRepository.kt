@@ -68,8 +68,8 @@ class AppRepository(private val context: Context) {
                 ThemeMode.SYSTEM,
             ),
             themeStyle = enumValue(
-                preferences.getString(KEY_THEME_STYLE, ThemeStyle.SEA_GLASS.name),
-                ThemeStyle.SEA_GLASS,
+                preferences.getString(KEY_THEME_STYLE, ThemeStyle.TRANSIT.name),
+                ThemeStyle.TRANSIT,
             ),
             quickTileRequested = preferences.getBoolean(KEY_QUICK_TILE_REQUESTED, false),
             allowLan = preferences.getBoolean(KEY_ALLOW_LAN, false),

@@ -100,6 +100,7 @@ enum class ThemeStyle {
     MORANDI,
     SEA_GLASS,
     HANDMADE,
+    TRANSIT,
 }
 
 enum class NodeSortOrder(val label: String) {
@@ -141,7 +142,7 @@ object DnsDefaults {
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val themeStyle: ThemeStyle = ThemeStyle.SEA_GLASS,
+    val themeStyle: ThemeStyle = ThemeStyle.TRANSIT,
     val quickTileRequested: Boolean = false,
     val allowLan: Boolean = false,
     val proxyPort: Int = AppNetworking.DEFAULT_MIXED_PROXY_PORT,

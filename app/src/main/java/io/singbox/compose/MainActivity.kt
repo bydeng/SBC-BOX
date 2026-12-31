@@ -212,7 +212,7 @@ class MainActivity : ComponentActivity() {
                 onRestartConnection = ::restartVpnNow,
             )
             if (!loaded) {
-                MorandiTheme(ThemeMode.SYSTEM, ThemeStyle.SEA_GLASS) {
+                MorandiTheme(ThemeMode.SYSTEM, ThemeStyle.TRANSIT) {
                     Surface(
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background,

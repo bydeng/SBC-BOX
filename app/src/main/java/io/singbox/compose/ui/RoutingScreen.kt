@@ -60,6 +60,7 @@ import io.singbox.compose.data.RoutingMode
 import io.singbox.compose.data.RoutingSettings
 import io.singbox.compose.data.ThemeStyle
 import io.singbox.compose.data.UiSnapshot
+import io.singbox.compose.ui.transit.TransitRoutingBody
 import kotlinx.coroutines.launch
 
 private data class RuleEditorRequest(
@@ -155,6 +156,28 @@ fun RoutingScreen(
             }
             updatingRules = false
         }
+    }
+
+    if (LocalThemeStyle.current == ThemeStyle.TRANSIT) {
+        TransitRoutingBody(
+            snapshot = snapshot,
+            updatingRules = updatingRules,
+            updateMessage = updateMessage,
+            updateSucceeded = updateSucceeded,
+            onMode = onMode,
+            onBypassLan = onBypassLan,
+            onBlockQuic = onBlockQuic,
+            onBlockAds = onBlockAds,
+            onGooglePlay = onGooglePlay,
+            onChinaDomains = onChinaDomains,
+            onChinaIp = onChinaIp,
+            onUpdateRules = ::updateAllRules,
+            onAddCustomRule = { editorRequest = RuleEditorRequest(null) },
+            onEditCustomRule = { editorRequest = RuleEditorRequest(it) },
+            onToggleCustomRule = onToggleCustomRule,
+            modifier = modifier,
+        )
+        return
     }
 
     Column(

@@ -63,7 +63,10 @@ import io.singbox.compose.core.VpnConnectionState
 import io.singbox.compose.core.VpnStatus
 import io.singbox.compose.core.connectionRouteKey
 import io.singbox.compose.data.NetworkInsights
+import io.singbox.compose.data.ThemeStyle
 import io.singbox.compose.data.UiSnapshot
+import io.singbox.compose.ui.transit.TransitBottomBar
+import io.singbox.compose.ui.transit.TransitTabItem
 import kotlinx.coroutines.launch
 
 private enum class AppTab(
@@ -130,9 +133,16 @@ fun SingBoxApp(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
+    val transit = LocalThemeStyle.current == ThemeStyle.TRANSIT
+    val pageBackground = if (transit && !showUnlock && tab == AppTab.HOME) {
+        semantic.heroStart
+    } else {
+        colorScheme.background
+    }
+    val backgroundModifier = if (transit) {
+        Modifier.background(pageBackground)
+    } else {
+        Modifier
             .background(colorScheme.background)
             .background(
                 Brush.verticalGradient(
@@ -140,7 +150,12 @@ fun SingBoxApp(
                     startY = 0f,
                     endY = washEndPx,
                 ),
-            ),
+            )
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(backgroundModifier),
     ) {
         if (showUnlock) {
             UnlockScreen(
@@ -262,6 +277,8 @@ fun SingBoxApp(
                                 onAllowLan = actions.onAllowLan,
                                 onProxyPort = actions.onProxyPort,
                                 onClearCache = actions.onClearCache,
+                                connectionStatus = connection.status,
+                                onRestartConnection = actions.onRestartConnection,
                             )
                         }
                     }
@@ -322,6 +339,14 @@ private fun BottomBar(
     onSelect: (AppTab) -> Unit,
 ) {
     val semantic = AppSemanticColors
+    if (LocalThemeStyle.current == ThemeStyle.TRANSIT) {
+        TransitBottomBar(
+            items = AppTab.entries.map { TransitTabItem(it.label, it.iconRes) },
+            selectedIndex = selected.ordinal,
+            onSelect = { onSelect(AppTab.entries[it]) },
+        )
+        return
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()

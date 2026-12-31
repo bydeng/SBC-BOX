@@ -25,6 +25,7 @@ import io.singbox.compose.ui.design.AppRadii
 import io.singbox.compose.ui.design.AppSpacing
 import io.singbox.compose.ui.design.AppStatusPalette
 import io.singbox.compose.ui.design.LocalAppStatusPalette
+import io.singbox.compose.ui.transit.TransitFontFamily
 
 object MorandiPalette {
     val Sage = Color(0xFF4F6B5C)
@@ -564,10 +565,158 @@ internal val HandmadeDarkSemanticColors = SemanticColors(
     lineSoft = Color(0xFF24262A),
 )
 
+// 线路主题：蓝=代理，绿=直连，红=拦截；取值以效果图为准。
+internal val TransitLightSemanticColors = SemanticColors(
+    sage = Color(0xFF0F52BA),
+    sageSoft = Color(0xFFD6E5FA),
+    rose = Color(0xFFB3263E),
+    roseSoft = Color(0xFFF9DDE1),
+    blue = Color(0xFF0F52BA),
+    blueSoft = Color(0xFFD6E5FA),
+    sand = Color(0xFF8F4C00),
+    sandSoft = Color(0xFFF8E6CF),
+    warmGray = Color(0xFF47596F),
+    line = Color(0xFFD9E1EB),
+    muted = Color(0xFF47596F),
+    subtle = Color(0xFF47596F),
+    heroStart = Color(0xFFD6E5FA),
+    heroEnd = Color(0xFFD6E5FA),
+    accentStrong = Color(0xFF0F52BA),
+    onAccentStrong = Color(0xFFFFFFFF),
+    trackOff = Color(0xFFC3CEDC),
+    statusConnected = Color(0xFF08735A),
+    powerIdleStart = Color(0xFF64768D),
+    powerIdleEnd = Color(0xFF64768D),
+    powerConnectingStart = Color(0xFF0F52BA),
+    powerConnectingEnd = Color(0xFF0F52BA),
+    powerConnectedStart = Color(0xFF0F52BA),
+    powerConnectedEnd = Color(0xFF0F52BA),
+    accentStart = Color(0xFF0F52BA),
+    accentEnd = Color(0xFF0F52BA),
+    onAccent = Color(0xFFFFFFFF),
+    onAccentSoft = Color(0xFF0F52BA),
+    accentLine = Color(0x660F52BA),
+    ok = Color(0xFF08735A),
+    okSoft = Color(0xFFD3EEE5),
+    coral = Color(0xFF47596F),
+    coralSoft = Color(0xFFE9EEF5),
+    coralInk = Color(0xFF47596F),
+    sky = Color(0xFF0F52BA),
+    skyInk = Color(0xFF0F52BA),
+    skySoft = Color(0xFFD6E5FA),
+    skyLine = Color(0xFFD9E1EB),
+    sandInk = Color(0xFF8F4C00),
+    roseInk = Color(0xFFB3263E),
+    roseLine = Color(0x4DB3263E),
+    orange = Color(0xFF8F4C00),
+    orangeSoft = Color(0xFFF8E6CF),
+    orangeInk = Color(0xFF8F4C00),
+    heroBorder = Color(0xFFD6E5FA),
+    heroText = Color(0xFF0E2138),
+    heroMuted = Color(0xFF47596F),
+    heroPrimaryInk = Color(0xFF0F52BA),
+    heroActionStart = Color(0xFF0F52BA),
+    heroActionEnd = Color(0xFF0F52BA),
+    heroActionInk = Color(0xFFFFFFFF),
+    heroChipBg = Color(0xFFFFFFFF),
+    heroNodeBg = Color(0xFFFFFFFF),
+    heroNodeBorder = Color(0xFFFFFFFF),
+    toggleOn = Color(0xFF0F52BA),
+    toggleKnob = Color(0xFFFFFFFF),
+    navActiveStart = Color(0xFFD6E5FA),
+    navActiveEnd = Color(0xFFD6E5FA),
+    navActiveInk = Color(0xFF0F52BA),
+    navBorder = Color(0xFFD9E1EB),
+    cardBorderStrong = Color(0xFFD9E1EB),
+    wash = Color(0xFFF6F8FB),
+    link = Color(0xFF0F52BA),
+    star = Color(0xFF0F52BA),
+    iconMuted = Color(0xFF64768D),
+    surface2 = Color(0xFFE9EEF5),
+    surface3 = Color(0xFFC3CEDC),
+    ink = Color(0xFF0E2138),
+    ink2 = Color(0xFF47596F),
+    lineSoft = Color(0xFFD9E1EB),
+)
+
+internal val TransitDarkSemanticColors = SemanticColors(
+    sage = Color(0xFF7DB2FF),
+    sageSoft = Color(0xFF21395C),
+    rose = Color(0xFFFF8F9E),
+    roseSoft = Color(0xFF45242D),
+    blue = Color(0xFF7DB2FF),
+    blueSoft = Color(0xFF21395C),
+    sand = Color(0xFFF0B064),
+    sandSoft = Color(0xFF3B2D1B),
+    warmGray = Color(0xFFA6B6CA),
+    line = Color(0xFF28374A),
+    muted = Color(0xFFA6B6CA),
+    subtle = Color(0xFFA6B6CA),
+    heroStart = Color(0xFF172944),
+    heroEnd = Color(0xFF172944),
+    accentStrong = Color(0xFF7DB2FF),
+    onAccentStrong = Color(0xFF06203F),
+    trackOff = Color(0xFF33445A),
+    statusConnected = Color(0xFF4FCBA6),
+    powerIdleStart = Color(0xFF7F92AA),
+    powerIdleEnd = Color(0xFF7F92AA),
+    powerConnectingStart = Color(0xFF7DB2FF),
+    powerConnectingEnd = Color(0xFF7DB2FF),
+    powerConnectedStart = Color(0xFF7DB2FF),
+    powerConnectedEnd = Color(0xFF7DB2FF),
+    accentStart = Color(0xFF7DB2FF),
+    accentEnd = Color(0xFF7DB2FF),
+    onAccent = Color(0xFF06203F),
+    onAccentSoft = Color(0xFFA9CCFF),
+    accentLine = Color(0x667DB2FF),
+    ok = Color(0xFF4FCBA6),
+    okSoft = Color(0xFF173D36),
+    coral = Color(0xFFA6B6CA),
+    coralSoft = Color(0xFF1D2A3B),
+    coralInk = Color(0xFFA6B6CA),
+    sky = Color(0xFF7DB2FF),
+    skyInk = Color(0xFFA9CCFF),
+    skySoft = Color(0xFF21395C),
+    skyLine = Color(0xFF28374A),
+    sandInk = Color(0xFFF0B064),
+    roseInk = Color(0xFFFF8F9E),
+    roseLine = Color(0x4DFF8F9E),
+    orange = Color(0xFFF0B064),
+    orangeSoft = Color(0xFF3B2D1B),
+    orangeInk = Color(0xFFF0B064),
+    heroBorder = Color(0xFF172944),
+    heroText = Color(0xFFEAF1FA),
+    heroMuted = Color(0xFFA6B6CA),
+    heroPrimaryInk = Color(0xFFA9CCFF),
+    heroActionStart = Color(0xFF7DB2FF),
+    heroActionEnd = Color(0xFF7DB2FF),
+    heroActionInk = Color(0xFF06203F),
+    heroChipBg = Color(0xFF284268),
+    heroNodeBg = Color(0xFF284268),
+    heroNodeBorder = Color(0xFF284268),
+    toggleOn = Color(0xFF7DB2FF),
+    toggleKnob = Color(0xFF06203F),
+    navActiveStart = Color(0xFF21395C),
+    navActiveEnd = Color(0xFF21395C),
+    navActiveInk = Color(0xFFA9CCFF),
+    navBorder = Color(0xFF28374A),
+    cardBorderStrong = Color(0xFF28374A),
+    wash = Color(0xFF0E1622),
+    link = Color(0xFF7DB2FF),
+    star = Color(0xFF7DB2FF),
+    iconMuted = Color(0xFF7F92AA),
+    surface2 = Color(0xFF1D2A3B),
+    surface3 = Color(0xFF33445A),
+    ink = Color(0xFFEAF1FA),
+    ink2 = Color(0xFFA6B6CA),
+    lineSoft = Color(0xFF28374A),
+)
+
 fun semanticColorsFor(style: ThemeStyle, dark: Boolean): SemanticColors = when (style) {
     ThemeStyle.MORANDI -> if (dark) DarkSemanticColors else LightSemanticColors
     ThemeStyle.SEA_GLASS -> if (dark) SeaGlassDarkSemanticColors else SeaGlassLightSemanticColors
     ThemeStyle.HANDMADE -> if (dark) HandmadeDarkSemanticColors else HandmadeLightSemanticColors
+    ThemeStyle.TRANSIT -> if (dark) TransitDarkSemanticColors else TransitLightSemanticColors
 }
 
 /** 手作主题的标题用衬线字族、字重 600；其余主题保持原样。 */
@@ -577,11 +726,11 @@ fun handmadeTitle(base: TextStyle): TextStyle {
     return base.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.SemiBold)
 }
 
-val LocalSemanticColors = staticCompositionLocalOf { SeaGlassLightSemanticColors }
+val LocalSemanticColors = staticCompositionLocalOf { TransitLightSemanticColors }
 
 val LocalIsDarkTheme = staticCompositionLocalOf { false }
 
-val LocalThemeStyle = staticCompositionLocalOf { ThemeStyle.SEA_GLASS }
+val LocalThemeStyle = staticCompositionLocalOf { ThemeStyle.TRANSIT }
 
 val AppSemanticColors: SemanticColors
     @Composable get() = LocalSemanticColors.current
@@ -613,7 +762,7 @@ object AppTextSizes {
 fun SemanticColors.cardBorder(dark: Boolean): Color =
     when (LocalThemeStyle.current) {
         ThemeStyle.SEA_GLASS -> if (dark) lineSoft else cardBorderStrong
-        ThemeStyle.HANDMADE -> line
+        ThemeStyle.HANDMADE, ThemeStyle.TRANSIT -> line
         else -> line.copy(alpha = if (dark) 0.68f else 0.58f)
     }
 
@@ -756,6 +905,56 @@ private val HandmadeDarkColors = darkColorScheme(
     onErrorContainer = Color(0xFFE3907E),
 )
 
+
+private val TransitLightColors = lightColorScheme(
+    primary = Color(0xFF0F52BA),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFD6E5FA),
+    onPrimaryContainer = Color(0xFF0E2138),
+    secondary = Color(0xFF08735A),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFD3EEE5),
+    onSecondaryContainer = Color(0xFF08735A),
+    tertiary = Color(0xFF8F4C00),
+    onTertiary = Color(0xFFFFFFFF),
+    background = Color(0xFFF6F8FB),
+    onBackground = Color(0xFF0E2138),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF0E2138),
+    surfaceVariant = Color(0xFFE9EEF5),
+    onSurfaceVariant = Color(0xFF47596F),
+    outline = Color(0xFF64768D),
+    outlineVariant = Color(0xFFD9E1EB),
+    error = Color(0xFFB3263E),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFF9DDE1),
+    onErrorContainer = Color(0xFFB3263E),
+)
+
+private val TransitDarkColors = darkColorScheme(
+    primary = Color(0xFF7DB2FF),
+    onPrimary = Color(0xFF06203F),
+    primaryContainer = Color(0xFF21395C),
+    onPrimaryContainer = Color(0xFFEAF1FA),
+    secondary = Color(0xFF4FCBA6),
+    onSecondary = Color(0xFF062A20),
+    secondaryContainer = Color(0xFF173D36),
+    onSecondaryContainer = Color(0xFF4FCBA6),
+    tertiary = Color(0xFFF0B064),
+    onTertiary = Color(0xFF062A20),
+    background = Color(0xFF0E1622),
+    onBackground = Color(0xFFEAF1FA),
+    surface = Color(0xFF162130),
+    onSurface = Color(0xFFEAF1FA),
+    surfaceVariant = Color(0xFF1D2A3B),
+    onSurfaceVariant = Color(0xFFA6B6CA),
+    outline = Color(0xFF7F92AA),
+    outlineVariant = Color(0xFF28374A),
+    error = Color(0xFFFF8F9E),
+    onError = Color(0xFF3B0A14),
+    errorContainer = Color(0xFF45242D),
+    onErrorContainer = Color(0xFFFF8F9E),
+)
 private val AppTypography = Typography(
     displaySmall = TextStyle(
         fontSize = 34.sp,
@@ -802,6 +1001,56 @@ private val AppTypography = Typography(
     ),
 )
 
+
+private val TransitTypography = AppTypography.copy(
+    displaySmall = AppTypography.displaySmall.copy(
+        fontFamily = TransitFontFamily,
+        fontSize = 30.sp,
+        lineHeight = 38.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.4).sp,
+    ),
+    headlineMedium = AppTypography.headlineMedium.copy(
+        fontFamily = TransitFontFamily,
+        fontSize = 24.sp,
+        lineHeight = 32.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.sp,
+    ),
+    titleLarge = AppTypography.titleLarge.copy(
+        fontFamily = TransitFontFamily,
+        fontSize = 18.sp,
+        lineHeight = 24.sp,
+        fontWeight = FontWeight.Bold,
+    ),
+    titleMedium = AppTypography.titleMedium.copy(
+        fontFamily = TransitFontFamily,
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
+        fontWeight = FontWeight.SemiBold,
+    ),
+    bodyLarge = AppTypography.bodyLarge.copy(
+        fontFamily = TransitFontFamily,
+        fontWeight = FontWeight.Medium,
+    ),
+    bodyMedium = AppTypography.bodyMedium.copy(
+        fontFamily = TransitFontFamily,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        fontWeight = FontWeight.Medium,
+    ),
+    labelLarge = AppTypography.labelLarge.copy(
+        fontFamily = TransitFontFamily,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+    ),
+    labelSmall = AppTypography.labelSmall.copy(
+        fontFamily = TransitFontFamily,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.sp,
+    ),
+)
 private val HandmadeTypography = AppTypography.copy(
     displaySmall = AppTypography.displaySmall.copy(
         fontFamily = FontFamily.Serif,
@@ -830,7 +1079,7 @@ private val AppShapes = Shapes(
 @Composable
 fun MorandiTheme(
     themeMode: ThemeMode,
-    themeStyle: ThemeStyle = ThemeStyle.SEA_GLASS,
+    themeStyle: ThemeStyle = ThemeStyle.TRANSIT,
     content: @Composable () -> Unit,
 ) {
     val dark = when (themeMode) {
@@ -839,7 +1088,7 @@ fun MorandiTheme(
         ThemeMode.DARK -> true
     }
     val semantic = semanticColorsFor(themeStyle, dark)
-    val usesStatusOk = themeStyle == ThemeStyle.SEA_GLASS || themeStyle == ThemeStyle.HANDMADE
+    val usesStatusOk = themeStyle != ThemeStyle.MORANDI
     val statusPalette = AppStatusPalette(
         connected = semantic.statusConnected,
         connecting = semantic.powerConnectingStart,
@@ -856,6 +1105,7 @@ fun MorandiTheme(
         ThemeStyle.MORANDI -> if (dark) DarkColors else LightColors
         ThemeStyle.SEA_GLASS -> if (dark) SeaGlassDarkColors else SeaGlassLightColors
         ThemeStyle.HANDMADE -> if (dark) HandmadeDarkColors else HandmadeLightColors
+        ThemeStyle.TRANSIT -> if (dark) TransitDarkColors else TransitLightColors
     }
 
     CompositionLocalProvider(
@@ -866,7 +1116,11 @@ fun MorandiTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = if (themeStyle == ThemeStyle.HANDMADE) HandmadeTypography else AppTypography,
+            typography = when (themeStyle) {
+                ThemeStyle.HANDMADE -> HandmadeTypography
+                ThemeStyle.TRANSIT -> TransitTypography
+                else -> AppTypography
+            },
             shapes = AppShapes,
         ) {
             ConfigureSystemBars(dark)

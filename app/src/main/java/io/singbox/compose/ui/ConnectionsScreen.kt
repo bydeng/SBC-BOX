@@ -49,6 +49,8 @@ import io.singbox.compose.core.ConnectionsBus
 import io.singbox.compose.core.VpnConnectionState
 import io.singbox.compose.core.VpnStatus
 import io.singbox.compose.data.CustomRouteRule
+import io.singbox.compose.ui.transit.TransitConnectionTab
+import io.singbox.compose.ui.transit.TransitConnectionsBody
 import io.singbox.compose.data.ThemeStyle
 import kotlinx.coroutines.delay
 
@@ -89,6 +91,33 @@ fun ConnectionsScreen(
     val semantic = AppSemanticColors
     val handmade = LocalThemeStyle.current == ThemeStyle.HANDMADE
 
+    if (LocalThemeStyle.current == ThemeStyle.TRANSIT) {
+        TransitConnectionsBody(
+            connection = connection,
+            active = active,
+            closed = closed,
+            visibleActive = visibleActive,
+            selectedGroup = if (selectedGroup == ConnectionGroupTab.CONNECTED) {
+                TransitConnectionTab.CONNECTED
+            } else {
+                TransitConnectionTab.DISCONNECTED
+            },
+            onSelectGroup = { tab ->
+                selectedGroup = if (tab == TransitConnectionTab.CONNECTED) {
+                    ConnectionGroupTab.CONNECTED
+                } else {
+                    ConnectionGroupTab.DISCONNECTED
+                }
+            },
+            hideDirect = hideDirect,
+            onToggleDirect = { hideDirect = !hideDirect },
+            sortByTraffic = sortByTraffic,
+            onToggleSort = { sortByTraffic = !sortByTraffic },
+            onDisconnectAll = { showDisconnectAllConfirm = true },
+            customRuleNames = customRuleNames,
+            modifier = modifier,
+        )
+    } else {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 26.dp),
@@ -276,6 +305,7 @@ fun ConnectionsScreen(
                 }
             }
         }
+    }
     }
 
     if (showDisconnectAllConfirm) {

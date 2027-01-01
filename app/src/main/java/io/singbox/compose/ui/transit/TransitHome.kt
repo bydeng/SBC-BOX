@@ -11,7 +11,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -192,37 +194,74 @@ internal fun TransitHomeBody(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(semantic.heroStart)
-                .padding(bottom = 20.dp),
+                .padding(bottom = 18.dp),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(start = 20.dp, end = 8.dp),
+                    .height(52.dp)
+                    .padding(start = 20.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "SBC-BOX",
+                Row(
                     modifier = Modifier.weight(1f),
-                    style = TransitType.Brand,
-                    color = semantic.ink,
-                    maxLines = 1,
-                )
-                if (snapshot.subscriptions.isNotEmpty()) {
-                    Box(
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "SBC-BOX",
+                        style = TransitType.Brand,
+                        color = semantic.ink,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    val pillDotColor = when (homeState) {
+                        TransitHomeState.CONNECTED -> semantic.ok
+                        TransitHomeState.CONNECTING -> semantic.sky
+                        TransitHomeState.FAILED -> semantic.rose
+                        else -> semantic.iconMuted
+                    }
+                    val pillTextColor = when (homeState) {
+                        TransitHomeState.CONNECTED -> semantic.ok
+                        TransitHomeState.CONNECTING -> semantic.sky
+                        TransitHomeState.FAILED -> semantic.rose
+                        else -> semantic.ink2
+                    }
+                    val pillLabel = when (homeState) {
+                        TransitHomeState.CONNECTED -> routingLabel
+                        TransitHomeState.CONNECTING -> "连接中"
+                        TransitHomeState.FAILED -> "异常"
+                        else -> "待机"
+                    }
+                    val pillShape = RoundedCornerShape(999.dp)
+                    Row(
                         modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .clickable(role = Role.Button, onClick = onUpdateAllSubscriptions),
-                        contentAlignment = Alignment.Center,
+                            .clip(pillShape)
+                            .background(MaterialTheme.colorScheme.surface)
+                            .border(1.dp, semantic.line, pillShape)
+                            .padding(horizontal = 9.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            painterResource(R.drawable.ic_sync),
-                            contentDescription = "更新全部订阅",
-                            tint = semantic.ink2,
-                            modifier = Modifier.size(22.dp),
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(pillDotColor),
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = pillLabel,
+                            style = TransitType.Tab.copy(fontWeight = FontWeight.SemiBold),
+                            color = pillTextColor,
+                            maxLines = 1,
                         )
                     }
+                }
+                if (snapshot.subscriptions.isNotEmpty()) {
+                    TransitHeaderIconButton(
+                        iconRes = R.drawable.ic_sync,
+                        contentDescription = "更新全部订阅",
+                        onClick = onUpdateAllSubscriptions,
+                    )
                 }
             }
             Column(
@@ -244,7 +283,7 @@ internal fun TransitHomeBody(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             TransitRouteMap(
                 homeState = homeState,
                 spec = spec,
@@ -262,14 +301,22 @@ internal fun TransitHomeBody(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp),
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
+            val btnShape = RoundedCornerShape(26.dp)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
-                    .height(56.dp)
-                    .clip(RoundedCornerShape(28.dp))
+                    .height(50.dp)
+                    .clip(btnShape)
                     .background(if (primaryAction) semantic.sky else semantic.heroNodeBg)
+                    .then(
+                        if (primaryAction) {
+                            Modifier
+                        } else {
+                            Modifier.border(1.dp, semantic.heroNodeBorder, btnShape)
+                        },
+                    )
                     .clickable(role = Role.Button, onClick = onAction),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
@@ -277,8 +324,12 @@ internal fun TransitHomeBody(
                 Icon(
                     painterResource(actionIcon),
                     contentDescription = null,
-                    tint = if (primaryAction) semantic.onAccent else semantic.heroText,
-                    modifier = Modifier.size(20.dp),
+                    tint = when {
+                        primaryAction -> semantic.onAccent
+                        homeState == TransitHomeState.CONNECTED -> semantic.rose
+                        else -> semantic.heroText
+                    },
+                    modifier = Modifier.size(19.dp),
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
@@ -289,8 +340,19 @@ internal fun TransitHomeBody(
                 )
             }
         }
-        TransitTraffic(status = status)
-        TransitUnlockEntry(state = unlockState, connected = connected, onClick = onOpenUnlock)
+        HorizontalDivider(color = semantic.heroBorder, thickness = 1.dp)
+        Spacer(Modifier.height(14.dp))
+        TransitTraffic(
+            status = status,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        Spacer(Modifier.height(12.dp))
+        TransitUnlockEntry(
+            state = unlockState,
+            connected = connected,
+            onClick = onOpenUnlock,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -389,10 +451,10 @@ private fun TransitRouteMap(
             val nodeY = stationY["node"]
             val branchY = stationY["branch"]
 
-            val x = 16.dp.toPx()
-            val branchX = 70.dp.toPx()
-            val lineWidth = 8.dp.toPx()
-            val ringStroke = 5.dp.toPx()
+            val x = 15.dp.toPx()
+            val branchX = 64.dp.toPx()
+            val lineWidth = 4.5.dp.toPx()
+            val ringStroke = 3.dp.toPx()
             val background = semantic.heroStart
             val solidStroke = Stroke(
                 width = lineWidth,
@@ -428,8 +490,8 @@ private fun TransitRouteMap(
                 drawPath(part, color = color, style = solidStroke)
             }
 
-            fun ring(centerY: Float, outerRadius: Float, color: Color) {
-                val center = Offset(x, centerY)
+            fun ring(centerX: Float, centerY: Float, outerRadius: Float, innerDot: Float, color: Color) {
+                val center = Offset(centerX, centerY)
                 drawCircle(color = background, radius = outerRadius, center = center)
                 drawCircle(
                     color = color,
@@ -437,6 +499,7 @@ private fun TransitRouteMap(
                     center = center,
                     style = Stroke(width = ringStroke),
                 )
+                drawCircle(color = color, radius = innerDot, center = center)
             }
 
             // 主线：手机 → 出口。
@@ -450,14 +513,13 @@ private fun TransitRouteMap(
                 drawPath(mainPath, color = mainColor, style = dashedStroke)
             }
 
-            // 直连支线：从主线 45° 分出，接到直连站点。
+            // 直连支线：从主线圆角弧线拐出，接到直连站点。
             if (spec.hasBranch && branchY != null) {
-                val rise = (branchY - phoneY).coerceAtLeast(0f)
-                    .coerceAtMost(branchX - x)
+                val cornerRadius = minOf(14.dp.toPx(), (branchY - phoneY).coerceAtLeast(0f), (branchX - x).coerceAtLeast(0f))
                 val branchPath = Path().apply {
                     moveTo(x, phoneY)
-                    lineTo(x, branchY - rise)
-                    lineTo(x + rise, branchY)
+                    lineTo(x, branchY - cornerRadius)
+                    quadraticTo(x, branchY, x + cornerRadius, branchY)
                     lineTo(branchX, branchY)
                 }
                 if (connected) {
@@ -468,20 +530,10 @@ private fun TransitRouteMap(
                 }
             }
 
-            // 站点圆环盖在线上面。
-            ring(phoneY, 9.dp.toPx(), semantic.heroText)
+            // 双层精密站点圆环盖在线上面。
+            ring(x, phoneY, 7.5.dp.toPx(), 2.2.dp.toPx(), semantic.heroText)
             if (spec.hasBranch && branchY != null) {
-                drawCircle(
-                    color = background,
-                    radius = 9.dp.toPx(),
-                    center = Offset(branchX, branchY),
-                )
-                drawCircle(
-                    color = if (connected) semantic.ok else semantic.iconMuted,
-                    radius = 9.dp.toPx() - ringStroke / 2f,
-                    center = Offset(branchX, branchY),
-                    style = Stroke(width = ringStroke),
-                )
+                ring(branchX, branchY, 7.dp.toPx(), 2.dp.toPx(), if (connected) semantic.ok else semantic.iconMuted)
             }
             if (spec.viaNode && nodeY != null) {
                 val nodeColor = when {
@@ -489,14 +541,14 @@ private fun TransitRouteMap(
                     connected -> semantic.sky
                     else -> semantic.iconMuted
                 }
-                ring(nodeY, 12.dp.toPx(), nodeColor)
+                ring(x, nodeY, 9.dp.toPx(), 3.dp.toPx(), nodeColor)
             }
             val exitColor = when {
                 !connected -> semantic.iconMuted
                 spec.mainTone == TransitLineTone.DIRECT -> semantic.ok
                 else -> semantic.sky
             }
-            ring(exitY, 9.dp.toPx(), exitColor)
+            ring(x, exitY, 7.5.dp.toPx(), 2.2.dp.toPx(), exitColor)
         }
 
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -612,12 +664,13 @@ private fun TransitNodeCard(
 
     Row(
         modifier = modifier
-            .padding(start = 44.dp)
-            .heightIn(min = 68.dp)
+            .padding(start = 40.dp)
+            .heightIn(min = 66.dp)
             .clip(shape)
             .background(semantic.heroNodeBg)
+            .border(1.dp, semantic.heroNodeBorder, shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+            .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!hasNode) {
@@ -672,10 +725,16 @@ private fun TransitNodeCard(
             }
             latency?.let { value ->
                 Spacer(Modifier.width(8.dp))
+                val latencyBg = if (value >= 260) semantic.sandSoft else semantic.okSoft
+                val latencyFg = if (value >= 260) semantic.sand else semantic.ok
                 Text(
-                    "$value ms",
+                    text = "$value ms",
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(latencyBg)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
                     style = TransitType.Latency,
-                    color = if (value >= 260) semantic.sand else semantic.ink,
+                    color = latencyFg,
                     maxLines = 1,
                 )
             }
@@ -684,10 +743,10 @@ private fun TransitNodeCard(
         Icon(
             painterResource(R.drawable.ic_arrow_forward),
             contentDescription = null,
-            tint = semantic.ink2,
+            tint = semantic.iconMuted,
             modifier = Modifier
-                .padding(end = 4.dp)
-                .size(22.dp),
+                .padding(end = 2.dp)
+                .size(20.dp),
         )
     }
 }
@@ -822,17 +881,18 @@ private fun TransitTraffic(
     val down = formatRateParts(if (live) traffic.downlink else 0L)
     val up = formatRateParts(if (live) traffic.uplink else 0L)
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    TransitCard(modifier = modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, top = 16.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 14.dp),
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(width = 14.dp, height = 3.dp)
+                            .size(width = 12.dp, height = 3.dp)
+                            .clip(RoundedCornerShape(2.dp))
                             .background(semantic.sky),
                     )
                     Spacer(Modifier.width(6.dp))
@@ -856,7 +916,8 @@ private fun TransitTraffic(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(width = 14.dp, height = 3.dp)
+                            .size(width = 12.dp, height = 3.dp)
+                            .clip(RoundedCornerShape(2.dp))
                             .background(semantic.iconMuted),
                     )
                     Spacer(Modifier.width(6.dp))
@@ -882,9 +943,9 @@ private fun TransitTraffic(
             up = upHistory,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(top = 6.dp)
-                .height(64.dp),
+                .padding(horizontal = 16.dp)
+                .padding(top = 8.dp, bottom = 14.dp)
+                .height(60.dp),
         )
     }
 }
@@ -901,12 +962,22 @@ private fun TransitTrafficChart(
         val height = size.height
         if (width <= 0f || height <= 0f) return@Canvas
         val bottom = height - 1.5.dp.toPx()
+        val guideEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()), 0f)
+        listOf(height * 0.25f, height * 0.62f).forEach { y ->
+            drawLine(
+                color = semantic.lineSoft,
+                start = Offset(0f, y),
+                end = Offset(width, y),
+                strokeWidth = 1.dp.toPx(),
+                pathEffect = guideEffect,
+            )
+        }
         if (down.size < 2) {
             drawLine(
                 color = semantic.trackOff,
                 start = Offset(0f, bottom),
                 end = Offset(width, bottom),
-                strokeWidth = 3.dp.toPx(),
+                strokeWidth = 2.5.dp.toPx(),
                 cap = StrokeCap.Round,
             )
             return@Canvas
@@ -931,18 +1002,18 @@ private fun TransitTrafficChart(
             return line to fill
         }
         val (downLine, downFill) = linePath(down)
-        drawPath(downFill, color = semantic.sky.copy(alpha = 0.16f))
+        drawPath(downFill, color = semantic.sky.copy(alpha = 0.12f))
         drawPath(
             downLine,
             color = semantic.sky,
-            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+            style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
         if (up.size >= 2) {
             val (upLine, _) = linePath(up)
             drawPath(
                 upLine,
                 color = semantic.muted,
-                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
             )
         }
     }
@@ -953,6 +1024,7 @@ private fun TransitUnlockEntry(
     state: UnlockSessionState,
     connected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val semantic = AppSemanticColors
     val total = UnlockService.entries.size
@@ -968,18 +1040,13 @@ private fun TransitUnlockEntry(
         connected -> "可以测试 $total 项服务"
         else -> "连接后可测试 $total 项服务"
     }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp),
-    ) {
-        HorizontalDivider(color = semantic.line, thickness = 1.dp)
+    TransitCard(modifier = modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
+                .heightIn(min = 58.dp)
                 .clickable(role = Role.Button, onClick = onClick)
-                .padding(vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -998,8 +1065,8 @@ private fun TransitUnlockEntry(
                     painterResource(unlockServiceIcon(service)),
                     contentDescription = null,
                     modifier = Modifier
-                        .padding(start = 8.dp)
-                        .size(26.dp),
+                        .padding(start = 6.dp)
+                        .size(24.dp),
                 )
             }
             Icon(
@@ -1008,7 +1075,7 @@ private fun TransitUnlockEntry(
                 tint = semantic.iconMuted,
                 modifier = Modifier
                     .padding(start = 6.dp)
-                    .size(22.dp),
+                    .size(20.dp),
             )
         }
     }

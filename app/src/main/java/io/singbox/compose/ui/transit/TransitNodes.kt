@@ -178,29 +178,51 @@ internal fun TransitNodesBody(
         }
         if (showRegions && regionGroups.isNotEmpty()) {
             item(key = "regions-title") {
-                Text(
-                    text = "自动选择最快节点",
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 8.dp),
-                    style = TransitType.SectionTitle,
-                    color = semantic.ink2,
-                )
-            }
-            item(key = "regions") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp)
-                        .selectableGroup(),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                        .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    regionGroups.forEach { group ->
-                        TransitRegionCard(
-                            group = group,
-                            selected = selectedRegionCode == group.code,
-                            latency = regionMinLatency(group, latencyState),
-                            onClick = { onSelectRegion(group.code) },
-                        )
+                    Text(
+                        text = "地区自动选优",
+                        modifier = Modifier.weight(1f),
+                        style = TransitType.SectionTitle,
+                        color = semantic.ink2,
+                    )
+                    Text(
+                        text = "自动切换最低延迟",
+                        style = TransitType.Tab,
+                        color = semantic.muted,
+                    )
+                }
+            }
+            item(key = "regions") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .selectableGroup(),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                ) {
+                    regionGroups.chunked(2).forEach { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                        ) {
+                            pair.forEach { group ->
+                                TransitRegionCard(
+                                    group = group,
+                                    selected = selectedRegionCode == group.code,
+                                    latency = regionMinLatency(group, latencyState),
+                                    onClick = { onSelectRegion(group.code) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            if (pair.size == 1) {
+                                Spacer(Modifier.weight(1f))
+                            }
+                        }
                     }
                 }
             }
@@ -210,7 +232,7 @@ internal fun TransitNodesBody(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 20.dp, end = 12.dp, top = 4.dp),
+                        .padding(start = 20.dp, end = 16.dp, top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -226,10 +248,13 @@ internal fun TransitNodesBody(
                         onClick = onUpdateSubscription,
                         iconRes = R.drawable.ic_sync,
                     )
+                    Spacer(Modifier.width(6.dp))
                     TransitTextButton(
-                        text = "删除订阅",
+                        text = "删除",
                         onClick = onDeleteSubscription,
                         color = semantic.rose,
+                        backgroundColor = semantic.roseSoft,
+                        borderColor = semantic.roseLine,
                     )
                 }
             }
@@ -238,11 +263,11 @@ internal fun TransitNodesBody(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 12.dp, top = 10.dp),
+                    .padding(start = 20.dp, end = 16.dp, top = 10.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "节点",
+                    text = "节点列表",
                     modifier = Modifier.weight(1f),
                     style = TransitType.SectionTitle,
                     color = semantic.ink2,
@@ -265,7 +290,21 @@ internal fun TransitNodesBody(
                 items = activeProfiles,
                 key = { _, profile -> profile.id },
             ) { index, profile ->
-                Column {
+                val isFirst = index == 0
+                val isLast = index == activeProfiles.lastIndex
+                val cardShape = RoundedCornerShape(
+                    topStart = if (isFirst) 16.dp else 0.dp,
+                    topEnd = if (isFirst) 16.dp else 0.dp,
+                    bottomStart = if (isLast) 16.dp else 0.dp,
+                    bottomEnd = if (isLast) 16.dp else 0.dp,
+                )
+                Column(
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .clip(cardShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, semantic.line, cardShape),
+                ) {
                     TransitNodeRow(
                         profile = profile,
                         selected = selectedRegionCode == null &&
@@ -276,9 +315,9 @@ internal fun TransitNodesBody(
                         onFavorite = { onFavorite(profile.id, !profile.favorite) },
                         onMore = { onMore(profile) },
                     )
-                    if (index < activeProfiles.lastIndex) {
+                    if (!isLast) {
                         HorizontalDivider(
-                            modifier = Modifier.padding(start = 20.dp),
+                            modifier = Modifier.padding(start = 56.dp),
                             color = semantic.lineSoft,
                             thickness = 1.dp,
                         )
@@ -298,44 +337,56 @@ private fun TransitRegionCard(
     selected: Boolean,
     latency: Int?,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val semantic = AppSemanticColors
-    val shape = RoundedCornerShape(16.dp)
-    Column(
-        modifier = Modifier
-            .width(116.dp)
-            .heightIn(min = 96.dp)
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = modifier
+            .heightIn(min = 58.dp)
             .clip(shape)
             .background(if (selected) semantic.sageSoft else MaterialTheme.colorScheme.surface)
-            .border(1.dp, if (selected) semantic.sky else semantic.line, shape)
+            .border(if (selected) 1.5.dp else 1.dp, if (selected) semantic.sky else semantic.line, shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 11.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         RegionBadge(
             name = group.displayName,
             code = group.code,
-            size = 26.dp,
+            size = 28.dp,
             fontSize = 11.sp,
         )
-        Text(
-            text = group.displayName,
-            modifier = Modifier.padding(top = 6.dp),
-            style = TransitType.ItemTitle,
-            color = semantic.ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = buildString {
-                append("${group.profiles.size} 个")
-                latency?.let { append("，$it ms") }
-            },
-            modifier = Modifier.padding(top = 2.dp),
-            style = TransitType.Body.copy(fontFeatureSettings = "tnum"),
-            color = semantic.ink2,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Spacer(Modifier.width(8.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = group.displayName,
+                style = TransitType.ItemTitle.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                color = semantic.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "${group.profiles.size} 个节点",
+                modifier = Modifier.padding(top = 1.dp),
+                style = TransitType.Tab.copy(fontFeatureSettings = "tnum"),
+                color = semantic.ink2,
+                maxLines = 1,
+            )
+        }
+        latency?.let { ms ->
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = "${ms}ms",
+                style = TransitType.Latency.copy(fontSize = 12.sp),
+                color = when {
+                    selected -> semantic.sky
+                    ms >= TRANSIT_HIGH_LATENCY_MS -> semantic.sand
+                    else -> semantic.ok
+                },
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -351,98 +402,112 @@ private fun TransitNodeRow(
     onMore: () -> Unit,
 ) {
     val semantic = AppSemanticColors
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 60.dp)
             .background(if (selected) semantic.sageSoft else Color.Transparent)
-            .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onMore)
-            .padding(start = 20.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onMore),
     ) {
-        RegionBadge(name = profile.name, size = 30.dp, fontSize = 10.sp)
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 6.dp),
-        ) {
-            Text(
-                text = profile.compactDisplayName(),
-                style = TransitType.ItemTitle,
-                color = semantic.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = profile.type.label,
-                modifier = Modifier.padding(top = 2.dp),
-                style = TransitType.Body,
-                color = semantic.ink2,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
         if (selected) {
             Box(
                 modifier = Modifier
-                    .padding(end = 10.dp)
-                    .size(16.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(4.dp, semantic.sky, CircleShape),
+                    .align(Alignment.CenterStart)
+                    .padding(vertical = 10.dp)
+                    .width(3.5.dp)
+                    .height(28.dp)
+                    .clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp))
+                    .background(semantic.sky),
             )
         }
-        when {
-            latencyError != null -> Column(
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 58.dp)
+                .padding(start = 14.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RegionBadge(name = profile.name, size = 30.dp, fontSize = 10.sp)
+            Column(
                 modifier = Modifier
-                    .widthIn(max = 100.dp)
-                    .padding(horizontal = 4.dp),
-                horizontalAlignment = Alignment.End,
+                    .weight(1f)
+                    .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 6.dp),
             ) {
                 Text(
-                    text = "失败",
-                    style = TransitType.Body.copy(fontWeight = FontWeight.Bold),
-                    color = semantic.rose,
-                    maxLines = 1,
-                )
-                Text(
-                    text = latencyError,
-                    style = TransitType.Body,
-                    color = semantic.rose,
+                    text = profile.compactDisplayName(),
+                    style = TransitType.ItemTitle.copy(fontSize = 14.5.sp),
+                    color = semantic.ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                Row(
+                    modifier = Modifier.padding(top = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = profile.type.label,
+                        style = TransitType.Tab,
+                        color = semantic.ink2,
+                        maxLines = 1,
+                    )
+                    if (selected) {
+                        Text(
+                            text = " · 当前使用",
+                            style = TransitType.Tab.copy(fontWeight = FontWeight.SemiBold),
+                            color = semantic.sky,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
-            latency != null -> Text(
-                text = "$latency ms",
-                modifier = Modifier.padding(horizontal = 4.dp),
-                style = TransitType.Latency,
-                color = if (latency >= TRANSIT_HIGH_LATENCY_MS) semantic.sand else semantic.ink,
-                maxLines = 1,
-            )
-            else -> Text(
-                text = "未测速",
-                modifier = Modifier.padding(horizontal = 4.dp),
-                style = TransitType.Body,
-                color = semantic.ink2,
-                maxLines = 1,
-            )
-        }
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .clickable(role = Role.Button, onClick = onFavorite),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painterResource(
-                    if (profile.favorite) R.drawable.ic_star else R.drawable.ic_star_outline,
-                ),
-                contentDescription = if (profile.favorite) "取消收藏" else "收藏",
-                tint = if (profile.favorite) semantic.star else semantic.iconMuted,
-                modifier = Modifier.size(20.dp),
-            )
+            when {
+                latencyError != null -> Text(
+                    text = "失败",
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(semantic.roseSoft)
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                    style = TransitType.Tab.copy(fontWeight = FontWeight.Bold),
+                    color = semantic.rose,
+                    maxLines = 1,
+                )
+                latency != null -> {
+                    val latBg = if (latency >= TRANSIT_HIGH_LATENCY_MS) semantic.sandSoft else semantic.okSoft
+                    val latFg = if (latency >= TRANSIT_HIGH_LATENCY_MS) semantic.sand else semantic.ok
+                    Text(
+                        text = "$latency ms",
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(latBg)
+                            .padding(horizontal = 7.dp, vertical = 3.dp),
+                        style = TransitType.Latency.copy(fontSize = 12.sp),
+                        color = latFg,
+                        maxLines = 1,
+                    )
+                }
+                else -> Text(
+                    text = "未测速",
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                    style = TransitType.Tab,
+                    color = semantic.muted,
+                    maxLines = 1,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onFavorite),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(
+                        if (profile.favorite) R.drawable.ic_star else R.drawable.ic_star_outline,
+                    ),
+                    contentDescription = if (profile.favorite) "取消收藏" else "收藏",
+                    tint = if (profile.favorite) semantic.star else semantic.iconMuted,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
     }
 }

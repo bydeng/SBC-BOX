@@ -1,6 +1,7 @@
 package io.singbox.compose.ui.transit
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -83,8 +84,8 @@ internal fun TransitConnectionsBody(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 20.dp, end = 12.dp)
-                        .heightIn(min = 56.dp),
+                        .padding(start = 20.dp, end = 16.dp, top = 4.dp)
+                        .heightIn(min = 52.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -99,6 +100,8 @@ internal fun TransitConnectionsBody(
                         onClick = onDisconnectAll,
                         enabled = active.isNotEmpty(),
                         color = semantic.rose,
+                        backgroundColor = if (active.isNotEmpty()) semantic.roseSoft else null,
+                        borderColor = if (active.isNotEmpty()) semantic.roseLine else null,
                     )
                 }
                 TransitUnderlineTabs(
@@ -161,15 +164,29 @@ internal fun TransitConnectionsBody(
                             items = visibleActive,
                             key = { _, item -> item.id },
                         ) { index, item ->
-                            Column {
+                            val isFirst = index == 0
+                            val isLast = index == visibleActive.lastIndex
+                            val shape = RoundedCornerShape(
+                                topStart = if (isFirst) 16.dp else 0.dp,
+                                topEnd = if (isFirst) 16.dp else 0.dp,
+                                bottomStart = if (isLast) 16.dp else 0.dp,
+                                bottomEnd = if (isLast) 16.dp else 0.dp,
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .padding(horizontal = 16.dp)
+                                    .clip(shape)
+                                    .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
+                                    .border(1.dp, semantic.line, shape),
+                            ) {
                                 TransitConnectionRow(
                                     connection = item,
                                     customRuleNames = customRuleNames,
                                     dimmed = false,
                                 )
-                                if (index < visibleActive.lastIndex) {
+                                if (!isLast) {
                                     HorizontalDivider(
-                                        modifier = Modifier.padding(start = 20.dp),
+                                        modifier = Modifier.padding(start = 18.dp),
                                         color = semantic.lineSoft,
                                         thickness = 1.dp,
                                     )
@@ -188,19 +205,34 @@ internal fun TransitConnectionsBody(
                         )
                     }
                 } else {
+                    item(key = "closed-spacer") { Spacer(Modifier.height(12.dp)) }
                     itemsIndexed(
                         items = closed,
                         key = { _, item -> item.id },
                     ) { index, item ->
-                        Column {
+                        val isFirst = index == 0
+                        val isLast = index == closed.lastIndex
+                        val shape = RoundedCornerShape(
+                            topStart = if (isFirst) 16.dp else 0.dp,
+                            topEnd = if (isFirst) 16.dp else 0.dp,
+                            bottomStart = if (isLast) 16.dp else 0.dp,
+                            bottomEnd = if (isLast) 16.dp else 0.dp,
+                        )
+                        Column(
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp)
+                                .clip(shape)
+                                .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
+                                .border(1.dp, semantic.line, shape),
+                        ) {
                             TransitConnectionRow(
                                 connection = item,
                                 customRuleNames = customRuleNames,
                                 dimmed = true,
                             )
-                            if (index < closed.lastIndex) {
+                            if (!isLast) {
                                 HorizontalDivider(
-                                    modifier = Modifier.padding(start = 20.dp),
+                                    modifier = Modifier.padding(start = 18.dp),
                                     color = semantic.lineSoft,
                                     thickness = 1.dp,
                                 )
@@ -219,18 +251,22 @@ private fun TransitEmptyState(
     detail: String,
 ) {
     val semantic = AppSemanticColors
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 28.dp),
+    TransitCard(
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
-        Text(title, style = TransitType.ItemTitle, color = semantic.ink)
-        Text(
-            detail,
-            modifier = Modifier.padding(top = 4.dp),
-            style = TransitType.Body,
-            color = semantic.ink2,
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 22.dp),
+        ) {
+            Text(title, style = TransitType.ItemTitle, color = semantic.ink)
+            Text(
+                detail,
+                modifier = Modifier.padding(top = 4.dp),
+                style = TransitType.Body,
+                color = semantic.ink2,
+            )
+        }
     }
 }
 
@@ -249,42 +285,19 @@ private fun TransitConnectionRatio(active: List<ConnectionInfo>) {
         nodeNames.size == 1 -> nodeNames[0]
         else -> "${nodeNames[0]} 等 ${nodeNames.size} 个节点"
     }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp),
+    TransitCard(
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
-            if (proxyCount > 0) {
-                Box(
-                    modifier = Modifier
-                        .weight(proxyCount.toFloat())
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(semantic.sky),
-                )
-            }
-            if (directCount > 0) {
-                Box(
-                    modifier = Modifier
-                        .weight(directCount.toFloat())
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(semantic.ok),
-                )
-            }
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     text = "代理 $proxyCount",
                     style = TransitType.Action.copy(fontWeight = FontWeight.Bold),
@@ -292,25 +305,58 @@ private fun TransitConnectionRatio(active: List<ConnectionInfo>) {
                     maxLines = 1,
                 )
                 Text(
-                    text = proxySubtitle,
-                    modifier = Modifier.padding(top = 2.dp),
-                    style = TransitType.Body,
-                    color = semantic.ink2,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
                     text = "直连 $directCount",
                     style = TransitType.Action.copy(fontWeight = FontWeight.Bold),
                     color = semantic.ok,
                     maxLines = 1,
                 )
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(semantic.surface2),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                if (proxyCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .weight(proxyCount.toFloat())
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(semantic.sky),
+                    )
+                }
+                if (directCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .weight(directCount.toFloat())
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(semantic.ok),
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = proxySubtitle,
+                    modifier = Modifier.weight(1f),
+                    style = TransitType.Tab,
+                    color = semantic.ink2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = "不经过节点",
-                    modifier = Modifier.padding(top = 2.dp),
-                    style = TransitType.Body,
+                    style = TransitType.Tab,
                     color = semantic.ink2,
                     maxLines = 1,
                 )
@@ -330,36 +376,24 @@ private fun TransitConnectionToolbar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 14.dp, end = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(role = Role.Button, onClick = onToggleDirect)
-                .padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                painterResource(if (hideDirect) R.drawable.ic_eye else R.drawable.ic_eye_off),
-                contentDescription = null,
-                tint = semantic.sky,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = if (hideDirect) "显示直连" else "隐藏直连",
-                style = TransitType.Action.copy(fontWeight = FontWeight.Bold),
-                color = semantic.sky,
-                maxLines = 1,
-            )
-        }
+        TransitTextButton(
+            text = if (hideDirect) "显示直连" else "隐藏直连",
+            onClick = onToggleDirect,
+            color = if (hideDirect) semantic.sky else semantic.ink2,
+            backgroundColor = if (hideDirect) semantic.skySoft else null,
+            borderColor = if (hideDirect) semantic.skyLine else null,
+            iconRes = if (hideDirect) R.drawable.ic_eye else R.drawable.ic_eye_off,
+        )
         TransitTextButton(
             text = "按流量排序",
             onClick = onToggleSort,
             color = if (sortByTraffic) semantic.sky else semantic.ink2,
+            backgroundColor = if (sortByTraffic) semantic.skySoft else null,
+            borderColor = if (sortByTraffic) semantic.skyLine else null,
             iconRes = if (sortByTraffic) R.drawable.ic_check else null,
         )
     }
@@ -383,11 +417,11 @@ private fun TransitConnectionRow(
     val nodeLabel = nodeText.ifBlank { if (connection.direct) "直连" else "未知节点" }
     val subtitle = listOf(nodeLabel, ruleName.takeIf { it.isNotBlank() })
         .filterNotNull()
-        .joinToString("，")
+        .joinToString(" · ")
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 62.dp)
+            .heightIn(min = 58.dp)
             .then(if (dimmed) Modifier.alpha(0.72f) else Modifier)
             .drawBehind {
                 val top = 10.dp.toPx()
@@ -395,17 +429,17 @@ private fun TransitConnectionRow(
                 drawRoundRect(
                     color = barColor,
                     topLeft = Offset(0f, top),
-                    size = Size(5.dp.toPx(), bottom - top),
-                    cornerRadius = CornerRadius(3.dp.toPx()),
+                    size = Size(3.5.dp.toPx(), bottom - top),
+                    cornerRadius = CornerRadius(2.dp.toPx()),
                 )
             }
-            .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 6.dp),
+            .padding(start = 16.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = connection.host,
-                style = TransitType.ItemTitle,
+                style = TransitType.ItemTitle.copy(fontSize = 14.sp),
                 color = semantic.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -413,7 +447,7 @@ private fun TransitConnectionRow(
             Text(
                 text = subtitle,
                 modifier = Modifier.padding(top = 2.dp),
-                style = TransitType.Body,
+                style = TransitType.Tab,
                 color = semantic.ink2,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -422,16 +456,16 @@ private fun TransitConnectionRow(
         Spacer(Modifier.width(8.dp))
         Column(horizontalAlignment = Alignment.End) {
             Text(
-                text = ConnectionLabels.formatBytes(connection.downloadBytes),
-                style = TransitType.ItemTitle.copy(fontFeatureSettings = "tnum"),
+                text = "↓ ${ConnectionLabels.formatBytes(connection.downloadBytes)}",
+                style = TransitType.Latency,
                 color = semantic.ink,
                 maxLines = 1,
             )
             Text(
-                text = "上传 ${ConnectionLabels.formatBytes(connection.uploadBytes)}",
+                text = "↑ ${ConnectionLabels.formatBytes(connection.uploadBytes)}",
                 modifier = Modifier.padding(top = 2.dp),
-                style = TransitType.Body.copy(fontFeatureSettings = "tnum"),
-                color = semantic.ink2,
+                style = TransitType.Tab.copy(fontFeatureSettings = "tnum"),
+                color = semantic.muted,
                 maxLines = 1,
             )
         }

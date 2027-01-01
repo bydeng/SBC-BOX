@@ -30,9 +30,9 @@
 
 ## 内核
 
-- sing-box `1.14.12`
-- 官方提交 `68c269c0f816ab3740a29f8531ba544e56694506`
-- AAR SHA-256：`efd17c1247533bceb3adb22190bff4bdf2065318eb83fe68f4d375859fb9c0bc`
+- sing-box `1.14.13`
+- 官方提交 `e154af25aba0511eb2d8efd89178c5e2ed619007`
+- AAR SHA-256：`85f624f0adcc3a06ed9cd3d5feaf15813bb4ef7a88f8e132740acc3fe45ed96b`
 - 构建时使用官方要求的 `badlinkname,tfogo_checklinkname0` 链接标记
 
 重新构建官方内核：
